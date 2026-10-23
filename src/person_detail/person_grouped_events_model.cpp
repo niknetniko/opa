@@ -3,16 +3,16 @@
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
-#include "person_events_model.h"
+#include "person_grouped_events_model.h"
 
-#include "../../core/data_event_broker.h"
+#include "core/data_event_broker.h"
 #include "dates/genealogical_date.h"
-#include "event_repository.h"
+#include "domain/event/event_repository.h"
 
 #include <KLocalizedString>
 
-PersonEventListModel::PersonEventListModel(IntegerPrimaryKey personId, QObject* parent) :
-    ObjectTableModel(parent),
+PersonGroupedEventsModel::PersonGroupedEventsModel(const IntegerPrimaryKey personId, QObject* parent) :
+    ObjectTreeModel(Grouper([](const PersonEventEntity& e) { return e.role; }), parent),
     personId(personId) {
 
     this->setColumn(ROLE, i18n("Role"), &PersonEventEntity::role);
@@ -33,7 +33,7 @@ PersonEventListModel::PersonEventListModel(IntegerPrimaryKey personId, QObject* 
     reload();
 }
 
-void PersonEventListModel::reload() {
+void PersonGroupedEventsModel::reload() {
     const EventRepository repo;
     this->setItems(repo.findEventsForPerson(personId));
 }

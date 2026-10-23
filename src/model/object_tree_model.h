@@ -46,6 +46,12 @@ public:
 
     /**
      * Remember to explicitly type the `parentProvider` parameter, otherwise you might get ambiguous errors.
+     *
+     * ```
+     * using Model = ObjectTreeModel<Item>;
+     * Model a(Model::ParentLink([](const Item& i) { return i.parentId; }));
+     * Model b(Model::Grouper([](const Item& i) { return i.group; }));
+     * ```
      */
     explicit ObjectTreeModel(const std::variant<Grouper, ParentLink> parentProvider, QObject* parent = nullptr) :
         BaseObjectModel<T, QAbstractItemModel>(parent),

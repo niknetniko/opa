@@ -24,8 +24,8 @@ add_library(
   domain/event/event_entities.h
   domain/event/event_repository.h
   domain/event/event_repository.cpp
-  domain/event/person_events_model.h
-  domain/event/person_events_model.cpp
+  person_detail/person_grouped_events_model.h
+  person_detail/person_grouped_events_model.cpp
   domain/event/person_birth_events_model.h
   domain/event/person_birth_events_model.cpp
   domain/event/person_death_events_model.h

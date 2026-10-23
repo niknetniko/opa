@@ -5,15 +5,13 @@
  */
 #include "person_event_tab.h"
 
-#include "../ui/event/event_editor_dialog.h"
 #include "domain/event/event_repository.h"
-#include "domain/event/person_events_model.h"
 #include "link_existing/choose_existing_event_window.h"
-#include "utils/formatted_identifier_delegate.h"
-#include "utils/grouping_proxy_model.h"
+#include "model/object_tree_model.h"
+#include "person_grouped_events_model.h"
+#include "ui/event/event_editor_dialog.h"
 
 #include <KLocalizedString>
-#include <KRearrangeColumnsProxyModel>
 #include <QAbstractButton>
 #include <QHeaderView>
 #include <QMessageBox>
@@ -21,39 +19,18 @@
 #include <QTreeView>
 #include <QVBoxLayout>
 
-PersonEventTab::PersonEventTab(IntegerPrimaryKey person, QWidget* parent) : QWidget(parent) {
+PersonEventTab::PersonEventTab(const IntegerPrimaryKey person, QWidget* parent) : QWidget(parent) {
     this->person = person;
-    this->baseModel = new PersonEventListModel(person, this);
-
-    // Wrap with grouping proxy: groups events by role, makes them a tree.
-    auto* groupProxy = createGroupingProxyModel(baseModel, PersonEventListModel::ROLE, PersonEventListModel::ID, this);
-
-    // Rearrange columns: bring virtual ID_AND_ROLE column first, hiding the original ROLE column.
-    auto* treeModel = new KRearrangeColumnsProxyModel(this);
-    treeModel->setSourceModel(groupProxy);
-    treeModel->setSourceColumns({
-        baseModel->columnCount(), // virtual ID_AND_ROLE column added by VirtualParentsModel
-        PersonEventListModel::TYPE,
-        PersonEventListModel::DATE,
-        PersonEventListModel::NAME,
-        PersonEventListModel::ID,
-        PersonEventListModel::RELATION_ID,
-    });
+    this->baseModel = new PersonGroupedEventsModel(person, this);
 
     this->treeView = new QTreeView(this);
-    treeView->setModel(treeModel);
+    treeView->setModel(this->baseModel);
     treeView->setEditTriggers(QAbstractItemView::NoEditTriggers);
     treeView->setSelectionBehavior(QAbstractItemView::SelectRows);
     treeView->setUniformRowHeights(true);
-    treeView->hideColumn(PersonEventListModel::ROLE);
-    treeView->hideColumn(PersonEventListModel::ID);
-    treeView->hideColumn(PersonEventListModel::RELATION_ID);
+    treeView->hideColumn(PersonGroupedEventsModel::ID);
+    treeView->hideColumn(PersonGroupedEventsModel::RELATION_ID);
 
-    // The ID_AND_ROLE column shows role names for group rows and formatted event IDs for leaf rows.
-    treeView->setItemDelegateForColumn(
-        PersonEventListModel::ROLE,
-        new FormattedIdentifierDelegate(treeView, FormattedIdentifierDelegate::EVENT)
-    );
     // Change resizes.
     treeView->header()->setSortIndicatorClearable(false);
     treeView->expandAll();
@@ -136,9 +113,9 @@ void PersonEventTab::onEditSelectedEvent() {
         return; // group (role header) row selected, nothing to edit
     }
 
-    const auto eventId = selectedIndex.siblingAtColumn(PersonEventListModel::ID).data();
-    const auto eventRole = selectedIndex.siblingAtColumn(PersonEventListModel::ROLE).data();
-    const auto relationId = selectedIndex.siblingAtColumn(PersonEventListModel::RELATION_ID).data();
+    const auto eventId = selectedIndex.siblingAtColumn(PersonGroupedEventsModel::ID).data();
+    const auto eventRole = selectedIndex.siblingAtColumn(PersonGroupedEventsModel::ROLE).data();
+    const auto relationId = selectedIndex.siblingAtColumn(PersonGroupedEventsModel::RELATION_ID).data();
 
     EventEditorDialog::showDialogForExistingEvent(
         eventId.toLongLong(),
@@ -163,7 +140,7 @@ void PersonEventTab::onRemoveSelectedEvent() const {
     if (!selectRow.parent().isValid()) {
         return; // group (role header) row selected, nothing to remove
     }
-    const auto eventId = selectRow.siblingAtColumn(PersonEventListModel::ID).data().toLongLong();
+    const auto eventId = selectRow.siblingAtColumn(PersonGroupedEventsModel::ID).data().toLongLong();
 
     // Look up where it is linked.
     const EventRepository repo;
@@ -206,7 +183,7 @@ void PersonEventTab::onUnlinkSelectedEvent() {
     if (!selectRow.parent().isValid()) {
         return; // group (role header) row selected, nothing to unlink
     }
-    const auto relationId = selectRow.siblingAtColumn(PersonEventListModel::RELATION_ID).data().toLongLong();
+    const auto relationId = selectRow.siblingAtColumn(PersonGroupedEventsModel::RELATION_ID).data().toLongLong();
 
     QMessageBox confirmationBox;
     confirmationBox.setStandardButtons(QMessageBox::Ok | QMessageBox::Cancel);
