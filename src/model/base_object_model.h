@@ -81,7 +81,7 @@ public:
         return columns[section].header;
     }
 
-    [[nodiscard]] QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override {
+    [[nodiscard]] virtual QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override {
         if (role != Qt::DisplayRole && role != Qt::EditRole) {
             return {};
         }

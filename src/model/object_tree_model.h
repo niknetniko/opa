@@ -44,6 +44,9 @@ public:
     using Grouper = std::function<QVariant(const T&)>;
     using ParentLink = std::function<IntegerPrimaryKey(const T&)>;
 
+    /**
+     * Remember to explicitly type the `parentProvider` parameter, otherwise you might get ambiguous errors.
+     */
     explicit ObjectTreeModel(const std::variant<Grouper, ParentLink> parentProvider, QObject* parent = nullptr) :
         BaseObjectModel<T, QAbstractItemModel>(parent),
         parentProvider(parentProvider) {
@@ -58,7 +61,12 @@ public:
             return this->createIndex(row, column, this->topLevel[row]);
         }
 
-        return this->createIndex(row, column, this->tree[parent.internalId()].children[row]);
+        const auto* parentNode = this->nodeAt(parent);
+        if (!parentNode) {
+            return {};
+        }
+
+        return this->createIndex(row, column, parentNode->children[row]);
     }
 
     [[nodiscard]] QModelIndex parent(const QModelIndex& child) const override {
@@ -66,7 +74,11 @@ public:
             return {};
         }
 
-        const auto parentIndex = this->tree[child.internalId()].parentIndex;
+        const auto* childNode = this->nodeAt(child);
+        if (!childNode) {
+            return {};
+        }
+        const auto parentIndex = childNode->parentIndex;
         if (parentIndex < 0) {
             return {};
         }
@@ -86,7 +98,12 @@ public:
             return 0;
         }
 
-        return this->tree[parent.internalId()].children.size();
+        const auto* parentNode = this->nodeAt(parent);
+        if (!parentNode) {
+            return 0;
+        }
+
+        return parentNode->children.size();
     }
 
     [[nodiscard]] int columnCount(const QModelIndex& parent = QModelIndex()) const override {
@@ -99,8 +116,12 @@ public:
             return {};
         }
 
-        const auto& node = this->tree[index.internalId()];
-        if (const auto* group = std::get_if<QVariant>(&node.content)) {
+        const auto* node = this->nodeAt(index);
+        if (!node) {
+            return {};
+        }
+
+        if (const auto* group = std::get_if<QVariant>(&node->content)) {
             if (role == Qt::DisplayRole && index.column() == 0) {
                 return *group;
             }
@@ -157,10 +178,6 @@ protected:
                 auto parentId = parentLinker(item);
 
                 qsizetype parentIndex = -1;
-                if (parentId == item.id) {
-                    // We do not check further than one level, the caller is responsible for preventing loops.
-                    throw std::runtime_error("Parent link cannot be itself");
-                }
                 if (parentId != -1) {
                     parentIndex = itemIdToPosition.value(parentId, -1);
                 }
@@ -202,8 +219,12 @@ protected:
             return std::nullopt;
         }
 
-        const auto& node = this->tree[index.internalId()];
-        if (const auto* result = std::get_if<qsizetype>(&node.content)) {
+        const auto* node = this->nodeAt(index);
+        if (!node) {
+            return std::nullopt;
+        }
+
+        if (const auto* result = std::get_if<qsizetype>(&node->content)) {
             return *result;
         }
 
@@ -215,4 +236,12 @@ private:
 
     QList<TreeNode> tree;
     QList<qsizetype> topLevel;
+
+    [[nodiscard]] const TreeNode* nodeAt(const QModelIndex& index) const {
+        if (!index.isValid() || static_cast<qsizetype>(index.internalId()) >= this->tree.size()) {
+            return nullptr;
+        }
+
+        return &this->tree[index.internalId()];
+    }
 };
