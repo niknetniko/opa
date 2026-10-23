@@ -9,30 +9,18 @@ Last updated: 2026-10-23
 Make the data layer pleasant before adding features: one tree model instead of proxy chains, keep view state on
 reload, then a generic `QueryModel<T>`.
 
-## Done
-
-- `BaseObjectModel<T, QtModel>` (`src/model/base_object_model.h`): shared items, columns, `data`/`setData`/`flags`/
-  `headerData`, `itemAt()`. `ObjectTableModel<T>` is built on it. Tested in `autotests/object_table_model_test.cpp`.
-- `ObjectTreeModel<T>` (`src/model/object_tree_model.h`). Tree rule is `std::variant<Grouper, ParentLink>`.
-  `rebuild()` makes a flat `QList<TreeNode>`: item nodes first (node `i` = item `i`), then group nodes; `content` is an
-  item index or a group key. `children`/`rowPosition` are filled in a final pass, top-level nodes go in `topLevel`.
-  `internalId()` of a `QModelIndex` = node position; all lookups go through `nodeAt()`, which rejects ids past the end
-  (stale indexes). Pass a typed `Grouper`/`ParentLink`: a lambda returning `IntegerPrimaryKey` also converts to
-  `Grouper`, so it is ambiguous. Tested in `autotests/object_tree_model_test.cpp` (88 tests, `QAbstractItemModelTester`
-  over every shape).
-- Tooling: dev shell, `opa` and `run-tidy` on LLVM 23 (`llvmPackages_23`; clang-tidy 22+ skips system headers, much
-  faster). `run-tidy` passes extra arguments (`run-tidy -fix -format`). `.clang-tidy`: alias checks off,
-  `misc-const-correctness` on, headers now checked. Ran `-fix` over `src/` (const locals, `[[nodiscard]]` on
-  repositories, designated initializers, lambda `()` removed, clang-format 23 reformat). Committed in `34e2c5f`.
-
 ## Next
 
 1. Finish the tooling change: fix the `[[nodiscard]]` call sites (`new_person_editor_dialog.cpp:81,112` ignore
-   `updatePerson`/`deletePerson` results; tests: wrap setup calls in `QVERIFY`), build, run tests.
-2. Replace `TreeProxyModel` + `VirtualParentsModel` with it (`person_event_tab.cpp`, `source_list_dock.cpp`,
-   `location_management_window.cpp`), then delete both proxies and their tests. Check how `VirtualParentsModel`
-   shows group rows (spanned first column? selectable?) so the tab behaves the same.
-3. `KViewStateMaintainer` on list/tree views, so selection, expansion and scroll survive a reload.
+   `updatePerson`/`deletePerson` results; tests: wrap setup calls in `QVERIFY`, e.g. `event_repository_test.cpp:115-116`),
+   build, run tests.
+2. Replace `TreeProxyModel` + `VirtualParentsModel` with `ObjectTreeModel` in `source_list_dock.cpp` and
+   `location_management_window.cpp` (person event tab is done), then delete both proxies and their tests
+   (`autotests/tree_proxy_model.cpp`, `autotests/grouping_proxy_model.cpp`). Event tab difference: column 0 now
+   repeats the role on event rows and the formatted event ID is no longer shown; put `ID` in column 0 with
+   `FormattedIdentifierDelegate` if the old look is wanted.
+3. `KViewStateMaintainer` on list/tree views, so selection, expansion and scroll survive a reload. Until then the
+   person event tab collapses all groups after every edit (`expandAll()` only runs in the constructor).
 4. `QueryModel<T>` (loader + tables it depends on); migrate the models below.
 5. Use `itemAt()` in views instead of reading hidden ID columns.
 6. Remove the old pattern (below).
@@ -49,15 +37,14 @@ reload, then a generic `QueryModel<T>`.
 
 **`ObjectTableModel` subclasses → `QueryModel<T>`** (all in `src/domain/`)
 
-- [ ] event: `event_list`, `person_events`, `person_birth_events`, `person_death_events`
+- [ ] event: `event_list`, `person_birth_events`, `person_death_events`; `person_detail/person_grouped_events`
+  (now an `ObjectTreeModel`)
 - [ ] family: `ancestor`, `parents`
 - [ ] location: `location_list`, `location_paths`
 - [ ] `media_list`, `person_names`, `person_detail`, `person_display`, `source_list`
 
 ## Known issues
 
-- `VirtualParentsModel` (grouping) never recalculates its groups: a new role in the person event tab doesn't get a
-  group, a removed one leaves an empty group. Goes away with step 2.
 - `TreeProxyModel` turns source inserts/removes into resets and ignores `rowsMoved`/`layoutChanged`. Goes away with
   step 2.
 - `simple_list_manager.cpp` warns "Could not remove row" when `removeRow` succeeds (missing `!`). File is slated for
