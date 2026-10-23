@@ -117,7 +117,7 @@ QList<PersonEventEntity> EventRepository::findEventsForPerson(IntegerPrimaryKey 
         u"SELECT events.id, erel.id AS relation_id, erel.role, events.type, events.date, events.name FROM events "
         u"LEFT JOIN event_relations AS erel ON events.id = erel.event_id "
         u"WHERE erel.person_id = :person_id "
-        u"ORDER BY events.date_sort NULLS LAST"_s;
+        u"ORDER BY events.date_sort NULLS LAST, erel.id"_s;
     return fetchAll<PersonEventEntity>(sql, {{u":person_id"_s, personId}});
 }
 
