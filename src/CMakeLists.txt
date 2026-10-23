@@ -212,7 +212,6 @@ add_library(
   domain/location/location_types_model.h
   domain/source/source_types_model.cpp
   domain/source/source_types_model.h
-  model/object_tree_model.cpp
   model/object_tree_model.h
   model/base_object_model.h)
 
