@@ -18,10 +18,11 @@ src/
   app/           shell: main window, settings, welcome view, placeholder
   database/      connection, schema, migrations, BaseRepository, QueryHelper, DataEventBroker
     <x>/         entities, repository, value helpers (types, roles, name formatting)
-  model/         generic models: ObjectTableModel, ObjectTreeModel, DistinctStringModel
-  utils/         generic infrastructure and tools, no QtWidgets (proxies, async, keychain keys)
+  model/         generic models (ObjectTableModel, ObjectTreeModel, DistinctStringModel) and model helpers
+                 (model_utils.h: proxy/index helpers, enum models)
+  utils/         generic infrastructure and tools, no QtWidgets (enum helpers, proxies, async, keychain keys)
   widgets/       generic UI components and tools (delegates, placeholder widget)
-  dates/         GenealogicalDate and its editor
+  dates/         GenealogicalDate, its editor, and the date column helper (date_columns.h)
   ui/            base classes: reference_chooser, editor_dialog (legacy)
     <x>/         all UI for domain x: docks, tabs, views, windows, dialogs, choosers, their models
   import/ ai/    features without a domain
@@ -29,16 +30,16 @@ src/
 
 Where a file goes:
 
-- Generic, no genealogy knowledge: `utils/`, or `widgets/` if it needs QtWidgets. Exception: the legacy
-  `utils/custom_sql_relational_model.*` and `utils/simple_list_manager.*` use QtWidgets until they are deleted.
+- Generic, no genealogy knowledge: `utils/`, or `widgets/` if it needs QtWidgets.
 - SQL, an entity or a value helper: `database/<x>/`.
 - Domain-aware UI: `ui/<x>/`, where x is the entity the screen is about. The event tab shows a person's events on
   the person screen, so it is in `ui/person/`.
 - A view that contains other views gets a subfolder with everything it owns: `ui/person/detail/`.
 - Assembling the window, settings, start screen: `app/`.
 
-Only `database/` has SQL. `database/` does not include from `model/`, `ui/` or `app/`. `app/` uses `ui/`; `ui/`
-does not use `app/`.
+Only `database/` has SQL. `database/` does not include from `model/`, `ui/` or `app/`; value helpers get the enum
+functions (`enumToString`, `enumFromString`, `isValidEnum`, `genericToDisplayString`, `enumsToJsonString`) from
+`utils/enum_utils.h`, which has no project dependencies. `app/` uses `ui/`; `ui/` does not use `app/`.
 
 ### Naming
 
@@ -47,8 +48,9 @@ Kinds: `_view`, `_tab`, `_dock`, `_dialog`, `_chooser`, `_widget`, `_window`, `_
 
 A file owned by one view starts with that view's full name: `person_event_tab_model` belongs to
 `person_event_tab`, `event_editor_dialog_types_model` to `event_editor_dialog`. A model without a view prefix
-(`person_display_model`, `media_list_model`) is shared by several views of its domain. Tests are
-`<file>_test.cpp`.
+(`person_display_model`, `media_list_model`) is shared by several views of its domain. When a domain has both a
+flat list and a tree of the same entities, the flat one is `_list_model` (for choosers) and the tree one
+`_tree_model` (`source_list_model` / `source_tree_model`). Tests are `<file>_test.cpp`.
 
 ## Entities
 
@@ -68,24 +70,67 @@ All SQL lives here. Inherit `BaseRepository` (`src/database/base_repository.h`).
 - Multiple writes: wrap in `executeInTransaction(...)` (`src/database/database.h`). Notifications are batched and
   only sent if the transaction commits.
 - Repositories use the main thread's connection, so call them from the main thread only.
+- A list of enum values (e.g. which event types count as a birth, in order of preference) is passed as one JSON
+  binding and joined with `json_each`: `JOIN json_each(:types) AS preferred ON preferred.value = events.type`, with
+  `enumsToJsonString(EventTypes::birthEventsInOrder())` as the value. `preferred.key` is the position in the list,
+  so it can be used in `ORDER BY`. See `EventRepository::findPrimaryEventForPerson`.
 
 ## Models
 
-Use `ObjectTableModel<T>` (`src/model/object_table_model.h`); don't write custom `QAbstractTableModel`s.
-Columns are extractor lambdas or member pointers:
+Use `ObjectTableModel<T>` (`src/model/object_table_model.h`) for lists and `ObjectTreeModel<T>`
+(`src/model/object_tree_model.h`) for trees; don't write custom `QAbstractItemModel`s. Both share
+`BaseObjectModel<T>`. Columns are extractor lambdas or member pointers, defined in the constructor. Then
+`loadAndWatch` loads the items and reloads them whenever one of the listed tables changes:
 
 ```cpp
-setColumn(DATE, i18n("Date"), [](const PersonEventEntity& e) -> QVariant { ... });
-setColumn(NAME, i18n("Name"), &PersonEventEntity::name);
-connectToTable<Schema::Events>(this);  // calls reload() on changes
+setColumn(TYPE, i18n("Type"), &PersonEventEntity::type);
+setColumn(DATE, i18n("Date"), localizedDate(&PersonEventEntity::date));
+loadAndWatch<Schema::Events, Schema::EventRelations>([personId] {
+    return EventRepository().findEventsForPerson(personId);
+});
 ```
 
-`reload()` re-runs the repository query and calls `setItems`. See `ui/person/detail/person_name_tab_model.cpp`.
-Small lookup lists (types, roles) use `DistinctStringModel`.
+- Call `loadAndWatch` once, after the columns are defined. Capture parameters by value in the loader; the model
+  needs no `reload()` slot or id member of its own.
+- A loader without parameters can be passed as a repository method: `loadAndWatch<Schema::Events>(
+  &EventRepository::findAllEvents)` (see `ui/event/event_list_model.cpp`).
+- `reload()` is public, for the rare case a view must reload by hand.
+- `loadAndWatch` only shortens the boilerplate; it uses the same broker. Calling `connectToTable` and `setItems` in
+  your own `reload()` is still fine, e.g. when the model should only reload for one record
+  (`connectToTable<Schema::People>(this, personId)`, see `ui/person/detail/person_name_tab_model.cpp`).
+- Small lookup lists (types, roles) use `DistinctStringModel`.
+
+### Trees
+
+`ObjectTreeModel` builds the tree from a flat list in `setItems`. The constructor decides where each item goes:
+
+- `Grouper` (`std::function<QVariant(const T&)>`): items are grouped under a virtual group row with that value;
+  an invalid value puts the item at the top level. See `ui/person/detail/person_event_tab_model.cpp`.
+- `ParentLink` (`std::function<std::optional<IntegerPrimaryKey>(const T&)>`, e.g. `&SourceEntity::parentId`):
+  items are nested under the item with that `id`. See `ui/source/source_tree_model.cpp`.
+- The general form takes two functions: which key an item can be found under as a parent (`std::optional`), and
+  where it goes (`std::monostate` for top level, `ParentKey {key}` for a real parent, `Group {name, key}` for a
+  virtual group). Real parents and groups can be mixed; see `ui/person/detail/person_family_tab_members_model.cpp`.
+
+Groups are identified by `Group::key` and shown with `Group::name`, so two groups with the same name stay apart
+(`ui/family/family_list_dock_model.cpp` groups by family id). Groups are always top-level rows, after the items.
+An item whose parent key is missing, or that is its own parent, is shown at the top level.
+
+### Using a model in a view
+
+- Get the entity behind a row with `itemAt(index)` (`nullptr` for group rows) and the group with
+  `groupAt(index)` (`nullptr` for item rows). Don't read IDs from hidden columns. Indexes from a view usually
+  belong to a proxy; map them first with `mapToSourceModel` (`model/model_utils.h`).
+- Text for display is made in the model's column extractors: `localizedDate(&T::field)` (`dates/date_columns.h`),
+  `EventTypes::toDisplayString`, `construct_display_name`. Delegates are for rendering only (rich text, formatted
+  IDs).
+- Choosers (`ReferenceChooser` subclasses) show a flat table, so give them a flat `_list_model`, not a tree model.
+  `ReferenceChooser` takes ownership of the model passed to it; create it without a parent.
 
 ## Change notifications
 
-`DataEventBroker` (`src/database/data_event_broker.h`) emits `entityChanged(table, id)`. Listen with
+`DataEventBroker` (`src/database/data_event_broker.h`) emits `entityChanged(table, id)`. Models usually listen
+through `loadAndWatch`. Other code (e.g. a view that shows a single record) listens with
 `connectToTable<Schema::Table>(receiver, ...)`: with no callback it calls `receiver->reload()`, with an id it only
 fires for that row (or for table-wide changes). Table tags live in `src/database/schema.h`.
 

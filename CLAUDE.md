@@ -33,7 +33,7 @@ Read `ai/ui_design.md` before designing or changing dialogs, forms and other UI.
 ```
 View Layer         (Qt Widgets, Dialogs, Docks — shell in src/app/, everything else in src/ui/<domain>/)
      ↓
-Model/ViewModel    (ObjectTableModel<T> — src/model/; view-specific models next to their view)
+Model/ViewModel    (ObjectTableModel<T>, ObjectTreeModel<T> — src/model/; view-specific models next to their view)
      ↓
 Repository Layer   (SQL execution, returns typed entities — src/database/*/  e.g. PersonRepository)
      ↓
@@ -46,9 +46,9 @@ Database Layer     (SQLite via QSqlQuery — src/database/)
 
 **Repositories** — All SQL lives here. Inherit `BaseRepository` (`src/database/base_repository.h`). Use `fetchAll<T>()` / `fetchOne<T>()` helpers. Never return `QAbstractItemModel`. Emit `DataEventBroker` notifications on write.
 
-**ObjectTableModel<T>** (`src/model/object_table_model.h`) — Generic read-only model for all entities. Columns defined with extractor lambdas. Do not write custom `QAbstractTableModel` subclasses.
+**ObjectTableModel<T> / ObjectTreeModel<T>** (`src/model/`) — Generic read-only models for all entities, as a list or a tree. Columns defined with extractor lambdas or member pointers; load with `loadAndWatch<Schema::Table...>(loader)` after defining the columns. In views, get the entity behind a row with `itemAt()` (or the group with `groupAt()`), not from hidden ID columns. Do not write custom `QAbstractItemModel` subclasses.
 
-**DataEventBroker** (`src/database/data_event_broker.h`) — Singleton signal bus. Repositories call `notifyChanged<Schema::Table>(id)` after INSERT/UPDATE. Views/models connect with `connectToTable<Schema::Table>(this, [this]{ reload(); })`.
+**DataEventBroker** (`src/database/data_event_broker.h`) — Singleton signal bus. Repositories call `notifyChanged<Schema::Table>(id)` after INSERT/UPDATE. Models usually listen through `loadAndWatch` (shorthand for the same thing); otherwise connect with `connectToTable<Schema::Table>(this, [this]{ reload(); })`.
 
 **QueryHelper** (`src/database/query_helper.h`) — Dynamic SQL builder for WHERE/ORDER BY/LIMIT. Use for filterable/sortable lists. Use raw SQL with CTEs for complex queries.
 
