@@ -143,8 +143,6 @@ add_library(
   ui/person/person_chooser.h
   ui/person/person_list_dock.cpp
   ui/person/person_list_dock.h
-  utils/tree_proxy_model.cpp
-  utils/tree_proxy_model.h
   ui/source/source_list_dock.cpp
   ui/source/source_list_dock.h
   ui/source/source_chooser.cpp

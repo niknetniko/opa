@@ -20,7 +20,7 @@ struct Item {
     IntegerPrimaryKey id = -1;
     QString name;
     QVariant group = {};
-    IntegerPrimaryKey parentId = -1;
+    std::optional<IntegerPrimaryKey> parentId;
     int age = 0;
 };
 
@@ -29,7 +29,7 @@ enum Column { NAME, ID, AGE };
 using Model = ObjectTreeModel<Item>;
 // A lambda returning an integer converts to both, so name the type when passing a lambda directly.
 using Grouper = std::function<QVariant(const Item&)>;
-using ParentLink = std::function<IntegerPrimaryKey(const Item&)>;
+using ParentLink = std::function<std::optional<IntegerPrimaryKey>(const Item&)>;
 
 Grouper byGroup() {
     return [](const Item& item) { return item.group; };
@@ -88,11 +88,11 @@ QList<Item> groupedABA() {
  */
 QList<Item> family() {
     return {
-        {.id = 1, .name = u"Root"_s, .parentId = -1, .age = 80},
+        {.id = 1, .name = u"Root"_s, .parentId = std::nullopt, .age = 80},
         {.id = 2, .name = u"Child A"_s, .parentId = 1, .age = 50},
         {.id = 3, .name = u"Child B"_s, .parentId = 1, .age = 45},
         {.id = 4, .name = u"Grandchild"_s, .parentId = 2, .age = 20},
-        {.id = 5, .name = u"Other root"_s, .parentId = -1, .age = 70},
+        {.id = 5, .name = u"Other root"_s, .parentId = std::nullopt, .age = 70},
     };
 }
 
@@ -528,7 +528,7 @@ private Q_SLOTS:
         model.setItems({
             {.id = 3, .name = u"Grandchild"_s, .parentId = 2},
             {.id = 2, .name = u"Child"_s, .parentId = 1},
-            {.id = 1, .name = u"Root"_s, .parentId = -1},
+            {.id = 1, .name = u"Root"_s, .parentId = std::nullopt},
         });
 
         QCOMPARE(childNames(model), (QStringList {u"Root"_s}));
@@ -541,7 +541,7 @@ private Q_SLOTS:
     void missingParentIsTopLevel() {
         TestModel model(byParent());
         model.setItems({
-            {.id = 1, .name = u"Root"_s, .parentId = -1},
+            {.id = 1, .name = u"Root"_s, .parentId = std::nullopt},
             {.id = 2, .name = u"Orphan"_s, .parentId = 99},
             {.id = 3, .name = u"Child"_s, .parentId = 1},
             {.id = 4, .name = u"Zero"_s, .parentId = 0},
@@ -593,7 +593,11 @@ private Q_SLOTS:
         QList<Item> items;
         // Listed deepest first, so every parent comes after its child.
         for (int i = depth; i >= 1; --i) {
-            items.append({.id = i, .name = QString::number(i), .parentId = i == 1 ? -1 : i - 1});
+            items.append(
+                {.id = i,
+                 .name = QString::number(i),
+                 .parentId = i == 1 ? std::nullopt : std::optional<IntegerPrimaryKey>(i - 1)}
+            );
         }
 
         TestModel model(byParent());
@@ -726,9 +730,9 @@ private Q_SLOTS:
     void unsavedItemsWithoutParent() {
         TestModel model(byParent());
         model.setItems({
-            {.id = -1, .name = u"New 1"_s, .parentId = -1},
-            {.id = -1, .name = u"New 2"_s, .parentId = -1},
-            {.id = 1, .name = u"Saved"_s, .parentId = -1},
+            {.id = -1, .name = u"New 1"_s, .parentId = std::nullopt},
+            {.id = -1, .name = u"New 2"_s, .parentId = std::nullopt},
+            {.id = 1, .name = u"Saved"_s, .parentId = std::nullopt},
         });
 
         QCOMPARE(childNames(model), (QStringList {u"New 1"_s, u"New 2"_s, u"Saved"_s}));
@@ -741,7 +745,7 @@ private Q_SLOTS:
         TestModel model(byParent());
         QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::QtTest);
         model.setItems({
-            {.id = 1, .name = u"Root"_s, .parentId = -1},
+            {.id = 1, .name = u"Root"_s, .parentId = std::nullopt},
             {.id = 2, .name = u"Self"_s, .parentId = 2},
             {.id = 3, .name = u"Child"_s, .parentId = 1},
         });
@@ -758,7 +762,7 @@ private Q_SLOTS:
         TestModel model(byParent());
         QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::QtTest);
         model.setItems({
-            {.id = 1, .name = u"Root"_s, .parentId = -1},
+            {.id = 1, .name = u"Root"_s, .parentId = std::nullopt},
             {.id = 2, .name = u"Loop A"_s, .parentId = 3},
             {.id = 3, .name = u"Loop B"_s, .parentId = 2},
         });
@@ -774,8 +778,8 @@ private Q_SLOTS:
         TestModel model(byParent());
         QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::QtTest);
         model.setItems({
-            {.id = 1, .name = u"First"_s, .parentId = -1},
-            {.id = 1, .name = u"Second"_s, .parentId = -1},
+            {.id = 1, .name = u"First"_s, .parentId = std::nullopt},
+            {.id = 1, .name = u"Second"_s, .parentId = std::nullopt},
             {.id = 2, .name = u"Child"_s, .parentId = 1},
         });
 
@@ -964,7 +968,7 @@ private Q_SLOTS:
         TestModel model(byParent());
         model.setItems(family());
         model.setItems({
-            {.id = 9, .name = u"Zed"_s, .parentId = -1},
+            {.id = 9, .name = u"Zed"_s, .parentId = std::nullopt},
             {.id = 8, .name = u"Yan"_s, .parentId = 9},
         });
 
@@ -1098,7 +1102,11 @@ private Q_SLOTS:
         std::ranges::reverse(reversedFamily);
         QList<Item> chain;
         for (int i = 50; i >= 1; --i) {
-            chain.append({.id = i, .name = QString::number(i), .parentId = i == 1 ? -1 : i - 1});
+            chain.append(
+                {.id = i,
+                 .name = QString::number(i),
+                 .parentId = i == 1 ? std::nullopt : std::optional<IntegerPrimaryKey>(i - 1)}
+            );
         }
 
         QTest::newRow("group: empty") << true << QList<Item> {};
@@ -1141,24 +1149,24 @@ private Q_SLOTS:
                                             };
         QTest::newRow("parent: unsaved") << false
                                          << QList<Item> {
-                                                {.id = -1, .name = u"New 1"_s, .parentId = -1},
-                                                {.id = -1, .name = u"New 2"_s, .parentId = -1},
+                                                {.id = -1, .name = u"New 1"_s, .parentId = std::nullopt},
+                                                {.id = -1, .name = u"New 2"_s, .parentId = std::nullopt},
                                             };
         QTest::newRow("parent: self") << false
                                       << QList<Item> {
-                                             {.id = 1, .name = u"Root"_s, .parentId = -1},
+                                             {.id = 1, .name = u"Root"_s, .parentId = std::nullopt},
                                              {.id = 2, .name = u"Self"_s, .parentId = 2},
                                          };
         QTest::newRow("parent: loop") << false
                                       << QList<Item> {
-                                             {.id = 1, .name = u"Root"_s, .parentId = -1},
+                                             {.id = 1, .name = u"Root"_s, .parentId = std::nullopt},
                                              {.id = 2, .name = u"Loop A"_s, .parentId = 3},
                                              {.id = 3, .name = u"Loop B"_s, .parentId = 2},
                                          };
         QTest::newRow("parent: duplicate ids") << false
                                                << QList<Item> {
-                                                      {.id = 1, .name = u"First"_s, .parentId = -1},
-                                                      {.id = 1, .name = u"Second"_s, .parentId = -1},
+                                                      {.id = 1, .name = u"First"_s, .parentId = std::nullopt},
+                                                      {.id = 1, .name = u"Second"_s, .parentId = std::nullopt},
                                                       {.id = 2, .name = u"Child"_s, .parentId = 1},
                                                   };
     }

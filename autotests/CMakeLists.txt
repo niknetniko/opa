@@ -11,7 +11,6 @@ ecm_add_tests(
   person_family_tab_members_model_test.cpp
   family_tree_window_ancestor_model_test.cpp
   person_family_tab_parents_model_test.cpp
-  tree_proxy_model.cpp
   person_repository_test.cpp
   name_repository_test.cpp
   event_repository_test.cpp
