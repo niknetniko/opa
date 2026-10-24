@@ -31,6 +31,10 @@ struct FamilyMemberEntity {
     IntegerPrimaryKey personId = -1;
     std::optional<IntegerPrimaryKey> partnerId;
     std::optional<IntegerPrimaryKey> familyId;
+    /**
+     * For children: the family whose partner they belong under, or empty if the family has no partner.
+     */
+    std::optional<IntegerPrimaryKey> parentFamilyId;
     IntegerPrimaryKey eventId = -1;
     QString date;
     QString titles;
@@ -44,6 +48,7 @@ struct FamilyMemberEntity {
         e.personId = query.value(u"person_id"_s).toLongLong();
         e.partnerId = validOrOptional<IntegerPrimaryKey>(query.value(u"partner_id"_s));
         e.familyId = validOrOptional<IntegerPrimaryKey>(query.value(u"family_id"_s));
+        e.parentFamilyId = validOrOptional<IntegerPrimaryKey>(query.value(u"parent_family_id"_s));
         e.eventId = query.value(u"event_id"_s).toLongLong();
         e.date = query.value(u"event_date"_s).toString();
         e.titles = query.value(u"titles"_s).toString();

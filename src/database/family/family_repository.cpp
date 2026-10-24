@@ -28,6 +28,18 @@ SELECT e.type            AS event_type,
        e.date            AS event_date,
        e.date_sort       AS event_date_sort,
        e.family_id       AS family_id,
+       CASE
+           WHEN e.type = 'Birth' AND EXISTS (
+               SELECT 1
+               FROM events AS rel
+               JOIN event_relations AS rel_er ON rel.id = rel_er.event_id
+               WHERE rel.family_id = e.family_id
+                 AND rel.type = 'Marriage'
+                 AND rel_er.role IN ('Primary', 'Partner')
+                 AND rel_er.person_id != :id
+           )
+           THEN e.family_id
+       END               AS parent_family_id,
        names.titles      AS titles,
        names.given_names AS given_names,
        names.prefix      AS prefix,

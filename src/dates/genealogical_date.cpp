@@ -309,6 +309,14 @@ QString GenealogicalDate::toDisplayText() const {
 }
 
 QString GenealogicalDate::toLocalizedText() const {
+    if (isNull()) {
+        return {};
+    }
+
+    if (!isValid()) {
+        return userText;
+    }
+
     static const QHash<Modifier, QString> modifierLabels = {
         {BEFORE, i18nc("date modifier", "before")},
         {AFTER, i18nc("date modifier", "after")},

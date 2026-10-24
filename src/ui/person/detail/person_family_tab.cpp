@@ -44,9 +44,6 @@ PersonFamilyTab::PersonFamilyTab(IntegerPrimaryKey person, QWidget* parent) : QW
         PersonFamilyTabMembersModel::EVENT_ID,
         new FormattedIdentifierDelegate(this, FormattedIdentifierDelegate::EVENT)
     );
-    if (familyModel->hasBastardChildren()) {
-        partnerAndDescendantTreeView->setFirstColumnSpanned(familyModel->rowCount() - 1, {}, true);
-    }
     connect(partnerAndDescendantTreeView, &QTreeView::doubleClicked, this, &PersonFamilyTab::onPartnerOrChildClicked);
 
     auto* toolbar = new QToolBar(familyGroupBox);
