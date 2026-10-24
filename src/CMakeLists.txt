@@ -290,7 +290,10 @@ install(TARGETS opa ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
 install(PROGRAMS org.example.opa.desktop DESTINATION ${KDE_INSTALL_APPDIR})
 install(FILES org.example.opa.appdata.xml
         DESTINATION ${KDE_INSTALL_METAINFODIR})
-install(FILES opaui.rc DESTINATION ${KDE_INSTALL_KXMLGUIDIR}/opa)
+qt_add_resources(
+  opa "opa_ui"
+  PREFIX /kxmlgui5/opa
+  FILES opaui.rc)
 
 # cmake-format: off
 # @formatter:off
