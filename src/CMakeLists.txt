@@ -82,9 +82,7 @@ add_library(
   dates/genealogical_date.h
   dates/genealogical_date.cpp
   dates/date_columns.h
-  dates/genealogical_date_proxy_model.h
-  dates/genealogical_date_proxy_model.cpp
-  dates/genealogical_date_editor_dialog.h
+    dates/genealogical_date_editor_dialog.h
   dates/genealogical_date_editor_dialog.cpp
   ui/person/detail/person_event_tab.h
   ui/person/detail/person_event_tab.cpp
