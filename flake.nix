@@ -220,7 +220,9 @@
           shellHook = ''
             export QML_DIR=${pkgs.kdePackages.qtdeclarative}
             export QT_PLUGIN_PATH="${pkgs.lib.makeSearchPath pkgs.kdePackages.qtbase.qtPluginPrefix build-inputs}''${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"
-            export LD_LIBRARY_PATH="${pkgs.lib.makeLibraryPath [ pkgs.pipewire ]}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+            export LD_LIBRARY_PATH="${
+              pkgs.lib.makeLibraryPath [ pkgs.pipewire ]
+            }''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
           '';
         };
         formatter = treefmtEval.config.build.wrapper;
