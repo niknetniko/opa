@@ -6,7 +6,7 @@
 #include "person_event_tab_model.h"
 
 #include "database/event/event_repository.h"
-#include "dates/genealogical_date.h"
+#include "dates/date_columns.h"
 
 #include <KLocalizedString>
 

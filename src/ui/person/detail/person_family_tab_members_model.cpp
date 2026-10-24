@@ -8,7 +8,7 @@
 #include "database/event/event_types.h"
 #include "database/family/family_repository.h"
 #include "database/name/names.h"
-#include "dates/genealogical_date.h"
+#include "dates/date_columns.h"
 
 #include <KLocalizedString>
 
