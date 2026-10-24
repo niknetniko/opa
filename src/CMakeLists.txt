@@ -209,7 +209,8 @@ add_library(
   model/object_tree_model.h
   model/base_object_model.h
   ui/event/life_event_formatter.cpp
-  ui/event/life_event_formatter.h)
+  ui/event/life_event_formatter.h
+  utils/overloaded.h)
 
 target_compile_features(opa-lib PUBLIC cxx_std_23)
 

@@ -12,7 +12,7 @@
 #include <KLocalizedString>
 
 PersonEventTabModel::PersonEventTabModel(const IntegerPrimaryKey personId, QObject* parent) :
-    ObjectTreeModel(Grouper([](const PersonEventEntity& e) { return e.role; }), parent),
+    ObjectTreeModel([](const PersonEventEntity& e) { return e.role; }, parent),
     personId(personId) {
 
     this->setColumn(ROLE, i18n("Role"), &PersonEventEntity::role);
