@@ -7,8 +7,7 @@
 
 #include "database/location/location_repository.h"
 #include "location_editor_dialog.h"
-#include "location_list_model.h"
-#include "utils/tree_proxy_model.h"
+#include "location_tree_model.h"
 #include "widgets/formatted_identifier_delegate.h"
 
 #include <KLocalizedString>
@@ -26,16 +25,11 @@ using namespace Qt::StringLiterals;
 LocationManagementWindow::LocationManagementWindow(QWidget* parent) : QMainWindow(parent) {
     setWindowTitle(i18n("Manage locations"));
 
-    auto* locationsModel = new LocationListModel(this);
-
-    auto* treeModel = new TreeProxyModel(this);
-    treeModel->setSourceModel(locationsModel);
-    treeModel->setIdColumn(LocationListModel::ID);
-    treeModel->setParentIdColumn(LocationListModel::PARENT_ID);
+    auto* locationsModel = new LocationTreeModel(this);
 
     auto* filtered = new QSortFilterProxyModel(this);
-    filtered->setSourceModel(treeModel);
-    filtered->setFilterKeyColumn(LocationListModel::NAME);
+    filtered->setSourceModel(locationsModel);
+    filtered->setFilterKeyColumn(LocationTreeModel::NAME);
     filtered->setFilterCaseSensitivity(Qt::CaseInsensitive);
     filtered->setRecursiveFilteringEnabled(true);
 
@@ -50,12 +44,11 @@ LocationManagementWindow::LocationManagementWindow(QWidget* parent) : QMainWindo
     treeView->setSelectionMode(QTreeView::SingleSelection);
     treeView->setSortingEnabled(true);
     treeView->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    treeView->header()->setSectionResizeMode(LocationListModel::NAME, QHeaderView::Stretch);
+    treeView->header()->setSectionResizeMode(LocationTreeModel::NAME, QHeaderView::Stretch);
     treeView->setItemDelegateForColumn(
-        LocationListModel::ID,
+        LocationTreeModel::ID,
         new FormattedIdentifierDelegate(treeView, FormattedIdentifierDelegate::LOCATION)
     );
-    treeView->hideColumn(LocationListModel::PARENT_ID);
     treeView->setUniformRowHeights(true);
     treeView->expandToDepth(1);
 
@@ -105,7 +98,7 @@ void LocationManagementWindow::onSelectionChanged(
 }
 
 IntegerPrimaryKey LocationManagementWindow::selectedLocationId() const {
-    const auto indexes = treeView->selectionModel()->selectedRows(LocationListModel::ID);
+    const auto indexes = treeView->selectionModel()->selectedRows(LocationTreeModel::ID);
     if (indexes.isEmpty()) {
         return -1;
     }

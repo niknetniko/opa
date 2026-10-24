@@ -44,8 +44,7 @@ void EventChooser::accept() {
     ReferenceChooser::accept();
 }
 
-EventChooser::EventChooser(QWidget* parent) :
-    ReferenceChooser(-1, EventListModel::ID, new EventListModel, parent) {
+EventChooser::EventChooser(QWidget* parent) : ReferenceChooser(-1, EventListModel::ID, new EventListModel, parent) {
 
     // Set some stuff for the parent.
     setWindowTitle(i18n("Link existing event"));

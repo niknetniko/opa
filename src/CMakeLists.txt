@@ -212,7 +212,9 @@ add_library(
   ui/event/life_event_formatter.h
   utils/overloaded.h
   ui/source/source_list_model.h
-  ui/source/source_list_model.cpp)
+  ui/source/source_list_model.cpp
+  ui/location/location_tree_model.h
+  ui/location/location_tree_model.cpp)
 
 target_compile_features(opa-lib PUBLIC cxx_std_23)
 

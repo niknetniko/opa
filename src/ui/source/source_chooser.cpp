@@ -22,8 +22,7 @@ QVariant SourceChooser::selectSource(QWidget* parent) {
 }
 
 // TODO: use tree selector here instead of flat view
-SourceChooser::SourceChooser(QWidget* parent) :
-    ReferenceChooser(-1, SourceTreeModel::ID, new SourceListModel, parent) {
+SourceChooser::SourceChooser(QWidget* parent) : ReferenceChooser(-1, SourceTreeModel::ID, new SourceListModel, parent) {
     setWindowTitle(i18n("Link existing source"));
     tableHelpText->setText(i18n("Choose an existing source"));
     displayModel->setSourceColumns({SourceTreeModel::ID, SourceTreeModel::AUTHOR, SourceTreeModel::TITLE});

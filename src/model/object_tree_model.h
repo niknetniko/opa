@@ -113,16 +113,18 @@ public:
      * @param parentProvider Provides the ID of the parent for the item.
      * @param parent
      */
-    explicit ObjectTreeModel(std::function<IntegerPrimaryKey(const T&)> parentProvider, QObject* parent = nullptr) :
+    explicit ObjectTreeModel(
+        std::function<std::optional<IntegerPrimaryKey>(const T&)> parentProvider,
+        QObject* parent = nullptr
+    ) :
         ObjectTreeModel(
             [](const T& t) { return t.id; },
             [parentProvider = std::move(parentProvider)](const T& t) -> Placement {
-                auto parentId = parentProvider(t);
-                if (parentId == -1) {
-                    return std::monostate {};
+                if (const auto parentId = parentProvider(t)) {
+                    return ParentKey {.key = *parentId};
                 }
 
-                return ParentKey {.key = parentId};
+                return std::monostate {};
             },
             parent
         ) {

@@ -10,11 +10,7 @@
 
 #include <KLocalizedString>
 
-SourceTreeModel::SourceTreeModel(QObject* parent) :
-    ObjectTreeModel(
-        std::function([](const SourceEntity& entity) -> IntegerPrimaryKey { return entity.parentId.value_or(-1); }),
-        parent
-    ) {
+SourceTreeModel::SourceTreeModel(QObject* parent) : ObjectTreeModel(&SourceEntity::parentId, parent) {
     this->setColumn(ID, i18n("ID"), &SourceEntity::id);
     this->setColumn(TITLE, i18n("Title"), &SourceEntity::title);
     this->setColumn(TYPE, i18n("Type"), &SourceEntity::type);
