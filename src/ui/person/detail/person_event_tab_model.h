@@ -14,7 +14,7 @@ class PersonEventTabModel : public ObjectTreeModel<PersonEventEntity> {
     Q_OBJECT
 
 public:
-    enum Columns { ROLE = 0, TYPE, DATE, NAME, ID, RELATION_ID };
+    enum Columns { ROLE = 0, TYPE, DATE, NAME };
 
     Q_ENUM(Columns);
 

@@ -8,11 +8,12 @@
 #include "database/schema.h"
 
 #include <QWidget>
+#include <optional>
 
+struct PersonEventEntity;
 class QAction;
 class QTreeView;
-class QItemSelection;
-class QAbstractItemModel;
+class PersonEventTabModel;
 
 class PersonEventTab : public QWidget {
     Q_OBJECT
@@ -24,7 +25,7 @@ public Q_SLOTS:
     /**
      * Called when an event is selected in the table.
      */
-    void onEventSelected(const QItemSelection& selected) const;
+    void onEventSelected() const;
 
     /**
      * Initiate adding a new name.
@@ -61,5 +62,7 @@ private:
     QAction* editAction;
 
     QTreeView* treeView;
-    QAbstractItemModel* baseModel;
+    PersonEventTabModel* baseModel;
+
+    [[nodiscard]] std::optional<PersonEventEntity> selectedEvent() const;
 };

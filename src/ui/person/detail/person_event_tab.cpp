@@ -28,8 +28,6 @@ PersonEventTab::PersonEventTab(const IntegerPrimaryKey person, QWidget* parent) 
     treeView->setEditTriggers(QAbstractItemView::NoEditTriggers);
     treeView->setSelectionBehavior(QAbstractItemView::SelectRows);
     treeView->setUniformRowHeights(true);
-    treeView->hideColumn(PersonEventTabModel::ID);
-    treeView->hideColumn(PersonEventTabModel::RELATION_ID);
 
     // Change resizes.
     treeView->header()->setSortIndicatorClearable(false);
@@ -39,7 +37,7 @@ PersonEventTab::PersonEventTab(const IntegerPrimaryKey person, QWidget* parent) 
     connect(treeView->selectionModel(), &QItemSelectionModel::selectionChanged, this, &PersonEventTab::onEventSelected);
     // Clear the selection when the model is reset.
     //  TODO: is this a bug in Qt?
-    connect(treeView->model(), &QAbstractItemModel::modelReset, this, [this] { this->onEventSelected({}); });
+    connect(treeView->model(), &QAbstractItemModel::modelReset, this, &PersonEventTab::onEventSelected);
     // Edit a name on double-click.
     connect(treeView, &QTreeView::doubleClicked, this, &PersonEventTab::onEditSelectedEvent);
 
@@ -87,13 +85,11 @@ PersonEventTab::PersonEventTab(const IntegerPrimaryKey person, QWidget* parent) 
     connect(linkAction, &QAction::triggered, this, &PersonEventTab::onLinkExistingEvent);
 }
 
-void PersonEventTab::onEventSelected(const QItemSelection& selected) const {
-    // Only enable event actions when a leaf row (actual event) is selected, not a role group header.
-    const bool hasLeafSelection = !selected.isEmpty() && !selected.indexes().isEmpty() &&
-                                  selected.indexes().constFirst().parent().isValid();
-    this->editAction->setEnabled(hasLeafSelection);
-    this->removeAction->setEnabled(hasLeafSelection);
-    this->unlinkAction->setEnabled(hasLeafSelection);
+void PersonEventTab::onEventSelected() const {
+    const bool hasEventSelection = this->selectedEvent().has_value();
+    this->editAction->setEnabled(hasEventSelection);
+    this->removeAction->setEnabled(hasEventSelection);
+    this->unlinkAction->setEnabled(hasEventSelection);
 }
 
 void PersonEventTab::onAddNewEvent() {
@@ -101,50 +97,23 @@ void PersonEventTab::onAddNewEvent() {
 }
 
 void PersonEventTab::onEditSelectedEvent() {
-    // Get the currently selected name.
-    const auto* selection = this->treeView->selectionModel();
-    if (!selection->hasSelection()) {
+    const auto event = this->selectedEvent();
+    if (!event) {
         return;
     }
 
-    Q_ASSERT(selection->selectedRows().size() == 1);
-    const auto selectedIndex = selection->selectedRows().first();
-    if (!selectedIndex.parent().isValid()) {
-        return; // group (role header) row selected, nothing to edit
-    }
-
-    const auto eventId = selectedIndex.siblingAtColumn(PersonEventTabModel::ID).data();
-    const auto eventRole = selectedIndex.siblingAtColumn(PersonEventTabModel::ROLE).data();
-    const auto relationId = selectedIndex.siblingAtColumn(PersonEventTabModel::RELATION_ID).data();
-
-    EventEditorDialog::showDialogForExistingEvent(
-        eventId.toLongLong(),
-        eventRole.toString(),
-        relationId.toLongLong(),
-        person,
-        this
-    );
+    EventEditorDialog::showDialogForExistingEvent(event->id, event->role, event->relationId, person, this);
 }
 
 void PersonEventTab::onRemoveSelectedEvent() const {
-    const auto* selection = this->treeView->selectionModel();
-    if (!selection->hasSelection()) {
-        qDebug() << "There is no selection, so not deleting anything.";
+    const auto event = this->selectedEvent();
+    if (!event) {
         return;
     }
-    Q_ASSERT(selection->selectedRows().size() == 1);
-
-    qDebug() << "Selection itself is " << selection;
-
-    const auto selectRow = selection->selectedIndexes().first();
-    if (!selectRow.parent().isValid()) {
-        return; // group (role header) row selected, nothing to remove
-    }
-    const auto eventId = selectRow.siblingAtColumn(PersonEventTabModel::ID).data().toLongLong();
 
     // Look up where it is linked.
     const EventRepository repo;
-    const auto usedCount = repo.findRelationsForEvent(eventId).size();
+    const auto usedCount = repo.findRelationsForEvent(event->id).size();
 
     QMessageBox confirmationBox;
     confirmationBox.setStandardButtons(QMessageBox::Ok | QMessageBox::Cancel);
@@ -165,25 +134,17 @@ void PersonEventTab::onRemoveSelectedEvent() const {
         return;
     }
 
-    qDebug() << "Will delete event with ID " << eventId;
-    if (!repo.deleteEvent(eventId)) {
-        qWarning() << "Could not delete event" << eventId;
+    qDebug() << "Will delete event with ID " << event->id;
+    if (!repo.deleteEvent(event->id)) {
+        qWarning() << "Could not delete event" << event->id;
     }
 }
 
 void PersonEventTab::onUnlinkSelectedEvent() {
-    const auto* selection = this->treeView->selectionModel();
-    if (!selection->hasSelection()) {
-        qDebug() << "There is no selection, so not deleting anything.";
+    const auto event = this->selectedEvent();
+    if (!event) {
         return;
     }
-    Q_ASSERT(selection->selectedRows().size() == 1);
-
-    const auto selectRow = selection->selectedIndexes().first();
-    if (!selectRow.parent().isValid()) {
-        return; // group (role header) row selected, nothing to unlink
-    }
-    const auto relationId = selectRow.siblingAtColumn(PersonEventTabModel::RELATION_ID).data().toLongLong();
 
     QMessageBox confirmationBox;
     confirmationBox.setStandardButtons(QMessageBox::Ok | QMessageBox::Cancel);
@@ -199,9 +160,8 @@ void PersonEventTab::onUnlinkSelectedEvent() {
         return;
     }
 
-    const EventRepository repo;
-    if (!repo.deleteEventRelation(relationId)) {
-        qWarning() << "Could not unlink event relation" << relationId;
+    if (const EventRepository repo; !repo.deleteEventRelation(event->relationId)) {
+        qWarning() << "Could not unlink event relation" << event->relationId;
     }
 }
 
@@ -212,8 +172,8 @@ void PersonEventTab::onLinkExistingEvent() {
         return;
     }
 
-    const EventRepository repo;
-    if (!repo.insertEventRelation(selectedEvent.eventId.toLongLong(), person, selectedEvent.role).has_value()) {
+    if (const EventRepository repo;
+        !repo.insertEventRelation(selectedEvent.eventId.toLongLong(), person, selectedEvent.role).has_value()) {
         QMessageBox::warning(
             this,
             tr("Could not link event"),
@@ -221,4 +181,13 @@ void PersonEventTab::onLinkExistingEvent() {
         );
         qDebug() << "Could not insert event relation for some reason";
     }
+}
+
+
+std::optional<PersonEventEntity> PersonEventTab::selectedEvent() const {
+    // Make a copy so the data stays valid after the model is updated
+    if (const auto* event = baseModel->itemAt(treeView->selectionModel()->selectedRows().value(0))) {
+        return *event;
+    }
+    return std::nullopt;
 }
