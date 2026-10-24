@@ -5,6 +5,8 @@
  */
 #pragma once
 
+#include "database/data_event_broker.h"
+
 #include <QModelIndex>
 #include <QString>
 #include <QVariant>
@@ -142,16 +144,50 @@ public:
         return &items[*itemIndex];
     }
 
+    void reload() {
+        if (loader) {
+            this->setItems(loader());
+        }
+    }
+
+    /**
+     * Hooks the model up to the repository.
+     * It sets up the listeners to the tables, and immediately loads the data.
+     *
+     * Call at most once, after you define the columns.
+     */
+    template<typename... Tables>
+    void loadAndWatch(std::function<QList<T>()> loader) {
+        Q_ASSERT(!this->loader);
+        this->loader = std::move(loader);
+        static_assert(sizeof...(Tables) > 0, "You must watch at least one table");
+        (connectToTable<Tables>(this, [this] { reload(); }), ...);
+        reload();
+    }
+
+    /**
+     * Allow passing the method to call directly.
+     * See the other setLoader for more details.
+     *
+     *  setLoader<Schema::Events>(&EventRepository::findAllEvents);
+     */
+    template<typename... Tables, typename Repository>
+    void loadAndWatch(QList<T> (Repository::*method)() const) {
+        loadAndWatch<Tables...>([method] { return (Repository().*method)(); });
+    }
+
 protected:
+    QList<T> items;
+    QList<ColumnDef> columns;
+
     [[nodiscard]] virtual std::optional<qsizetype> itemIndex(const QModelIndex& index) const = 0;
 
     virtual void rebuild() {
     }
 
-    QList<T> items;
-    QList<ColumnDef> columns;
-
 private:
+    std::function<QList<T>()> loader;
+
     void putColumn(int index, ColumnDef def) {
         Q_ASSERT(items.isEmpty());
 

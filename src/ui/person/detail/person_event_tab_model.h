@@ -19,10 +19,4 @@ public:
     Q_ENUM(Columns);
 
     explicit PersonEventTabModel(IntegerPrimaryKey personId, QObject* parent = nullptr);
-
-public Q_SLOTS:
-    void reload();
-
-private:
-    IntegerPrimaryKey personId;
 };

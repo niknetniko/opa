@@ -16,7 +16,4 @@ public:
     Q_ENUM(Columns);
 
     explicit LocationTreeModel(QObject* parent = nullptr);
-
-public Q_SLOTS:
-    void reload();
 };

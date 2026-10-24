@@ -5,7 +5,6 @@
  */
 #include "media_list_model.h"
 
-#include "database/data_event_broker.h"
 #include "database/media/media_repository.h"
 
 #include <KLocalizedString>
@@ -20,11 +19,6 @@ MediaListModel::MediaListModel(QObject* parent) : ObjectTableModel(parent) {
     });
     this->setColumn(PATH, i18n("File"), &MediaEntity::path);
     this->setColumn(MIME_TYPE, i18n("Type"), &MediaEntity::mimeType);
-    connectToTable<Schema::Media>(this);
-    reload();
-}
 
-void MediaListModel::reload() {
-    const MediaRepository repo;
-    this->setItems(repo.findAll());
+    this->loadAndWatch<Schema::Media>(&MediaRepository::findAll);
 }

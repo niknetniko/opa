@@ -5,9 +5,7 @@
  */
 #include "event_list_model.h"
 
-#include "database/data_event_broker.h"
 #include "database/event/event_repository.h"
-#include "database/schema.h"
 
 #include <KLocalizedString>
 
@@ -17,12 +15,5 @@ EventListModel::EventListModel(QObject* parent) : ObjectTableModel(parent) {
     this->setColumn(DATE, i18n("Date"), &EventDisplayEntity::date);
     this->setColumn(NAME, i18n("Name"), &EventDisplayEntity::name);
 
-    connectToTable<Schema::Events>(this);
-
-    reload();
-}
-
-void EventListModel::reload() {
-    const EventRepository repo;
-    this->setItems(repo.findAllEvents());
+    this->loadAndWatch<Schema::Events>(&EventRepository::findAllEvents);
 }

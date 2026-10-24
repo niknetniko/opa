@@ -5,7 +5,6 @@
  */
 #include "location_tree_model.h"
 
-#include "database/data_event_broker.h"
 #include "database/location/location_repository.h"
 #include "database/schema.h"
 
@@ -16,12 +15,5 @@ LocationTreeModel::LocationTreeModel(QObject* parent) : ObjectTreeModel(&Locatio
     this->setColumn(NAME, i18n("Name"), &LocationEntity::name);
     this->setColumn(TYPE, i18n("Type"), &LocationEntity::type);
 
-    connectToTable<Schema::Locations>(this);
-
-    reload();
-}
-
-void LocationTreeModel::reload() {
-    const LocationRepository repo;
-    this->setItems(repo.findAll());
+    this->loadAndWatch<Schema::Locations>(&LocationRepository::findAll);
 }

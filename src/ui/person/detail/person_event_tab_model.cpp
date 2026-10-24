@@ -5,15 +5,13 @@
  */
 #include "person_event_tab_model.h"
 
-#include "database/data_event_broker.h"
 #include "database/event/event_repository.h"
 #include "dates/genealogical_date.h"
 
 #include <KLocalizedString>
 
 PersonEventTabModel::PersonEventTabModel(const IntegerPrimaryKey personId, QObject* parent) :
-    ObjectTreeModel([](const PersonEventEntity& e) { return e.role; }, parent),
-    personId(personId) {
+    ObjectTreeModel([](const PersonEventEntity& e) { return e.role; }, parent) {
 
     this->setColumn(ROLE, i18n("Role"), &PersonEventEntity::role);
     this->setColumn(TYPE, i18n("Type"), &PersonEventEntity::type);
@@ -22,13 +20,7 @@ PersonEventTabModel::PersonEventTabModel(const IntegerPrimaryKey personId, QObje
     });
     this->setColumn(NAME, i18n("Name"), &PersonEventEntity::name);
 
-    connectToTable<Schema::Events>(this);
-    connectToTable<Schema::EventRelations>(this);
-
-    reload();
-}
-
-void PersonEventTabModel::reload() {
-    const EventRepository repo;
-    this->setItems(repo.findEventsForPerson(personId));
+    this->loadAndWatch<Schema::Events, Schema::EventRelations>([personId]() {
+        return EventRepository().findEventsForPerson(personId);
+    });
 }

@@ -5,15 +5,13 @@
  */
 #include "family_tree_window_ancestor_model.h"
 
-#include "database/data_event_broker.h"
 #include "database/family/family_repository.h"
 #include "database/name/names.h"
 
 #include <KLocalizedString>
 
 FamilyTreeWindowAncestorModel::FamilyTreeWindowAncestorModel(IntegerPrimaryKey personId, QObject* parent) :
-    ObjectTableModel(parent),
-    personId(personId) {
+    ObjectTableModel(parent) {
 
     this->setColumn(CHILD_ID, i18n("Child ID"), &AncestorEntity::childId);
     this->setColumn(FATHER_ID, i18n("Father ID"), [](const AncestorEntity& e) -> QVariant {
@@ -28,15 +26,7 @@ FamilyTreeWindowAncestorModel::FamilyTreeWindowAncestorModel(IntegerPrimaryKey p
         return construct_display_name(e.titles, e.givenNames, e.prefix, e.surname);
     });
 
-    connectToTable<Schema::People>(this);
-    connectToTable<Schema::Names>(this);
-    connectToTable<Schema::Events>(this);
-    connectToTable<Schema::EventRelations>(this);
-
-    reload();
-}
-
-void FamilyTreeWindowAncestorModel::reload() {
-    const FamilyRepository repo;
-    this->setItems(repo.findAncestorsForPerson(personId));
+    this->loadAndWatch<Schema::People, Schema::Names, Schema::Events, Schema::EventRelations>([personId] {
+        return FamilyRepository().findAncestorsForPerson(personId);
+    });
 }

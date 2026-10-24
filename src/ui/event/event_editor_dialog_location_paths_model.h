@@ -15,7 +15,4 @@ public:
     Q_ENUM(Columns);
 
     explicit EventEditorDialogLocationPathsModel(QObject* parent = nullptr);
-
-public Q_SLOTS:
-    void reload();
 };

@@ -5,7 +5,6 @@
  */
 #include "person_family_tab_members_model.h"
 
-#include "database/data_event_broker.h"
 #include "database/event/event_types.h"
 #include "database/family/family_repository.h"
 #include "database/name/names.h"
@@ -29,8 +28,7 @@ PersonFamilyTabMembersModel::PersonFamilyTabMembersModel(const IntegerPrimaryKey
             return Group {.name = i18n("Children with no other parent")};
         },
         parent
-    ),
-    personId(personId) {
+    ) {
 
     this->setColumn(TYPE, i18n("Type"), [](const FamilyMemberEntity& e) {
         return EventTypes::toDisplayString(e.eventType);
@@ -44,18 +42,9 @@ PersonFamilyTabMembersModel::PersonFamilyTabMembersModel(const IntegerPrimaryKey
     });
     this->setColumn(EVENT_ID, i18n("Event ID"), &FamilyMemberEntity::eventId);
 
-    connectToTable<Schema::People>(this);
-    connectToTable<Schema::Names>(this);
-    connectToTable<Schema::Families>(this);
-    connectToTable<Schema::Events>(this);
-    connectToTable<Schema::EventRelations>(this);
-
-    reload();
-}
-
-void PersonFamilyTabMembersModel::reload() {
-    const FamilyRepository repo;
-    this->setItems(repo.findFamilyMembersForPerson(personId));
+    this->loadAndWatch<Schema::People, Schema::Names, Schema::Families, Schema::Events, Schema::EventRelations>(
+        [personId] { return FamilyRepository().findFamilyMembersForPerson(personId); }
+    );
 }
 
 bool PersonFamilyTabMembersModel::isRelationship(const FamilyMemberEntity& item) {

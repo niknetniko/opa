@@ -25,11 +25,6 @@ public:
 
     explicit PersonFamilyTabMembersModel(IntegerPrimaryKey personId, QObject* parent = nullptr);
 
-public Q_SLOTS:
-    void reload();
-
 private:
-    IntegerPrimaryKey personId;
-
     [[nodiscard]] static bool isRelationship(const FamilyMemberEntity& item);
 };

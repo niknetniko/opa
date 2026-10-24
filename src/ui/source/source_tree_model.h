@@ -17,7 +17,4 @@ public:
     Q_ENUM(Columns)
 
     explicit SourceTreeModel(QObject* parent = nullptr);
-
-public Q_SLOTS:
-    void reload();
 };

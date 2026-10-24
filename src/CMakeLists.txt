@@ -87,7 +87,7 @@ add_library(
   dates/genealogical_date_editor_dialog.cpp
   ui/person/detail/person_event_tab.h
   ui/person/detail/person_event_tab.cpp
-    utils/read_only_proxy_model.h
+  utils/read_only_proxy_model.h
   utils/read_only_proxy_model.cpp
   utils/builtin_model.cpp
   utils/builtin_model.h

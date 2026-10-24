@@ -11,11 +11,8 @@
 class LocationListModel : public ObjectTableModel<LocationEntity> {
     Q_OBJECT
 public:
-    enum Columns { ID = 0, NAME, TYPE, PARENT_ID };
+    enum Columns { ID = 0, NAME, TYPE };
     Q_ENUM(Columns);
 
     explicit LocationListModel(QObject* parent = nullptr);
-
-public Q_SLOTS:
-    void reload();
 };

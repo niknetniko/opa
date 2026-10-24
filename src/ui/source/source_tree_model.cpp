@@ -5,7 +5,6 @@
  */
 #include "source_tree_model.h"
 
-#include "database/data_event_broker.h"
 #include "database/source/source_repository.h"
 
 #include <KLocalizedString>
@@ -18,11 +17,6 @@ SourceTreeModel::SourceTreeModel(QObject* parent) : ObjectTreeModel(&SourceEntit
     this->setColumn(PUBLICATION, i18n("Publication"), &SourceEntity::publication);
     this->setColumn(CONFIDENCE, i18n("Confidence"), &SourceEntity::confidence);
     this->setColumn(NOTE, i18n("Note"), &SourceEntity::note);
-    connectToTable<Schema::Sources>(this);
-    reload();
-}
 
-void SourceTreeModel::reload() {
-    const SourceRepository repo;
-    this->setItems(repo.findAll());
+    this->loadAndWatch<Schema::Sources>(&SourceRepository::findAll);
 }
