@@ -2,12 +2,16 @@
 
 Where I left off. Update at the end of every session, even with one line.
 
-Last updated: 2026-10-23
+Last updated: 2026-10-24
 
 ## Focus
 
 Make the data layer pleasant before adding features: one tree model instead of proxy chains, keep view state on
 reload, then a generic `QueryModel<T>`.
+
+After the clean-up: [ui_plan.md](ui_plan.md) (tabbed views, navigation, research questions; what the core is
+missing; what to research first, such as undo/redo). UI style rules: [ui_design.md](ui_design.md). 2026-10-24:
+mockups for the event dialog, person view and the big UI plan, no code changes.
 
 ## Next
 

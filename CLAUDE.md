@@ -26,6 +26,8 @@ Opa must use built-in functionality of KDE where possible and integrate with KDE
 
 Read `ai/status.md` first: current focus, next steps and open migrations. Update it at the end of a session.
 Read `ai/architecture.md` before making changes. It is the authoritative source for patterns.
+Read `ai/ui_design.md` before designing or changing dialogs, forms and other UI. The long-term UI direction is in
+`ai/ui_plan.md`.
 ### Layer Stack
 
 ```
