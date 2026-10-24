@@ -9,6 +9,7 @@
 #include "database/schema.h"
 #include "database/source/source_entities.h"
 #include "event_entities.h"
+#include "event_types.h"
 
 #include <QList>
 #include <optional>
@@ -45,9 +46,9 @@ public:
 
     [[nodiscard]] QList<PersonEventEntity> findEventsForPerson(IntegerPrimaryKey personId) const;
 
-    [[nodiscard]] QList<PersonEventEntity> findBirthEventsForPerson(IntegerPrimaryKey personId) const;
+    [[nodiscard]] std::optional<PersonEventEntity> findPrimaryBirthEventForPerson(IntegerPrimaryKey personId) const;
 
-    [[nodiscard]] QList<PersonEventEntity> findDeathEventsForPerson(IntegerPrimaryKey personId) const;
+    [[nodiscard]] std::optional<PersonEventEntity> findPrimaryDeathEventForPerson(IntegerPrimaryKey personId) const;
 
     [[nodiscard]] std::optional<IntegerPrimaryKey>
     insertEventWithRelation(const QString& type, IntegerPrimaryKey personId, const QString& role) const;
@@ -69,4 +70,11 @@ public:
     [[nodiscard]] QList<SourceEntity> findCitationsForEventRelation(IntegerPrimaryKey relationId) const;
     [[nodiscard]] bool addEventRelationCitation(IntegerPrimaryKey relationId, IntegerPrimaryKey sourceId) const;
     [[nodiscard]] bool removeEventRelationCitation(IntegerPrimaryKey relationId, IntegerPrimaryKey sourceId) const;
+
+private:
+    [[nodiscard]] std::optional<PersonEventEntity> findPrimaryEventForPerson(
+        IntegerPrimaryKey personId,
+        const QList<EventTypes::Values>& types,
+        Qt::SortOrder sort
+    ) const;
 };

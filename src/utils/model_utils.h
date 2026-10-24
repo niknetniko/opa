@@ -10,6 +10,8 @@
 
 #include <KLazyLocalizedString>
 #include <QAbstractProxyModel>
+#include <QJsonArray>
+#include <QJsonDocument>
 #include <QSqlTableModel>
 #include <QStandardItemModel>
 
@@ -195,3 +197,13 @@ void debugPrintModel(const QAbstractItemModel* model, const QModelIndex& parent 
  * Return true if a variant is "practically" invalid, meaning it is null, invalid or the empty string.
  */
 bool isInvalid(const QVariant& variant);
+
+template<typename E>
+QString enumsToJsonString(const QList<E>& enums) {
+    QJsonArray types;
+    for (const auto value: enums) {
+        types.append(enumToString(value));
+    }
+
+    return QString::fromUtf8(QJsonDocument(types).toJson(QJsonDocument::Compact));
+}

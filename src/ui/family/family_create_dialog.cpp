@@ -28,15 +28,15 @@ struct BirthEventDetails {
 
 BirthEventDetails getOrCreateBirthEvent(IntegerPrimaryKey personId) {
     const EventRepository repo;
-    const auto birthEvents = repo.findBirthEventsForPerson(personId);
+    const auto birthEvent = repo.findPrimaryBirthEventForPerson(personId);
 
-    if (birthEvents.count() == 0) {
+    if (!birthEvent) {
         const auto newEventId =
             repo.insertEventWithRelation(QStringLiteral("Birth"), personId, QStringLiteral("Primary"));
         return {.eventId = newEventId ? QVariant(*newEventId) : QVariant {}, .isNew = true};
     }
 
-    const IntegerPrimaryKey birthEventId = birthEvents.at(0).id;
+    const IntegerPrimaryKey birthEventId = birthEvent->id;
     return {.eventId = birthEventId, .isNew = false};
 }
 }

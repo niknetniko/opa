@@ -8,30 +8,12 @@
 #include "database/person/person_entities.h"
 #include "database/schema.h"
 
-#include <QAbstractItemModel>
 #include <QFrame>
 #include <optional>
-
-
-class QAbstractItemModel;
 
 namespace Ui {
 class PersonDetailView;
 }
-
-struct BirthInformation {
-    QString symbol;
-    QString date;
-};
-
-struct DeathInformation {
-    QString symbol;
-    QString date;
-};
-
-BirthInformation constructBirthText(const QAbstractItemModel* model);
-
-DeathInformation constructDeathText(const QAbstractItemModel* birthModel, const QAbstractItemModel* deathModel);
 
 class PersonDetailView : public QFrame {
     Q_OBJECT
@@ -62,8 +44,6 @@ Q_SIGNALS:
 
 private:
     std::optional<PersonDisplayEntity> personData;
-    QAbstractItemModel* birthModel;
-    QAbstractItemModel* deathModel;
     Ui::PersonDetailView* ui;
     IntegerPrimaryKey id;
 };

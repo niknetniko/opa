@@ -6,132 +6,23 @@
 #include "person_detail_view.h"
 
 #include "database/data_event_broker.h"
-#include "database/event/event_types.h"
+#include "database/event/event_repository.h"
 #include "database/name/names.h"
 #include "database/person/person_repository.h"
 #include "database/person/person_sex.h"
 #include "database/schema.h"
-#include "dates/genealogical_date.h"
-#include "person_detail_view_birth_model.h"
-#include "person_detail_view_death_model.h"
 #include "person_event_tab.h"
 #include "person_family_tab.h"
 #include "person_media_tab.h"
 #include "person_name_tab.h"
+#include "ui/event/life_event_formatter.h"
 #include "ui_person_detail_view.h"
 #include "widgets/formatted_identifier_delegate.h"
 
 #include <KLocalizedString>
-#include <QDate>
 
-BirthInformation constructBirthText(const QAbstractItemModel* model) {
-    if (model->rowCount() == 0) {
-        return {};
-    }
 
-    const auto dateString = model->index(0, PersonDetailViewBirthModel::DATE).data().toString();
-    const auto type =
-        enumFromString<EventTypes::Values>(model->index(0, PersonDetailViewBirthModel::TYPE).data().toString());
-
-    QString symbol = {};
-    if (type == EventTypes::Values::Birth) {
-        symbol = QStringLiteral("*");
-    } else if (type == EventTypes::Values::Baptism) {
-        symbol = QStringLiteral("~");
-    } else {
-        qFatal() << "Unknown birth event type encountered" << type;
-        Q_UNREACHABLE();
-    }
-
-    return {.symbol = symbol, .date = dateString};
-}
-
-DeathInformation constructDeathText(const QAbstractItemModel* birthModel, const QAbstractItemModel* deathModel) {
-    QString symbol;
-    QString string;
-    GenealogicalDate deathDate;
-
-    if (deathModel->rowCount() != 0) {
-        qDebug() << "There is a death event";
-        const auto index = deathModel->index(0, PersonDetailViewDeathModel::DATE);
-        deathDate = GenealogicalDate::fromDatabaseRepresentation(
-            deathModel->index(0, PersonDetailViewDeathModel::DATE_RAW).data().toString()
-        );
-        if (!deathDate.isValid()) {
-            return {.symbol = QStringLiteral("✝︎"), .date = i18n("unknown date")};
-        }
-        string = index.data().toString();
-        const auto type = enumFromString<EventTypes::Values>(
-            deathModel->index(0, PersonDetailViewDeathModel::TYPE).data().toString()
-        );
-
-        if (type == EventTypes::Values::Death) {
-            symbol = QStringLiteral("✝︎");
-        } else if (type == EventTypes::Values::Funeral) {
-            symbol = QStringLiteral("⚰︎");
-        } else {
-            qFatal() << "Unknown birth event type encountered" << type;
-            Q_UNREACHABLE();
-        }
-    } else {
-        deathDate = GenealogicalDate(
-            GenealogicalDate::NONE,
-            GenealogicalDate::ESTIMATED,
-            QDate::currentDate(),
-            true,
-            true,
-            true,
-            {}
-        );
-    }
-
-    QString ageText;
-    if (birthModel->rowCount() != 0) {
-        const auto birthDate = GenealogicalDate::fromDatabaseRepresentation(
-            birthModel->index(0, PersonDetailViewBirthModel::DATE_RAW).data().toString()
-        );
-        const auto birthProleptic = birthDate.prolepticRepresentation();
-        const auto deathProleptic = deathDate.prolepticRepresentation();
-        const auto ageInDays = birthProleptic.daysTo(deathProleptic);
-
-        if (string.isEmpty()) {
-            symbol = QStringLiteral("✝︎");
-            string = i18n("alive");
-        }
-        // We intentionally use 365 for age calculations, since that is how most people determine the age.
-        // Leap years are typically not accounted for.
-        const auto ageInYears = ageInDays / 365;
-        if (ageInYears != 0) {
-            ageText = i18np("%1 year", "%1 years", ageInYears);
-        } else {
-            // See if we can calculate if there are a few months.
-            // For simplicity, use 30 as the number of days in a month.
-            const auto ageInMonths = ageInDays / 30;
-            if (ageInMonths != 0) {
-                ageText = i18np("%1 month", "%1 months", ageInMonths);
-            } else {
-                const auto ageInWeeks = ageInDays / 7;
-                if (ageInWeeks != 0) {
-                    ageText = i18np("%1 week", "1% weeks", ageInWeeks);
-                } else {
-                    // Display the number of days.
-                    ageText = i18np("%1 day", "%1 days", ageInDays);
-                }
-            }
-        }
-    }
-
-    if (!ageText.isEmpty()) {
-        if (!string.isEmpty()) {
-            string += QStringLiteral(" ");
-        }
-        string += QStringLiteral("(%1)").arg(ageText);
-    }
-
-    return {.symbol = symbol, .date = string};
-}
-
-PersonDetailView::PersonDetailView(IntegerPrimaryKey id, QWidget* parent) : QFrame(parent), id(id) {
+PersonDetailView::PersonDetailView(const IntegerPrimaryKey id, QWidget* parent) : QFrame(parent), id(id) {
     this->ui = new Ui::PersonDetailView();
     ui->setupUi(this);
 
@@ -139,8 +30,6 @@ PersonDetailView::PersonDetailView(IntegerPrimaryKey id, QWidget* parent) : QFra
     const PersonRepository repo;
     this->personData = repo.findDisplayById(id);
 
-    this->birthModel = new PersonDetailViewBirthModel(id, this);
-    this->deathModel = new PersonDetailViewDeathModel(id, this);
     this->populateName();
     this->populateDates();
 
@@ -175,10 +64,8 @@ PersonDetailView::PersonDetailView(IntegerPrimaryKey id, QWidget* parent) : QFra
             populateName();
         }
     });
-    connect(birthModel, &QAbstractItemModel::dataChanged, this, &PersonDetailView::populateDates);
-    connect(deathModel, &QAbstractItemModel::dataChanged, this, &PersonDetailView::populateDates);
-    connect(birthModel, &QAbstractItemModel::modelReset, this, &PersonDetailView::populateDates);
-    connect(deathModel, &QAbstractItemModel::modelReset, this, &PersonDetailView::populateDates);
+    connectToTable<Schema::Events>(this, [this] { populateDates(); });
+    connectToTable<Schema::EventRelations>(this, [this] { populateDates(); });
 }
 
 void PersonDetailView::populateName() {
@@ -199,16 +86,27 @@ void PersonDetailView::populateName() {
 }
 
 void PersonDetailView::populateDates() const {
-    auto [birthSymbol, birthDate] = constructBirthText(birthModel);
-    auto* layout = ui->formLayout;
-    layout->setRowVisible(1, !birthSymbol.isEmpty() || !birthDate.isEmpty());
-    ui->birthLabel->setText(birthSymbol);
-    ui->birth->setText(birthDate);
+    const EventRepository repo;
 
-    auto [deathSymbol, deathDate] = constructDeathText(birthModel, deathModel);
-    layout->setRowVisible(2, !deathSymbol.isEmpty() || !deathDate.trimmed().isEmpty());
-    ui->deathLabel->setText(deathSymbol);
-    ui->death->setText(deathDate);
+    const auto birthEvent = repo.findPrimaryBirthEventForPerson(id);
+    const auto deathEvent = repo.findPrimaryDeathEventForPerson(id);
+
+    auto* layout = ui->formLayout;
+
+    const auto birthInformation = constructBirthInformation(birthEvent);
+    const auto deathInformation = constructDeathInformation(birthEvent, deathEvent);
+
+    layout->setRowVisible(1, birthInformation.has_value());
+    if (birthInformation) {
+        ui->birthLabel->setText(birthInformation->symbol);
+        ui->birth->setText(birthInformation->date);
+    }
+
+    layout->setRowVisible(2, deathInformation.has_value());
+    if (deathInformation) {
+        ui->deathLabel->setText(deathInformation->symbol);
+        ui->death->setText(deathInformation->date);
+    }
 }
 
 PersonDetailView::~PersonDetailView() {

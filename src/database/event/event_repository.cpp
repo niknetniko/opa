@@ -8,6 +8,7 @@
 #include "database/data_event_broker.h"
 #include "database/database.h"
 #include "dates/genealogical_date.h"
+#include "event_types.h"
 
 using namespace Qt::StringLiterals;
 
@@ -115,35 +116,20 @@ QList<PersonEventEntity> EventRepository::findEventsForPerson(IntegerPrimaryKey 
     // language=sqlite
     const auto sql =
         u"SELECT events.id, erel.id AS relation_id, erel.role, events.type, events.date, events.name FROM events "
-        u"LEFT JOIN event_relations AS erel ON events.id = erel.event_id "
+        u"JOIN event_relations AS erel ON events.id = erel.event_id "
         u"WHERE erel.person_id = :person_id "
         u"ORDER BY events.date_sort NULLS LAST, erel.id"_s;
     return fetchAll<PersonEventEntity>(sql, {{u":person_id"_s, personId}});
 }
 
-QList<PersonEventEntity> EventRepository::findBirthEventsForPerson(IntegerPrimaryKey personId) const {
-    // TODO: do not hard code birth events here, have a central place somewhere
-    const auto sql = u"SELECT events.id, erel.id AS relation_id, erel.role, events.type, events.date, events.name "
-                     u"FROM events "
-                     u"LEFT JOIN event_relations AS erel ON events.id = erel.event_id "
-                     u"WHERE erel.person_id = :person_id "
-                     u"AND erel.role = 'Primary' "
-                     u"AND events.type IN ('Birth', 'Baptism') "
-                     u"AND LENGTH(events.date) != 0 "
-                     u"ORDER BY events.type = 'Birth' DESC, events.type = 'Baptism' DESC"_s;
-    return fetchAll<PersonEventEntity>(sql, {{u":person_id"_s, personId}});
+std::optional<PersonEventEntity>
+EventRepository::findPrimaryBirthEventForPerson(const IntegerPrimaryKey personId) const {
+    return this->findPrimaryEventForPerson(personId, EventTypes::birthEventsInOrder(), Qt::AscendingOrder);
 }
 
-QList<PersonEventEntity> EventRepository::findDeathEventsForPerson(IntegerPrimaryKey personId) const {
-    // TODO: central place for event types
-    const auto sql = u"SELECT events.id, erel.id AS relation_id, erel.role, events.type, events.date, events.name "
-                     u"FROM events "
-                     u"LEFT JOIN event_relations AS erel ON events.id = erel.event_id "
-                     u"WHERE erel.person_id = :person_id "
-                     u"AND erel.role = 'Primary' "
-                     u"AND events.type IN ('Death', 'Funeral') "
-                     u"ORDER BY events.type = 'Death' DESC, events.type = 'Funeral' DESC"_s;
-    return fetchAll<PersonEventEntity>(sql, {{u":person_id"_s, personId}});
+std::optional<PersonEventEntity>
+EventRepository::findPrimaryDeathEventForPerson(const IntegerPrimaryKey personId) const {
+    return this->findPrimaryEventForPerson(personId, EventTypes::deathEventsInOrder(), Qt::DescendingOrder);
 }
 
 QList<SourceEntity> EventRepository::findCitationsForEvent(IntegerPrimaryKey eventId) const {
@@ -208,6 +194,29 @@ bool EventRepository::removeEventRelationCitation(IntegerPrimaryKey relationId, 
         DataEventBroker::instance().notifyChanged<Schema::EventRelationCitations>(relationId);
     }
     return ok;
+}
+
+std::optional<PersonEventEntity> EventRepository::findPrimaryEventForPerson(
+    const IntegerPrimaryKey personId,
+    const QList<EventTypes::Values>& types,
+    const Qt::SortOrder sort
+) const {
+    const auto sql = u"SELECT events.id, erel.id AS relation_id, erel.role, events.type, events.date, events.name "
+                     u"FROM events "
+                     u"JOIN event_relations AS erel ON events.id = erel.event_id "
+                     u"JOIN json_each(:types) AS preferred ON preferred.value = events.type "
+                     u"WHERE erel.person_id = :person_id "
+                     u"AND erel.role = 'Primary' "
+                     u"ORDER BY events.date_sort IS NULL, preferred.key, events.date_sort %1, erel.id "
+                     u"LIMIT 1"_s.arg(sort == Qt::AscendingOrder ? u"ASC"_s : u"DESC"_s);
+
+    return fetchOne<PersonEventEntity>(
+        sql,
+        {
+            {u":person_id"_s, personId},
+            {u":types"_s, enumsToJsonString(types)},
+        }
+    );
 }
 
 std::optional<IntegerPrimaryKey>

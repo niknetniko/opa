@@ -26,10 +26,6 @@ add_library(
   database/event/event_repository.cpp
   ui/person/detail/person_event_tab_model.h
   ui/person/detail/person_event_tab_model.cpp
-  ui/person/detail/person_detail_view_birth_model.h
-  ui/person/detail/person_detail_view_birth_model.cpp
-  ui/person/detail/person_detail_view_death_model.h
-  ui/person/detail/person_detail_view_death_model.cpp
   ui/event/event_editor_dialog_types_model.h
   ui/event/event_editor_dialog_types_model.cpp
   ui/event/event_roles_model.h
@@ -211,7 +207,9 @@ add_library(
   ui/source/source_editor_dialog_types_model.cpp
   ui/source/source_editor_dialog_types_model.h
   model/object_tree_model.h
-  model/base_object_model.h)
+  model/base_object_model.h
+  ui/event/life_event_formatter.cpp
+  ui/event/life_event_formatter.h)
 
 target_compile_features(opa-lib PUBLIC cxx_std_23)
 
