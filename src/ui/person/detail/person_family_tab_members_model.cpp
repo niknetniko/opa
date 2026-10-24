@@ -25,7 +25,7 @@ PersonFamilyTabMembersModel::PersonFamilyTabMembersModel(const IntegerPrimaryKey
             if (e.parentFamilyId) {
                 return ParentKey {.key = *e.parentFamilyId};
             }
-            return Group {.name = i18n("Children with no other parent")};
+            return Group {.name = i18n("Children with no other parent"), .key = u"bastards"_s};
         },
         parent
     ) {

@@ -16,6 +16,34 @@
 #include <variant>
 
 
+/**
+ * A virtual row in the table, used as a parent.
+ *
+ * Note that virtual items are always parents, but cannot
+ * be a child. The depth of the virtual items is thus limited to 1.
+ */
+struct Group {
+    /**
+     * Display name of the group.
+     */
+    QVariant name;
+    /**
+     * Unique identifier for the group.
+     */
+    QVariant key;
+
+    bool operator==(const Group& other) const {
+        return this->key == other.key;
+    }
+};
+
+/**
+ * Reference to the "real" parent of an item.
+ */
+struct ParentKey {
+    IntegerPrimaryKey key;
+};
+
 struct TreeNode {
     /**
      * Index of the parent in the tree, or -1 if top-level node.
@@ -34,26 +62,7 @@ struct TreeNode {
      * - The index of the item in `items`
      * - The virtual group
      */
-    std::variant<qsizetype, QVariant> content;
-};
-
-/**
- * Reference to the "real" parent of an item.
- */
-struct ParentKey {
-    IntegerPrimaryKey key;
-};
-
-/**
- * A virtual row in the table, used as a parent.
- *
- * Note that virtual items are always parents, but cannot
- * be a child. The depth of the virtual items is thus limited to 1.
- */
-struct Group {
-    QVariant name;
-
-    bool operator==(const Group&) const = default;
+    std::variant<qsizetype, Group> content;
 };
 
 template<typename T>
@@ -100,7 +109,7 @@ public:
                 if (!group.isValid()) {
                     return std::monostate {};
                 }
-                return Group {.name = std::move(group)};
+                return Group {.name = group, .key = std::move(group)};
             },
             parent
         ) {
@@ -199,15 +208,24 @@ public:
             return {};
         }
 
-        if (const auto* group = std::get_if<QVariant>(&node->content)) {
+        if (const auto* group = std::get_if<Group>(&node->content)) {
             if (role == Qt::DisplayRole && index.column() == 0) {
-                return *group;
+                return group->name;
             }
 
             return {};
         }
 
         return BaseObjectModel<T, QAbstractItemModel>::data(index, role);
+    }
+
+    [[nodiscard]] const Group* groupAt(const QModelIndex& index) const {
+        const auto* node = this->nodeAt(index);
+        if (!node) {
+            return nullptr;
+        }
+
+        return std::get_if<Group>(&node->content);
     }
 
 protected:
@@ -268,12 +286,12 @@ protected:
         }
 
         // Add the virtual groups.
-        for (const auto& [name]: std::as_const(groups)) {
+        for (const auto& group: std::as_const(groups)) {
             this->tree.push_back({
                 .parentIndex = -1,
                 .children = {},
                 .rowPosition = -1,
-                .content = name,
+                .content = std::move(group),
             });
         }
 
