@@ -15,9 +15,7 @@ PersonEventTabModel::PersonEventTabModel(const IntegerPrimaryKey personId, QObje
 
     this->setColumn(ROLE, i18n("Role"), &PersonEventEntity::role);
     this->setColumn(TYPE, i18n("Type"), &PersonEventEntity::type);
-    this->setColumn(DATE, i18n("Date"), [](const PersonEventEntity& e) -> QVariant {
-        return GenealogicalDate::fromDatabaseRepresentation(e.date).toLocalizedText();
-    });
+    this->setColumn(DATE, i18n("Date"), localizedDate<PersonEventEntity>());
     this->setColumn(NAME, i18n("Name"), &PersonEventEntity::name);
 
     this->loadAndWatch<Schema::Events, Schema::EventRelations>([personId]() {

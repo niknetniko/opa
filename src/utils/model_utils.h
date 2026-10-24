@@ -7,6 +7,7 @@
 #pragma once
 
 #include "database/schema.h"
+#include "dates/genealogical_date.h"
 
 #include <KLazyLocalizedString>
 #include <QAbstractProxyModel>
@@ -206,4 +207,17 @@ QString enumsToJsonString(const QList<E>& enums) {
     }
 
     return QString::fromUtf8(QJsonDocument(types).toJson(QJsonDocument::Compact));
+}
+
+template<typename T>
+auto localizedDate(QString T::* field) {
+    return [field](const T& item) -> QVariant {
+        const auto text = GenealogicalDate::fromDatabaseRepresentation(item.*field).toLocalizedText();
+        return text.isNull() ? QVariant() : QVariant(text);
+    };
+}
+
+template<typename T>
+auto localizedDate() {
+    return localizedDate<T>(&T::date);
 }

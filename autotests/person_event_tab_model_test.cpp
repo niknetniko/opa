@@ -51,11 +51,16 @@ class TestPersonEventTabModel : public QObject {
         return groups;
     }
 
+    static const PersonEventEntity* eventAt(const Model& model, int groupRow, int row) {
+        return model.itemAt(model.index(row, 0, model.index(groupRow, 0)));
+    }
+
     static QList<IntegerPrimaryKey> eventIdsInGroup(const Model& model, int groupRow) {
         QList<IntegerPrimaryKey> ids;
-        const auto group = model.index(groupRow, 0);
-        for (int row = 0; row < model.rowCount(group); ++row) {
-            ids.append(model.index(row, Model::ID, group).data().toLongLong());
+        for (int row = 0; row < model.rowCount(model.index(groupRow, 0)); ++row) {
+            const auto* event = eventAt(model, groupRow, row);
+            VERIFY_OR_THROW(event != nullptr);
+            ids.append(event->id);
         }
         return ids;
     }
@@ -106,8 +111,8 @@ private Q_SLOTS:
         const auto group = model.index(0, 0);
         QVERIFY(!group.parent().isValid());
         QVERIFY(model.itemAt(group) == nullptr);
-        QVERIFY(!model.index(0, Model::ID).data().isValid());
-        QVERIFY(!model.index(0, Model::RELATION_ID).data().isValid());
+        QVERIFY(!model.index(0, Model::TYPE).data().isValid());
+        QVERIFY(!model.index(0, Model::NAME).data().isValid());
     }
 
     void eventRowColumns() {
@@ -122,8 +127,11 @@ private Q_SLOTS:
         QCOMPARE(event.siblingAtColumn(Model::ROLE).data().toString(), u"Primary"_s);
         QCOMPARE(event.siblingAtColumn(Model::TYPE).data().toString(), u"Birth"_s);
         QCOMPARE(event.siblingAtColumn(Model::NAME).data().toString(), u"Event 1900"_s);
-        QCOMPARE(event.siblingAtColumn(Model::ID).data().toLongLong(), eventId);
-        QCOMPARE(event.siblingAtColumn(Model::RELATION_ID).data().toLongLong(), relations.first().id);
+
+        const auto* item = model.itemAt(event);
+        QVERIFY(item != nullptr);
+        QCOMPARE(item->id, eventId);
+        QCOMPARE(item->relationId, relations.first().id);
     }
 
     void dateColumnIsLocalized() {
@@ -184,9 +192,10 @@ private Q_SLOTS:
         QCOMPARE(topLevelGroups(model), QStringList({u"Primary"_s, u"Witness"_s}));
 
         const EventRepository repo;
-        const auto relationId = model.index(0, Model::RELATION_ID, model.index(1, 0)).data().toLongLong();
-        QCOMPARE(model.index(0, Model::ID, model.index(1, 0)).data().toLongLong(), witnessEvent);
-        QVERIFY(repo.deleteEventRelation(relationId));
+        const auto* witness = eventAt(model, 1, 0);
+        QVERIFY(witness != nullptr);
+        QCOMPARE(witness->id, witnessEvent);
+        QVERIFY(repo.deleteEventRelation(witness->relationId));
 
         QCOMPARE(topLevelGroups(model), QStringList({u"Primary"_s}));
     }
@@ -200,8 +209,9 @@ private Q_SLOTS:
         QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::QtTest);
 
         const EventRepository repo;
-        const auto relationId = model.index(0, Model::RELATION_ID, model.index(1, 0)).data().toLongLong();
-        QVERIFY(repo.updateEventRelationRole(relationId, u"Primary"_s));
+        const auto* witness = eventAt(model, 1, 0);
+        QVERIFY(witness != nullptr);
+        QVERIFY(repo.updateEventRelationRole(witness->relationId, u"Primary"_s));
 
         QCOMPARE(topLevelGroups(model), QStringList({u"Primary"_s}));
         QCOMPARE(eventIdsInGroup(model, 0), QList<IntegerPrimaryKey>({primaryEvent, witnessEvent}));

@@ -33,9 +33,7 @@ PersonFamilyTabMembersModel::PersonFamilyTabMembersModel(const IntegerPrimaryKey
     this->setColumn(TYPE, i18n("Type"), [](const FamilyMemberEntity& e) {
         return EventTypes::toDisplayString(e.eventType);
     });
-    this->setColumn(DATE, i18n("Date"), [](const FamilyMemberEntity& e) {
-        return GenealogicalDate::fromDatabaseRepresentation(e.date).toLocalizedText();
-    });
+    this->setColumn(DATE, i18n("Date"), localizedDate<FamilyMemberEntity>());
     this->setColumn(PERSON_ID, i18n("Person ID"), &FamilyMemberEntity::personId);
     this->setColumn(DISPLAY_NAME, i18n("Name"), [](const FamilyMemberEntity& e) {
         return construct_display_name(e.titles, e.givenNames, e.prefix, e.surname);
