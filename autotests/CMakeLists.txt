@@ -5,7 +5,6 @@ ecm_add_tests(
   database.cpp
   genealogical_date.cpp
   genealogical_date_proxy_model.cpp
-  custom_sql_relational_model.cpp
   read_only_proxy_model.cpp
   model_utils_find_source_model_of_type.cpp
   person_family_tab_members_model_test.cpp

@@ -18,17 +18,12 @@ mockups for the event dialog, person view and the big UI plan, no code changes.
 1. Finish the tooling change: fix the `[[nodiscard]]` call sites (`person_create_dialog.cpp:81,112` ignore
    `updatePerson`/`deletePerson` results; tests: wrap setup calls in `QVERIFY`, e.g. `event_repository_test.cpp:115-116`),
    build, run tests.
-2. Replace `TreeProxyModel` + `VirtualParentsModel` with `ObjectTreeModel` in `source_list_dock.cpp` and
-   `location_management_window.cpp` (person event tab is done), then delete both proxies and their tests
-   (`autotests/tree_proxy_model.cpp`, `autotests/grouping_proxy_model.cpp`). Event tab difference: column 0 now
-   repeats the role on event rows and the formatted event ID is no longer shown; put `ID` in column 0 with
-   `FormattedIdentifierDelegate` if the old look is wanted.
-3. `KViewStateMaintainer` on list/tree views, so selection, expansion and scroll survive a reload. Until then the
+2. `KViewStateMaintainer` on list/tree views, so selection, expansion and scroll survive a reload. Until then the
    person event tab collapses all groups after every edit (`expandAll()` only runs in the constructor).
-4. `QueryModel<T>` (loader + tables it depends on); migrate the models below.
-5. Use `itemAt()` in views instead of reading hidden ID columns.
-6. Remove the old pattern (below).
-7. Import: people, families, events.
+3. `QueryModel<T>` (loader + tables it depends on); migrate the models below.
+4. Use `itemAt()` in views instead of reading hidden ID columns.
+5. Remove the old pattern (below).
+6. Import: people, families, events.
 
 ## Migrations
 
@@ -41,12 +36,13 @@ mockups for the event dialog, person view and the big UI plan, no code changes.
 
 **`ObjectTableModel` subclasses → `QueryModel<T>`** (all in `src/ui/`)
 
-- [ ] person: `person_display`; detail: `person_detail_view_birth`, `person_detail_view_death`,
-  `person_name_tab`, `person_family_tab_parents`, `person_event_tab` (now an `ObjectTreeModel`)
+- [ ] person: `person_display`; detail: `person_name_tab`, `person_family_tab_parents`, `person_event_tab` and
+  `person_family_tab_members` (both `ObjectTreeModel`)
 - [ ] event: `event_list`, `event_editor_dialog_location_paths`
 - [ ] family: `family_tree_window_ancestor`, `family_create_dialog_person`
-- [ ] location: `location_list`
-- [ ] `media_list`, `source_list`
+- [ ] location: `location_list` (chooser), `location_tree` (management window, `ObjectTreeModel`)
+- [ ] source: `source_list` (chooser), `source_tree` (dock, `ObjectTreeModel`)
+- [ ] `media_list`
 
 **Layering** (rules in [architecture.md](architecture.md))
 
@@ -58,8 +54,6 @@ mockups for the event dialog, person view and the big UI plan, no code changes.
 
 ## Known issues
 
-- `TreeProxyModel` turns source inserts/removes into resets and ignores `rowsMoved`/`layoutChanged`. Goes away with
-  step 2.
 - `simple_list_manager.cpp` warns "Could not remove row" when `removeRow` succeeds (missing `!`). File is slated for
   deletion.
 - `llvmPackages_23.openmp` fails to build in nixpkgs (standalone build removed upstream); removed from the flake, Opa
@@ -67,11 +61,13 @@ mockups for the event dialog, person view and the big UI plan, no code changes.
 - `run-tidy -fix` duplicates fixes in headers included by several `.cpp` files (got 14× `[[nodiscard]]`). Fix
   headers through one `.cpp` at a time.
 - `ObjectTableModel` columns must be defined before `setItems` (asserted); `headerData` is empty for vertical headers.
-- `ObjectTreeModel`: the caller must prevent parent loops; items in a loop (including an item that is its own parent)
-  are silently left out of the tree. With duplicate ids, children attach to the last item with that id. Group keys
+- `ObjectTreeModel`: the caller must prevent parent loops; items in a loop are silently left out of the tree (an item
+  that is its own parent becomes a root). With duplicate keys, children attach to the last item with that key. Group keys
   use `QVariant::operator==`, so `1`, `1LL` and `"1"` are one group. `rowCount`/`columnCount` narrow `qsizetype` to
   `int` implicitly.
 - Import writes raw SQL on its own connection (repositories are main-thread only); never removes that connection.
 - Import errors aren't shown to the user; leftover `QThread::msleep(10)` in `parseGrampsData`.
 - Failed queries log a warning and return empty results, so bugs look like "no data".
+- Person event tab (since it became an `ObjectTreeModel`): column 0 repeats the role on event rows and the formatted
+  event ID is no longer shown; put `ID` in column 0 with `FormattedIdentifierDelegate` if the old look is wanted.
 - `QT_MIN_VERSION` is `6.0.0`; the code needs much newer (dev shell: 6.11).
