@@ -5,7 +5,7 @@
  */
 
 #pragma once
-#include "utils/model_utils.h"
+#include "utils/enum_utils.h"
 
 #include <KLazyLocalizedString>
 #include <QSqlTableModel>
@@ -84,24 +84,3 @@ const auto toDisplayString = [](const QString& databaseValue) {
     return genericToDisplayString<Values>(databaseValue, confidenceToString);
 };
 }
-
-/**
- * Raw base model for sources.
- *
- * This represents the model as a flat list, as they are stored in the database.
- */
-class SourcesTableModel : public QSqlTableModel {
-    Q_OBJECT
-
-public:
-    static constexpr int ID = 0;
-    static constexpr int TITLE = 1;
-    static constexpr int AUTHOR = 2;
-    static constexpr int PUBLICATION = 3;
-    static constexpr int CONFIDENCE = 4;
-    static constexpr int NOTE = 5;
-    static constexpr int PARENT_ID = 6;
-    static constexpr int TYPE = 7;
-
-    explicit SourcesTableModel(QObject* parent = nullptr);
-};

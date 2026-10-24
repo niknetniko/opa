@@ -6,12 +6,13 @@
 
 #include "editor_dialog.h"
 
-#include "utils/model_utils.h"
+#include "model/model_utils.h"
 
 #include <QDataWidgetMapper>
 #include <QDialogButtonBox>
 #include <QSqlError>
 #include <QSqlQueryModel>
+#include <QSqlTableModel>
 
 AbstractEditorDialog::AbstractEditorDialog(bool isNewItem, QWidget* parent) : QDialog(parent), isNewItem(isNewItem) {
 }

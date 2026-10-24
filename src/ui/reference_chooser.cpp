@@ -7,8 +7,8 @@
 
 #include "reference_chooser.h"
 
+#include "model/model_utils.h"
 #include "ui/person/detail/person_event_tab.h"
-#include "utils/model_utils.h"
 
 #include <KLocalizedString>
 #include <KRearrangeColumnsProxyModel>

@@ -9,7 +9,7 @@
 #include "database/event/event_entities.h"
 #include "database/event/event_types.h"
 #include "dates/genealogical_date.h"
-#include "utils/model_utils.h"
+#include "utils/enum_utils.h"
 
 #include <KLocalizedString>
 

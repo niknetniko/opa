@@ -8,7 +8,6 @@
 #include "database/source/source_repository.h"
 #include "source_editor_dialog.h"
 #include "source_tree_model.h"
-#include "utils/model_utils.h"
 #include "widgets/formatted_identifier_delegate.h"
 #include "widgets/rich_text_plain_delegate.h"
 

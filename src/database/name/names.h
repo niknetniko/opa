@@ -5,7 +5,7 @@
  */
 #pragma once
 
-#include "utils/model_utils.h"
+#include "utils/enum_utils.h"
 
 #include <KLazyLocalizedString>
 #include <QString>

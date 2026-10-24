@@ -9,7 +9,6 @@
 #include "database/name/names.h"
 #include "person_name_tab_model.h"
 #include "ui/name/name_editor_dialog.h"
-#include "utils/model_utils.h"
 #include "widgets/builtin_text_translating_delegate.h"
 #include "widgets/formatted_identifier_delegate.h"
 

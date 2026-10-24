@@ -11,7 +11,6 @@
 #include "person_family_tab_parents_model.h"
 #include "ui/family/family_create_dialog.h"
 #include "ui/family/family_tree_window.h"
-#include "utils/model_utils.h"
 #include "widgets/formatted_identifier_delegate.h"
 
 #include <KLocalizedString>

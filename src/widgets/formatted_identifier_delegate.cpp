@@ -6,7 +6,7 @@
 #include "formatted_identifier_delegate.h"
 
 #include "database/schema.h"
-#include "utils/model_utils.h"
+#include "model/model_utils.h"
 
 #include <QItemSelectionModel>
 #include <utility>

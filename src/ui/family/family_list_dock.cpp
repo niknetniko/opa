@@ -6,7 +6,7 @@
 #include "family_list_dock.h"
 
 #include "family_list_dock_model.h"
-#include "utils/model_utils.h"
+#include "model/model_utils.h"
 #include "widgets/formatted_identifier_delegate.h"
 
 #include <KLocalizedString>

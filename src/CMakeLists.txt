@@ -88,12 +88,8 @@ add_library(
   ui/person/detail/person_event_tab.cpp
   utils/read_only_proxy_model.h
   utils/read_only_proxy_model.cpp
-  utils/builtin_model.cpp
-  utils/builtin_model.h
   widgets/builtin_text_translating_delegate.h
   widgets/builtin_text_translating_delegate.cpp
-  utils/simple_list_manager.h
-  utils/simple_list_manager.cpp
   ui/location/location_management_window.h
   ui/location/location_management_window.cpp
   ui/event/event_editor_dialog.h
@@ -122,8 +118,9 @@ add_library(
   ui/person/detail/person_family_tab.h
   ui/person/detail/person_media_tab.h
   ui/person/detail/person_media_tab.cpp
-  utils/model_utils.cpp
-  utils/model_utils.h
+  model/model_utils.cpp
+  model/model_utils.h
+  utils/enum_utils.h
   ui/family/family_tree_window.cpp
   ui/family/family_tree_window.h
   ui/family/family_tree_window_graph_model.cpp
@@ -170,7 +167,6 @@ add_library(
   database/event/event_roles.h
   database/event/event_roles.cpp
   ui/source/source.h
-  ui/source/source.cpp
   utils/keychain_keys.h
   ai/ai_service.h
   ai/ai_service.cpp

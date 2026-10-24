@@ -6,8 +6,6 @@
 // ReSharper disable CppMemberFunctionMayBeStatic
 #include "utils/read_only_proxy_model.h"
 
-#include "utils/builtin_model.h"
-
 #include <QAbstractItemModelTester>
 #include <QSignalSpy>
 #include <QSqlError>

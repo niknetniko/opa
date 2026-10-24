@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 // ReSharper disable CppMemberFunctionMayBeStatic
-#include "utils/model_utils.h"
+#include "model/model_utils.h"
 
 #include <QIdentityProxyModel>
 #include <QStandardItemModel>

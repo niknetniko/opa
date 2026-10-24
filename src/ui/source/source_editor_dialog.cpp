@@ -8,6 +8,7 @@
 #include "ai/ai_service.h"
 #include "database/media/media_repository.h"
 #include "database/source/source_repository.h"
+#include "model/model_utils.h"
 #include "opaSettings.h"
 #include "source.h"
 #include "source_chooser.h"
@@ -15,7 +16,6 @@
 #include "ui/media/media_list_widget.h"
 #include "ui/note/note_editor_dialog.h"
 #include "ui_source_editor_dialog.h"
-#include "utils/model_utils.h"
 #include "widgets/formatted_identifier_delegate.h"
 
 #include <KCollapsibleGroupBox>

@@ -22,8 +22,14 @@ mockups for the event dialog, person view and the big UI plan, no code changes.
    person event tab collapses all groups after every edit (`expandAll()` only runs in the constructor).
 3. `QueryModel<T>` (loader + tables it depends on); migrate the models below.
 4. Use `itemAt()` in views instead of reading hidden ID columns.
-5. Remove the old pattern (below).
-6. Import: people, families, events.
+5. Extractors per role in `BaseObjectModel` columns. `setColumn` keeps registering the `DisplayRole` extractor;
+   add e.g. `setRole(column, role, extractor or field)`. Fallbacks: `EditRole` → `DisplayRole`; a custom sort role →
+   `EditRole` → `DisplayRole`; other roles return nothing. Main use: sort dates by `date_sort` instead of the
+   localized text (sorting by date is alphabetical in every view with `setSortingEnabled(true)`); set the proxies'
+   `sortRole`. Also allows tooltips, `DecorationRole` icons, and formatted IDs in the model instead of
+   `FormattedIdentifierDelegate`. `ObjectTreeModel` group rows bypass the extractors, so give groups a sort value too.
+6. Remove the old pattern (below).
+7. Import: people, families, events.
 
 ## Migrations
 

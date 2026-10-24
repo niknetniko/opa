@@ -5,7 +5,7 @@
  */
 #include "genealogical_date.h"
 
-#include "utils/model_utils.h"
+#include "utils/enum_utils.h"
 
 #include <KLocalizedString>
 #include <QJsonDocument>
