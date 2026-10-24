@@ -49,8 +49,8 @@ void ReferenceChooser::selectionChanged(
 }
 
 ReferenceChooser::ReferenceChooser(
-    int searchColumn,
-    int resultColumn,
+    const int searchColumn,
+    const int resultColumn,
     QAbstractItemModel* sourceModel,
     QWidget* parent
 ) :
@@ -58,6 +58,9 @@ ReferenceChooser::ReferenceChooser(
     searchColumn(searchColumn),
     resultColumn(resultColumn),
     sourceModel(sourceModel) {
+
+    sourceModel->setParent(this);
+
     Q_ASSERT(
         sourceModel->checkIndex(sourceModel->index(0, resultColumn), QAbstractItemModel::CheckIndexOption::IndexIsValid)
     );

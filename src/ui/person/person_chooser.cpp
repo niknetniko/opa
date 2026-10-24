@@ -24,7 +24,7 @@ QVariant PersonChooser::selectPerson(QWidget* parent) {
 }
 
 PersonChooser::PersonChooser(QWidget* parent) :
-    ReferenceChooser(-1, PersonDisplayModel::ID, new PersonDisplayModel(parent), parent) {
+    ReferenceChooser(-1, PersonDisplayModel::ID, new PersonDisplayModel, parent) {
     setWindowTitle(i18n("Link existing person"));
     tableHelpText->setText(i18n("Choose an existing person"));
     displayModel->setSourceColumns({PersonDisplayModel::ID, PersonDisplayModel::NAME});

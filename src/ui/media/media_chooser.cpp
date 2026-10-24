@@ -21,7 +21,7 @@ QVariant MediaChooser::selectMedia(QWidget* parent) {
 }
 
 MediaChooser::MediaChooser(QWidget* parent) :
-    ReferenceChooser(MediaListModel::TITLE, MediaListModel::ID, new MediaListModel(parent), parent) {
+    ReferenceChooser(MediaListModel::TITLE, MediaListModel::ID, new MediaListModel, parent) {
     setWindowTitle(i18n("Link existing media"));
     tableHelpText->setText(i18n("Choose an existing media file"));
     displayModel->setSourceColumns(

@@ -21,7 +21,7 @@ QVariant LocationChooser::selectLocation(QWidget* parent) {
 }
 
 LocationChooser::LocationChooser(QWidget* parent) :
-    ReferenceChooser(-1, LocationListModel::ID, new LocationListModel(parent), parent) {
+    ReferenceChooser(-1, LocationListModel::ID, new LocationListModel, parent) {
     setWindowTitle(i18n("Select location"));
     tableHelpText->setText(i18n("Choose an existing location"));
     displayModel->setSourceColumns({LocationListModel::ID, LocationListModel::NAME});
