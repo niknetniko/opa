@@ -44,6 +44,14 @@ reload, then a generic `QueryModel<T>`.
 - [ ] location: `location_list`
 - [ ] `media_list`, `source_list`
 
+**Layering** (rules in [architecture.md](architecture.md))
+
+- [ ] `database` ↔ `utils` cycle: the value helpers (`database/*/*_types.h`, `event_roles.h`, `names.h`,
+  `person_sex.h`) include `utils/model_utils.h` for the enum helpers; move `enumToString`, `isValidEnum`,
+  `genericToDisplayString` to `utils/enum_utils.h`. The other way, `utils/`, `model/` and `widgets/` include
+  `database/schema.h` for `IntegerPrimaryKey`; move it to a header without dependencies.
+- [ ] `model/distinct_string_model.cpp` builds SQL (`SELECT DISTINCT`); give it a repository loader.
+
 ## Known issues
 
 - `TreeProxyModel` turns source inserts/removes into resets and ignores `rowsMoved`/`layoutChanged`. Goes away with
