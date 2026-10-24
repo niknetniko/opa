@@ -5,7 +5,7 @@
  */
 #include "distinct_string_model.h"
 
-#include "core/query_helper.h"
+#include "database/query_helper.h"
 
 using namespace Qt::StringLiterals;
 

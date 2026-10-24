@@ -5,8 +5,8 @@
  */
 #include "family_list_dock.h"
 
-#include "domain/family/family_list_model.h"
-#include "utils/formatted_identifier_delegate.h"
+#include "family_list_dock_model.h"
+#include "widgets/formatted_identifier_delegate.h"
 
 #include <KLocalizedString>
 #include <QHeaderView>
@@ -15,11 +15,11 @@
 #include <QVBoxLayout>
 
 FamilyListWidget::FamilyListWidget(QWidget* parent) : QWidget(parent) {
-    auto* familyModel = new FamilyListModel(this);
+    auto* familyModel = new FamilyListDockModel(this);
 
     auto* filtered = new QSortFilterProxyModel(this);
     filtered->setSourceModel(familyModel);
-    filtered->setFilterKeyColumn(FamilyListModel::DISPLAY_NAME);
+    filtered->setFilterKeyColumn(FamilyListDockModel::DISPLAY_NAME);
     filtered->setFilterCaseSensitivity(Qt::CaseInsensitive);
     filtered->setRecursiveFilteringEnabled(true);
 
@@ -34,16 +34,16 @@ FamilyListWidget::FamilyListWidget(QWidget* parent) : QWidget(parent) {
     treeView->setSelectionMode(QTreeView::SingleSelection);
     treeView->setSortingEnabled(true);
     treeView->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    treeView->header()->setSectionResizeMode(FamilyListModel::DISPLAY_NAME, QHeaderView::Stretch);
+    treeView->header()->setSectionResizeMode(FamilyListDockModel::DISPLAY_NAME, QHeaderView::Stretch);
     treeView->setItemDelegateForColumn(
-        FamilyListModel::PERSON_ID,
+        FamilyListDockModel::PERSON_ID,
         new FormattedIdentifierDelegate(treeView, FormattedIdentifierDelegate::PERSON)
     );
     treeView->setItemDelegateForColumn(
-        FamilyListModel::EVENT_ID,
+        FamilyListDockModel::EVENT_ID,
         new FormattedIdentifierDelegate(treeView, FormattedIdentifierDelegate::EVENT)
     );
-    treeView->hideColumn(FamilyListModel::FAMILY_ID);
+    treeView->hideColumn(FamilyListDockModel::FAMILY_ID);
     treeView->setUniformRowHeights(true);
     treeView->expandToDepth(1);
 
@@ -66,14 +66,14 @@ void FamilyListWidget::handleSelectedNewRow(const QItemSelection& selected) {
     const auto index = selected.indexes().first();
     if (index.parent().isValid()) {
         const auto personId =
-            treeView->model()->index(index.row(), FamilyListModel::PERSON_ID, index.parent()).data().toLongLong();
+            treeView->model()->index(index.row(), FamilyListDockModel::PERSON_ID, index.parent()).data().toLongLong();
         if (personId > 0) {
             Q_EMIT personSelected(personId);
         }
         return;
     }
     const auto familyId =
-        treeView->model()->index(index.row(), FamilyListModel::FAMILY_ID, index.parent()).data().toLongLong();
+        treeView->model()->index(index.row(), FamilyListDockModel::FAMILY_ID, index.parent()).data().toLongLong();
     if (familyId > 0) {
         Q_EMIT familySelected(familyId);
     }

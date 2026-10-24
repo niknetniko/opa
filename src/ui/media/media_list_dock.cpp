@@ -5,12 +5,12 @@
  */
 #include "media_list_dock.h"
 
-#include "domain/media/media_entities.h"
-#include "domain/media/media_list_model.h"
-#include "domain/media/media_repository.h"
-#include "domain/media/media_service.h"
-#include "ui/media/media_edit_dialog.h"
-#include "utils/formatted_identifier_delegate.h"
+#include "database/media/media_entities.h"
+#include "database/media/media_repository.h"
+#include "database/media/media_service.h"
+#include "media_editor_dialog.h"
+#include "media_list_model.h"
+#include "widgets/formatted_identifier_delegate.h"
 
 #include <KLocalizedString>
 #include <QDesktopServices>
@@ -64,7 +64,7 @@ void MediaTableWidget::openEditDialog(IntegerPrimaryKey mediaId) {
     if (!entity.has_value()) {
         return;
     }
-    MediaEditDialog dialog(*entity, this);
+    MediaEditorDialog dialog(*entity, this);
     dialog.exec();
 }
 

@@ -5,8 +5,8 @@
  */
 #pragma once
 
+#include "database/media/media_entities.h"
 #include "database/schema.h"
-#include "domain/media/media_entities.h"
 #include "model/object_table_model.h"
 
 #include <QWidget>

@@ -5,11 +5,11 @@
  */
 // ReSharper disable CppMemberFunctionMayBeStatic
 // ReSharper disable CppMemberFunctionMayBeConst
-#include "../src/domain/location/location_repository.h"
+#include "database/location/location_repository.h"
 
-#include "./test_utils.h"
 #include "database/database.h"
 #include "database/schema.h"
+#include "test_utils.h"
 
 #include <QSqlDatabase>
 #include <QSqlQuery>

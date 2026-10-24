@@ -5,10 +5,10 @@
  */
 #include "claude_ai_service.h"
 
-#include "../core/keychain_keys.h"
 #include "logging.h"
 #include "utils.h"
 #include "utils/async.h"
+#include "utils/keychain_keys.h"
 
 #include <KLocalizedString>
 #include <QCoro/QCoroFuture>

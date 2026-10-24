@@ -5,7 +5,7 @@
  */
 #pragma once
 
-#include "core/data_event_broker.h"
+#include "data_event_broker.h"
 
 #include <QLoggingCategory>
 #include <QSqlDatabase>

@@ -5,7 +5,7 @@
  */
 // ReSharper disable CppMemberFunctionMayBeStatic
 // ReSharper disable CppMemberFunctionMayBeConst
-#include "../src/ai/openai_compatible_service.h"
+#include "ai/openai_compatible_service.h"
 
 #include <QJsonDocument>
 #include <QJsonObject>

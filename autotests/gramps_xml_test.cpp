@@ -5,7 +5,7 @@
  */
 // ReSharper disable CppMemberFunctionMayBeStatic
 // ReSharper disable CppMemberFunctionMayBeConst
-#include "../src/import/gramps_xml.h"
+#include "import/gramps_xml.h"
 
 #include <QFuture>
 #include <QTemporaryFile>

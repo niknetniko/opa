@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 // ReSharper disable once CppUnusedIncludeDirective
-#include "main/main_window.h"
+#include "app/main_window.h"
 #include <kddockwidgets/Config.h>
 #include <kddockwidgets/MainWindow.h>
 

@@ -6,12 +6,12 @@
 // ReSharper disable CppMemberFunctionMayBeStatic
 // ReSharper disable CppMemberFunctionMayBeConst
 // ReSharper disable CppDFAUnreachableFunctionCall
-#include "../src/domain/person/person_repository.h"
+#include "database/person/person_repository.h"
 
-#include "../src/domain/name/name_repository.h"
-#include "./test_utils.h"
 #include "database/database.h"
+#include "database/name/name_repository.h"
 #include "database/schema.h"
+#include "test_utils.h"
 
 #include <QSqlDatabase>
 #include <QSqlQuery>

@@ -3,21 +3,21 @@
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
-#include "./name_editor_dialog.h"
+#include "name_editor_dialog.h"
 
-#include "../../domain/name/name_repository.h"
-#include "../../domain/name/names.h"
-#include "../../editors/note_editor_dialog.h"
-#include "domain/name/name_origins_model.h"
+#include "database/name/name_repository.h"
+#include "database/name/names.h"
+#include "name_origins_model.h"
+#include "ui/note/note_editor_dialog.h"
 #include "ui_name_editor_dialog.h"
-#include "utils/formatted_identifier_delegate.h"
+#include "widgets/formatted_identifier_delegate.h"
 
 #include <KLocalizedString>
 #include <QCompleter>
 #include <QString>
 #include <QStringListModel>
 
-NamesEditorDialog::NamesEditorDialog(IntegerPrimaryKey nameId, bool newRow, QWidget* parent) :
+NameEditorDialog::NameEditorDialog(IntegerPrimaryKey nameId, bool newRow, QWidget* parent) :
     AbstractEditorDialog(newRow, parent),
     form(new Ui::NameEditorForm()),
     nameId(nameId) {
@@ -54,10 +54,10 @@ NamesEditorDialog::NamesEditorDialog(IntegerPrimaryKey nameId, bool newRow, QWid
     form->givenNames->setCompleter(givenNameCompleter);
 
     form->noteEdit->enableRichTextMode();
-    connect(form->noteEditButton, &QPushButton::clicked, this, &NamesEditorDialog::editNoteWithEditor);
+    connect(form->noteEditButton, &QPushButton::clicked, this, &NameEditorDialog::editNoteWithEditor);
 }
 
-void NamesEditorDialog::accept() {
+void NameEditorDialog::accept() {
     const NameRepository nameRepo;
     const bool ok = nameRepo.updateName(
         nameId,
@@ -70,25 +70,25 @@ void NamesEditorDialog::accept() {
     );
 
     if (!ok) {
-        qWarning() << "NamesEditorDialog: could not save name" << nameId;
+        qWarning() << "NameEditorDialog: could not save name" << nameId;
         return;
     }
 
     AbstractEditorDialog::accept();
 }
 
-void NamesEditorDialog::revert() {
+void NameEditorDialog::revert() {
     if (isNewItem) {
         const NameRepository nameRepo;
         if (const bool ok = nameRepo.deleteName(nameId); !ok) {
-            qWarning() << "NamesEditorDialog: could not revert name" << nameId;
+            qWarning() << "NameEditorDialog: could not revert name" << nameId;
             return;
         }
         nameId = -1;
     }
 }
 
-void NamesEditorDialog::editNoteWithEditor() {
+void NameEditorDialog::editNoteWithEditor() {
     const auto currentText = form->noteEdit->textOrHtml();
 
     if (const auto note = NoteEditorDialog::editText(currentText, i18n("Edit note"), this); !note.isEmpty()) {
@@ -96,16 +96,16 @@ void NamesEditorDialog::editNoteWithEditor() {
     }
 }
 
-NamesEditorDialog::~NamesEditorDialog() {
+NameEditorDialog::~NameEditorDialog() {
     delete form;
 }
 
-void NamesEditorDialog::showDialogForNewName(IntegerPrimaryKey nameId, QWidget* parent) {
-    auto* editorWindow = new NamesEditorDialog(nameId, true, parent);
+void NameEditorDialog::showDialogForNewName(IntegerPrimaryKey nameId, QWidget* parent) {
+    auto* editorWindow = new NameEditorDialog(nameId, true, parent);
     editorWindow->show();
 }
 
-void NamesEditorDialog::showDialogForExistingName(IntegerPrimaryKey nameId, QWidget* parent) {
-    auto* editorWindow = new NamesEditorDialog(nameId, false, parent);
+void NameEditorDialog::showDialogForExistingName(IntegerPrimaryKey nameId, QWidget* parent) {
+    auto* editorWindow = new NameEditorDialog(nameId, false, parent);
     editorWindow->show();
 }

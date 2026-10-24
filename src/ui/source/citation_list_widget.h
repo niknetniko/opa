@@ -6,7 +6,7 @@
 #pragma once
 
 #include "database/schema.h"
-#include "domain/source/source_entities.h"
+#include "database/source/source_entities.h"
 #include "model/object_table_model.h"
 
 #include <QWidget>

@@ -5,12 +5,12 @@
  */
 #include "media_list_widget.h"
 
-#include "domain/media/media_list_model.h"
-#include "domain/media/media_repository.h"
-#include "domain/media/media_service.h"
-#include "link_existing/choose_existing_media_window.h"
-#include "media_edit_dialog.h"
-#include "utils/formatted_identifier_delegate.h"
+#include "database/media/media_repository.h"
+#include "database/media/media_service.h"
+#include "media_chooser.h"
+#include "media_editor_dialog.h"
+#include "media_list_model.h"
+#include "widgets/formatted_identifier_delegate.h"
 
 #include <KLocalizedString>
 #include <QAction>
@@ -133,7 +133,7 @@ void MediaListWidget::onAddFile() {
 }
 
 void MediaListWidget::onLinkExisting() {
-    const auto result = ChooseExistingMediaWindow::selectMedia(this);
+    const auto result = MediaChooser::selectMedia(this);
     if (!result.isValid()) {
         return;
     }
@@ -148,7 +148,7 @@ void MediaListWidget::onEdit() {
     }
 
     const auto& item = model->getItems().at(indexes.constFirst().row());
-    auto* dialog = new MediaEditDialog(item, this);
+    auto* dialog = new MediaEditorDialog(item, this);
     connect(dialog, &QDialog::accepted, this, &MediaListWidget::reload);
     dialog->setAttribute(Qt::WA_DeleteOnClose);
     dialog->open();

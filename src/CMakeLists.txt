@@ -2,187 +2,187 @@ add_executable(opa main.cpp)
 
 add_library(
   opa-lib STATIC
-  main/main_window.h
-  main/main_window.cpp
+  app/main_window.h
+  app/main_window.cpp
   database/database.h
   database/database.cpp
   database/schema.h
-  domain/person/person_sex.h
-  domain/person/person_sex.cpp
-  domain/person/person_entities.h
-  domain/person/person_repository.h
-  domain/person/person_repository.cpp
-  domain/person/person_display_model.h
-  domain/person/person_display_model.cpp
-  domain/person/person_detail_model.h
-  domain/person/person_detail_model.cpp
-  domain/name/name_entities.h
-  domain/name/name_repository.h
-  domain/name/name_repository.cpp
-  domain/name/person_names_model.h
-  domain/name/person_names_model.cpp
-  domain/event/event_entities.h
-  domain/event/event_repository.h
-  domain/event/event_repository.cpp
-  person_detail/person_grouped_events_model.h
-  person_detail/person_grouped_events_model.cpp
-  domain/event/person_birth_events_model.h
-  domain/event/person_birth_events_model.cpp
-  domain/event/person_death_events_model.h
-  domain/event/person_death_events_model.cpp
-  domain/event/event_types_model.h
-  domain/event/event_types_model.cpp
-  domain/event/event_roles_model.h
-  domain/event/event_roles_model.cpp
-  domain/event/event_list_model.h
-  domain/event/event_list_model.cpp
-  domain/family/family_entities.h
-  domain/family/family_repository.h
-  domain/family/family_repository.cpp
-  domain/family/ancestor_model.h
-  domain/family/ancestor_model.cpp
-  domain/family/parents_model.h
-  domain/family/parents_model.cpp
-  domain/family/family_members_model.h
-  domain/family/family_members_model.cpp
-  domain/family/family_list_model.h
-  domain/family/family_list_model.cpp
+  database/person/person_sex.h
+  database/person/person_sex.cpp
+  database/person/person_entities.h
+  database/person/person_repository.h
+  database/person/person_repository.cpp
+  ui/person/person_display_model.h
+  ui/person/person_display_model.cpp
+  ui/family/family_create_dialog_person_model.h
+  ui/family/family_create_dialog_person_model.cpp
+  database/name/name_entities.h
+  database/name/name_repository.h
+  database/name/name_repository.cpp
+  ui/person/detail/person_name_tab_model.h
+  ui/person/detail/person_name_tab_model.cpp
+  database/event/event_entities.h
+  database/event/event_repository.h
+  database/event/event_repository.cpp
+  ui/person/detail/person_event_tab_model.h
+  ui/person/detail/person_event_tab_model.cpp
+  ui/person/detail/person_detail_view_birth_model.h
+  ui/person/detail/person_detail_view_birth_model.cpp
+  ui/person/detail/person_detail_view_death_model.h
+  ui/person/detail/person_detail_view_death_model.cpp
+  ui/event/event_editor_dialog_types_model.h
+  ui/event/event_editor_dialog_types_model.cpp
+  ui/event/event_roles_model.h
+  ui/event/event_roles_model.cpp
+  ui/event/event_list_model.h
+  ui/event/event_list_model.cpp
+  database/family/family_entities.h
+  database/family/family_repository.h
+  database/family/family_repository.cpp
+  ui/family/family_tree_window_ancestor_model.h
+  ui/family/family_tree_window_ancestor_model.cpp
+  ui/person/detail/person_family_tab_parents_model.h
+  ui/person/detail/person_family_tab_parents_model.cpp
+  ui/person/detail/person_family_tab_members_model.h
+  ui/person/detail/person_family_tab_members_model.cpp
+  ui/family/family_list_dock_model.h
+  ui/family/family_list_dock_model.cpp
   ui/family/family_list_dock.h
   ui/family/family_list_dock.cpp
-  domain/media/media_entities.h
-  domain/media/media_list_model.h
-  domain/media/media_list_model.cpp
-  domain/media/media_repository.h
-  domain/media/media_repository.cpp
-  domain/media/media_service.h
-  domain/media/media_service.cpp
-  domain/source/source_entities.h
-  domain/source/source_repository.h
-  domain/source/source_repository.cpp
-  domain/source/source_list_model.h
-  domain/source/source_list_model.cpp
-  domain/location/location_entities.h
-  domain/location/location_repository.h
-  domain/location/location_repository.cpp
-  domain/location/location_list_model.h
-  domain/location/location_list_model.cpp
-  domain/location/location_paths_model.h
-  domain/location/location_paths_model.cpp
-  domain/location/location_types.h
-  domain/event/event_types.h
-  domain/event/event_types.cpp
-  person_detail/person_detail_view.h
-  person_detail/person_detail_view.cpp
+  database/media/media_entities.h
+  ui/media/media_list_model.h
+  ui/media/media_list_model.cpp
+  database/media/media_repository.h
+  database/media/media_repository.cpp
+  database/media/media_service.h
+  database/media/media_service.cpp
+  database/source/source_entities.h
+  database/source/source_repository.h
+  database/source/source_repository.cpp
+  ui/source/source_list_model.h
+  ui/source/source_list_model.cpp
+  database/location/location_entities.h
+  database/location/location_repository.h
+  database/location/location_repository.cpp
+  ui/location/location_list_model.h
+  ui/location/location_list_model.cpp
+  ui/event/event_editor_dialog_location_paths_model.h
+  ui/event/event_editor_dialog_location_paths_model.cpp
+  database/location/location_types.h
+  database/event/event_types.h
+  database/event/event_types.cpp
+  ui/person/detail/person_detail_view.h
+  ui/person/detail/person_detail_view.cpp
   ui/name/name_editor_dialog.h
   ui/name/name_editor_dialog.cpp
   utils/multi_filter_proxy_model.h
   utils/multi_filter_proxy_model.cpp
-  domain/name/names.h
-  domain/name/names.cpp
-  utils/formatted_identifier_delegate.h
-  utils/formatted_identifier_delegate.cpp
-  person_detail/person_name_tab.h
-  person_detail/person_name_tab.cpp
+  database/name/names.h
+  database/name/names.cpp
+  widgets/formatted_identifier_delegate.h
+  widgets/formatted_identifier_delegate.cpp
+  ui/person/detail/person_name_tab.h
+  ui/person/detail/person_name_tab.cpp
   dates/genealogical_date.h
   dates/genealogical_date.cpp
   dates/genealogical_date_proxy_model.h
   dates/genealogical_date_proxy_model.cpp
   dates/genealogical_date_editor_dialog.h
   dates/genealogical_date_editor_dialog.cpp
-  person_detail/person_event_tab.h
-  person_detail/person_event_tab.cpp
+  ui/person/detail/person_event_tab.h
+  ui/person/detail/person_event_tab.cpp
   utils/custom_sql_relational_model.h
   utils/custom_sql_relational_model.cpp
   utils/read_only_proxy_model.h
   utils/read_only_proxy_model.cpp
   utils/builtin_model.cpp
   utils/builtin_model.h
-  utils/builtin_text_translating_delegate.h
-  utils/builtin_text_translating_delegate.cpp
-  lists/simple_list_manager.h
-  lists/simple_list_manager.cpp
-  lists/location_management_window.h
-  lists/location_management_window.cpp
+  widgets/builtin_text_translating_delegate.h
+  widgets/builtin_text_translating_delegate.cpp
+  utils/simple_list_manager.h
+  utils/simple_list_manager.cpp
+  ui/location/location_management_window.h
+  ui/location/location_management_window.cpp
   ui/event/event_editor_dialog.h
   ui/event/event_editor_dialog.cpp
   ui/location/location_editor_dialog.h
   ui/location/location_editor_dialog.cpp
   ui/location/location_editor_dialog.ui
-  editors/type_translations_dialog.h
-  editors/type_translations_dialog.cpp
-  editors/type_translations_dialog.ui
-  welcome/welcome_view.h
-  welcome/welcome_view.cpp
-  welcome/recent_item_model.h
-  welcome/recent_item_model.cpp
-  link_existing/choose_existing_reference_window.h
-  link_existing/choose_existing_reference_window.cpp
-  link_existing/choose_existing_event_window.h
-  link_existing/choose_existing_event_window.cpp
-  utils/placeholder_widget.h
-  utils/placeholder_widget.cpp
-  main/person_placeholder_widget.h
-  main/person_placeholder_widget.cpp
-  editors/note_editor_dialog.h
-  editors/note_editor_dialog.cpp
-  person_detail/person_family_tab.cpp
-  person_detail/person_family_tab.h
-  person_detail/person_media_tab.h
-  person_detail/person_media_tab.cpp
+  app/type_translations_dialog.h
+  app/type_translations_dialog.cpp
+  app/type_translations_dialog.ui
+  app/welcome_view.h
+  app/welcome_view.cpp
+  app/welcome_view_recent_items_model.h
+  app/welcome_view_recent_items_model.cpp
+  ui/reference_chooser.h
+  ui/reference_chooser.cpp
+  ui/event/event_chooser.h
+  ui/event/event_chooser.cpp
+  widgets/placeholder_widget.h
+  widgets/placeholder_widget.cpp
+  app/person_placeholder_widget.h
+  app/person_placeholder_widget.cpp
+  ui/note/note_editor_dialog.h
+  ui/note/note_editor_dialog.cpp
+  ui/person/detail/person_family_tab.cpp
+  ui/person/detail/person_family_tab.h
+  ui/person/detail/person_media_tab.h
+  ui/person/detail/person_media_tab.cpp
   utils/model_utils.cpp
   utils/model_utils.h
-  tree_view/tree_view_window.cpp
-  tree_view/tree_view_window.h
-  tree_view/person_tree_graph_model.cpp
-  tree_view/person_tree_graph_model.h
-  editors/editor_dialog.cpp
-  editors/editor_dialog.h
-  editors/new_person_editor_dialog.cpp
-  editors/new_person_editor_dialog.h
-  editors/new_family_editor_dialog.cpp
-  editors/new_family_editor_dialog.h
-  ui/source/editor/source_editor_dialog.h
-  ui/source/editor/source_editor_dialog.cpp
-  link_existing/choose_existing_person_window.cpp
-  link_existing/choose_existing_person_window.h
-  docks/person_list_dock.cpp
-  docks/person_list_dock.h
+  ui/family/family_tree_window.cpp
+  ui/family/family_tree_window.h
+  ui/family/family_tree_window_graph_model.cpp
+  ui/family/family_tree_window_graph_model.h
+  ui/editor_dialog.cpp
+  ui/editor_dialog.h
+  ui/person/person_create_dialog.cpp
+  ui/person/person_create_dialog.h
+  ui/family/family_create_dialog.cpp
+  ui/family/family_create_dialog.h
+  ui/source/source_editor_dialog.h
+  ui/source/source_editor_dialog.cpp
+  ui/person/person_chooser.cpp
+  ui/person/person_chooser.h
+  ui/person/person_list_dock.cpp
+  ui/person/person_list_dock.h
   utils/tree_proxy_model.cpp
   utils/tree_proxy_model.h
   utils/grouping_proxy_model.cpp
   utils/grouping_proxy_model.h
-  ui/source/dock/source_list_dock.cpp
-  ui/source/dock/source_list_dock.h
-  link_existing/choose_existing_source_window.cpp
-  link_existing/choose_existing_source_window.h
-  link_existing/choose_existing_location_window.cpp
-  link_existing/choose_existing_media_window.h
-  link_existing/choose_existing_media_window.cpp
-  link_existing/choose_existing_location_window.h
+  ui/source/source_list_dock.cpp
+  ui/source/source_list_dock.h
+  ui/source/source_chooser.cpp
+  ui/source/source_chooser.h
+  ui/location/location_chooser.cpp
+  ui/media/media_chooser.h
+  ui/media/media_chooser.cpp
+  ui/location/location_chooser.h
   ui/media/media_list_widget.h
   ui/media/media_list_widget.cpp
-  ui/media/media_edit_dialog.h
-  ui/media/media_edit_dialog.cpp
+  ui/media/media_editor_dialog.h
+  ui/media/media_editor_dialog.cpp
   ui/media/media_list_dock.h
   ui/media/media_list_dock.cpp
   ui/source/citation_list_widget.h
   ui/source/citation_list_widget.cpp
   utils/pending_list_model.h
-  utils/rich_text_plain_delegate.cpp
-  utils/rich_text_plain_delegate.h
-  core/query_helper.h
-  core/query_helper.cpp
+  widgets/rich_text_plain_delegate.cpp
+  widgets/rich_text_plain_delegate.h
+  database/query_helper.h
+  database/query_helper.cpp
   model/object_table_model.h
-  core/data_event_broker.h
-  core/data_event_broker.cpp
-  core/base_repository.h
-  core/query_utils.h
-  domain/person/person_detail_model.cpp
-  domain/event/event_roles.h
-  domain/event/event_roles.cpp
-  domain/source/source.h
-  domain/source/source.cpp
-  core/keychain_keys.h
+  database/data_event_broker.h
+  database/data_event_broker.cpp
+  database/base_repository.h
+  database/query_utils.h
+  ui/family/family_create_dialog_person_model.cpp
+  database/event/event_roles.h
+  database/event/event_roles.cpp
+  ui/source/source.h
+  ui/source/source.cpp
+  utils/keychain_keys.h
   ai/ai_service.h
   ai/ai_service.cpp
   ai/claude_ai_service.h
@@ -190,8 +190,8 @@ add_library(
   ai/local_ai_service.h
   ai/openai_compatible_service.h
   ai/openai_compatible_service.cpp
-  main/ai_settings_widget.h
-  main/ai_settings_widget.cpp
+  app/ai_settings_widget.h
+  app/ai_settings_widget.cpp
   ai/utils.cpp
   ai/utils.h
   utils/async.h
@@ -200,18 +200,18 @@ add_library(
   import/import_wizard.cpp
   import/import_wizard.h
   utils/resource_exception.h
-  domain/name/name_origins_model.cpp
-  domain/name/name_origins_model.h
+  ui/name/name_origins_model.cpp
+  ui/name/name_origins_model.h
   model/distinct_string_model.h
   model/distinct_string_model.cpp
-  domain/event/event_types_model.cpp
-  domain/event/event_types_model.h
-  domain/event/event_roles_model.cpp
-  domain/event/event_roles_model.h
-  domain/location/location_types_model.cpp
-  domain/location/location_types_model.h
-  domain/source/source_types_model.cpp
-  domain/source/source_types_model.h
+  ui/event/event_editor_dialog_types_model.cpp
+  ui/event/event_editor_dialog_types_model.h
+  ui/event/event_roles_model.cpp
+  ui/event/event_roles_model.h
+  ui/location/location_editor_dialog_types_model.cpp
+  ui/location/location_editor_dialog_types_model.h
+  ui/source/source_editor_dialog_types_model.cpp
+  ui/source/source_editor_dialog_types_model.h
   model/object_tree_model.h
   model/base_object_model.h)
 
@@ -238,8 +238,8 @@ ecm_qt_install_logging_categories(
 
 target_link_libraries(opa PRIVATE opa-lib)
 
-kconfig_add_kcfg_files(opa-lib main/opaSettings.kcfgc)
-# ki18n_wrap_ui(opa main/settings.ui person_detail/person_detail_view.ui )
+kconfig_add_kcfg_files(opa-lib app/opaSettings.kcfgc)
+# ki18n_wrap_ui(opa app/settings.ui ui/person/detail/person_detail_view.ui )
 
 target_link_libraries(
   opa-lib

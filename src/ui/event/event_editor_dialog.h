@@ -6,14 +6,14 @@
 #pragma once
 
 #include "database/schema.h"
-#include "domain/source/source_entities.h"
+#include "database/source/source_entities.h"
 #include "utils/pending_list_model.h"
 
 #include <QDialog>
 #include <optional>
 
 class CitationListWidget;
-class LocationPathsModel;
+class EventEditorDialogLocationPathsModel;
 
 namespace Ui {
 class EventEditorForm;
@@ -57,7 +57,7 @@ private:
     QString role;
     std::optional<IntegerPrimaryKey> relationId;
 
-    LocationPathsModel* locationsModel {};
+    EventEditorDialogLocationPathsModel* locationsModel {};
 
     CitationListWidget* eventRelationCitationsWidget {};
     CitationListWidget* eventCitationsWidget {};

@@ -3,26 +3,26 @@
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
-#include "./event_editor_dialog.h"
+#include "event_editor_dialog.h"
 
-#include "../../editors/note_editor_dialog.h"
-#include "../location/location_editor_dialog.h"
 #include "database/database.h"
+#include "database/event/event_repository.h"
+#include "database/event/event_types.h"
+#include "database/location/location_repository.h"
+#include "database/media/media_repository.h"
+#include "database/source/source_repository.h"
 #include "dates/genealogical_date.h"
 #include "dates/genealogical_date_editor_dialog.h"
-#include "domain/event/event_list_model.h"
-#include "domain/event/event_repository.h"
-#include "domain/event/event_roles_model.h"
-#include "domain/event/event_types.h"
-#include "domain/event/event_types_model.h"
-#include "domain/location/location_paths_model.h"
-#include "domain/location/location_repository.h"
-#include "domain/media/media_repository.h"
-#include "domain/source/source_repository.h"
+#include "event_editor_dialog_location_paths_model.h"
+#include "event_editor_dialog_types_model.h"
+#include "event_list_model.h"
+#include "event_roles_model.h"
+#include "ui/location/location_editor_dialog.h"
 #include "ui/media/media_list_widget.h"
+#include "ui/note/note_editor_dialog.h"
 #include "ui/source/citation_list_widget.h"
 #include "ui_event_editor_dialog.h"
-#include "utils/formatted_identifier_delegate.h"
+#include "widgets/formatted_identifier_delegate.h"
 
 #include <KLocalizedString>
 #include <QComboBox>
@@ -88,7 +88,7 @@ EventEditorDialog::EventEditorDialog(
 
         if (event->locationId.has_value()) {
             for (int i = 0; i < locationsModel->rowCount(); ++i) {
-                const auto idIdx = locationsModel->index(i, LocationPathsModel::ID);
+                const auto idIdx = locationsModel->index(i, EventEditorDialogLocationPathsModel::ID);
                 if (locationsModel->data(idIdx).toLongLong() == *event->locationId) {
                     form->eventLocationComboBox->setCurrentIndex(i);
                     break;
@@ -109,15 +109,15 @@ void EventEditorDialog::setupUi() {
     connect(form->eventDateEditButton, &QPushButton::clicked, this, &EventEditorDialog::editDateWithEditor);
     connect(form->noteEditButton, &QPushButton::clicked, this, &EventEditorDialog::editNoteWithEditor);
 
-    auto* typesModel = new EventTypesModel(this);
+    auto* typesModel = new EventEditorDialogTypesModel(this);
     form->eventTypeComboBox->setModel(typesModel);
 
     auto* rolesModel = new EventRolesModel(this);
     form->eventRoleComboBox->setModel(rolesModel);
 
-    locationsModel = new LocationPathsModel(this);
+    locationsModel = new EventEditorDialogLocationPathsModel(this);
     form->eventLocationComboBox->setModel(locationsModel);
-    form->eventLocationComboBox->setModelColumn(LocationPathsModel::FULL_PATH);
+    form->eventLocationComboBox->setModelColumn(EventEditorDialogLocationPathsModel::FULL_PATH);
     form->eventLocationComboBox->setPlaceholderText(i18n("No location"));
     form->eventLocationComboBox->setCurrentIndex(-1);
 
@@ -126,7 +126,7 @@ void EventEditorDialog::setupUi() {
         if (newId.isValid()) {
             // Find the new location in the model and select it
             for (int i = 0; i < locationsModel->rowCount(); ++i) {
-                const auto idIdx = locationsModel->index(i, LocationPathsModel::ID);
+                const auto idIdx = locationsModel->index(i, EventEditorDialogLocationPathsModel::ID);
                 if (locationsModel->data(idIdx).toLongLong() == newId.toLongLong()) {
                     form->eventLocationComboBox->setCurrentIndex(i);
                     break;
@@ -219,11 +219,12 @@ void EventEditorDialog::accept() {
     auto role = form->eventRoleComboBox->currentText();
 
     const auto locationRow = form->eventLocationComboBox->currentIndex();
-    auto selectedLocationId = locationRow >= 0
-                                  ? std::optional<IntegerPrimaryKey>(
-                                        locationsModel->index(locationRow, LocationPathsModel::ID).data().toLongLong()
-                                    )
-                                  : std::nullopt;
+    auto selectedLocationId =
+        locationRow >= 0
+            ? std::optional<IntegerPrimaryKey>(
+                  locationsModel->index(locationRow, EventEditorDialogLocationPathsModel::ID).data().toLongLong()
+              )
+            : std::nullopt;
 
     const auto result = executeInTransaction([&] -> std::optional<bool> {
         EventRepository repo;

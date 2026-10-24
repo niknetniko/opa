@@ -6,11 +6,11 @@
 // ReSharper disable CppMemberFunctionMayBeStatic
 // ReSharper disable CppMemberFunctionMayBeConst
 // ReSharper disable CppDFAUnreachableFunctionCall
-#include "./test_utils.h"
-#include "core/data_event_broker.h"
+#include "database/data_event_broker.h"
 #include "database/database.h"
+#include "database/event/event_repository.h"
 #include "database/schema.h"
-#include "domain/event/event_repository.h"
+#include "test_utils.h"
 
 #include <QSignalSpy>
 #include <QSqlDatabase>

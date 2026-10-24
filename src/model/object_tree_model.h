@@ -7,7 +7,7 @@
 #pragma once
 
 #include "database/schema.h"
-#include "model/object_table_model.h"
+#include "object_table_model.h"
 
 #include <QVariant>
 #include <functional>

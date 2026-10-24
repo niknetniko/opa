@@ -3,17 +3,17 @@
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
-#include "./location_editor_dialog.h"
+#include "location_editor_dialog.h"
 
-#include "../../editors/note_editor_dialog.h"
+#include "database/location/location_repository.h"
+#include "database/location/location_types.h"
 #include "dates/genealogical_date.h"
 #include "dates/genealogical_date_editor_dialog.h"
-#include "domain/location/location_repository.h"
-#include "domain/location/location_types.h"
-#include "domain/location/location_types_model.h"
-#include "link_existing/choose_existing_location_window.h"
+#include "location_chooser.h"
+#include "location_editor_dialog_types_model.h"
+#include "ui/note/note_editor_dialog.h"
 #include "ui_location_editor_dialog.h"
-#include "utils/formatted_identifier_delegate.h"
+#include "widgets/formatted_identifier_delegate.h"
 
 #include <KLocalizedString>
 
@@ -40,7 +40,7 @@ LocationEditorDialog::LocationEditorDialog(
     connect(form->dateStartEditButton, &QPushButton::clicked, this, &LocationEditorDialog::editDateStartWithEditor);
     connect(form->dateEndEditButton, &QPushButton::clicked, this, &LocationEditorDialog::editDateEndWithEditor);
 
-    auto* typesModel = new LocationTypesModel(this);
+    auto* typesModel = new LocationEditorDialogTypesModel(this);
     form->typeComboBox->setModel(typesModel);
     // Start with no type selected (nullable)
     form->typeComboBox->setCurrentIndex(-1);
@@ -162,7 +162,7 @@ void LocationEditorDialog::addNewLocationAsParent() {
 }
 
 void LocationEditorDialog::selectExistingLocationAsParent() {
-    if (const auto selected = ChooseExistingLocationWindow::selectLocation(this); selected.isValid()) {
+    if (const auto selected = LocationChooser::selectLocation(this); selected.isValid()) {
         parentId = selected.toLongLong();
         updateParentDisplay();
     }

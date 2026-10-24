@@ -5,8 +5,8 @@
  */
 #pragma once
 
-#include "../../editors/editor_dialog.h"
 #include "database/schema.h"
+#include "ui/editor_dialog.h"
 
 #include <QDialog>
 
@@ -21,13 +21,13 @@ class NameEditorForm;
  * On accept the dialog persists all form fields via NameRepository::updateName.
  * On reject when isNew is true, the dialog deletes the just-created name row.
  */
-class NamesEditorDialog : public AbstractEditorDialog {
+class NameEditorDialog : public AbstractEditorDialog {
     Q_OBJECT
 
 public:
-    explicit NamesEditorDialog(IntegerPrimaryKey nameId, bool newRow, QWidget* parent);
+    explicit NameEditorDialog(IntegerPrimaryKey nameId, bool newRow, QWidget* parent);
 
-    ~NamesEditorDialog() override;
+    ~NameEditorDialog() override;
 
     static void showDialogForNewName(IntegerPrimaryKey nameId, QWidget* parent);
     static void showDialogForExistingName(IntegerPrimaryKey nameId, QWidget* parent);

@@ -5,8 +5,8 @@
  */
 #include "citation_list_widget.h"
 
-#include "link_existing/choose_existing_source_window.h"
-#include "ui/source/editor/source_editor_dialog.h"
+#include "source_chooser.h"
+#include "source_editor_dialog.h"
 
 #include <KLocalizedString>
 #include <QHeaderView>
@@ -80,7 +80,7 @@ void CitationListWidget::onAddNew() {
 }
 
 void CitationListWidget::onLinkExisting() {
-    const auto result = ChooseExistingSourceWindow::selectSource(this);
+    const auto result = SourceChooser::selectSource(this);
     if (result.isValid()) {
         const auto sourceId = result.toLongLong();
         Q_UNUSED(addFn(sourceId));
