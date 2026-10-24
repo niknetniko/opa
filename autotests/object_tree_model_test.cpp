@@ -20,7 +20,7 @@ struct Item {
     IntegerPrimaryKey id = -1;
     QString name;
     QVariant group = {};
-    std::optional<IntegerPrimaryKey> parentId;
+    std::optional<IntegerPrimaryKey> parentId = std::nullopt;
     int age = 0;
 };
 
@@ -49,6 +49,11 @@ public:
     }
 
     explicit TestModel(ParentLink link, QObject* parent = nullptr) : Model(std::move(link), parent) {
+        addTestColumns();
+    }
+
+    TestModel(GetKeyOf keyOf, GetPlacementOf placementOf, QObject* parent = nullptr) :
+        Model(std::move(keyOf), std::move(placementOf), parent) {
         addTestColumns();
     }
 
@@ -93,6 +98,59 @@ QList<Item> family() {
         {.id = 3, .name = u"Child B"_s, .parentId = 1, .age = 45},
         {.id = 4, .name = u"Grandchild"_s, .parentId = 2, .age = 20},
         {.id = 5, .name = u"Other root"_s, .parentId = std::nullopt, .age = 70},
+    };
+}
+
+Model::GetKeyOf noKeys() {
+    return [](const Item&) -> std::optional<IntegerPrimaryKey> { return std::nullopt; };
+}
+
+Model::GetKeyOf byId() {
+    return [](const Item& item) -> std::optional<IntegerPrimaryKey> { return item.id; };
+}
+
+/**
+ * Groups by `Item::group`, but every group has the same name, like two families with the same surnames.
+ */
+Model::GetPlacementOf bySameNamedGroup() {
+    return [](const Item& item) -> Model::Placement { return Group {.name = u"Same name"_s, .key = item.group}; };
+}
+
+/**
+ * Groups by `Item::group`, named after the item.
+ */
+Model::GetPlacementOf byGroupNamedAfterItem() {
+    return [](const Item& item) -> Model::Placement { return Group {.name = item.name, .key = item.group}; };
+}
+
+/**
+ * Items with a parent go under that parent, items with a group under that group, the rest is top-level.
+ */
+Model::GetPlacementOf byParentOrGroup() {
+    return [](const Item& item) -> Model::Placement {
+        if (item.parentId) {
+            return ParentKey {.key = *item.parentId};
+        }
+        if (item.group.isValid()) {
+            return Group {.name = item.group, .key = item.group};
+        }
+        return std::monostate {};
+    };
+}
+
+/**
+ * 1 Partner
+ * └── 2 Child
+ * 4 Orphan (its parent does not exist)
+ * Loose
+ * └── 3 Loose child
+ */
+QList<Item> parentsAndGroups() {
+    return {
+        {.id = 1, .name = u"Partner"_s},
+        {.id = 2, .name = u"Child"_s, .parentId = 1},
+        {.id = 3, .name = u"Loose child"_s, .group = u"Loose"_s},
+        {.id = 4, .name = u"Orphan"_s, .parentId = 99},
     };
 }
 
@@ -788,6 +846,115 @@ private Q_SLOTS:
         collectItems(model, {}, reached);
         QCOMPARE(reached.size(), 3);
         QCOMPARE(model.rowCount(model.index(0, 0)) + model.rowCount(model.index(1, 0)), 1);
+    }
+
+    // ── Groups with a key ──
+
+    void groupsWithSameNameButDifferentKeysStaySeparate() {
+        TestModel model(noKeys(), bySameNamedGroup());
+        model.setItems(groupedABA());
+
+        QCOMPARE(childNames(model), (QStringList {u"Same name"_s, u"Same name"_s}));
+        QCOMPARE(childNames(model, model.index(0, 0)), (QStringList {u"Alice"_s, u"Carol"_s}));
+        QCOMPARE(childNames(model, model.index(1, 0)), (QStringList {u"Bob"_s}));
+    }
+
+    void groupNameComesFromFirstItemWithKey() {
+        TestModel model(noKeys(), byGroupNamedAfterItem());
+        model.setItems(groupedABA());
+
+        QCOMPARE(childNames(model), (QStringList {u"Alice"_s, u"Bob"_s}));
+        QCOMPARE(childNames(model, model.index(0, 0)), (QStringList {u"Alice"_s, u"Carol"_s}));
+    }
+
+    void grouperUsesValueAsNameAndKey() {
+        TestModel model(byGroup());
+        model.setItems(groupedABA());
+
+        const auto* group = model.groupAt(model.index(1, 0));
+        QVERIFY(group != nullptr);
+        QCOMPARE(group->name, QVariant(u"B"_s));
+        QCOMPARE(group->key, QVariant(u"B"_s));
+    }
+
+    void groupAtReturnsKeyOfGroupRow() {
+        TestModel model(noKeys(), bySameNamedGroup());
+        model.setItems(groupedABA());
+
+        const auto* first = model.groupAt(model.index(0, 0));
+        const auto* second = model.groupAt(model.index(1, 0));
+        QVERIFY(first != nullptr);
+        QVERIFY(second != nullptr);
+        QCOMPARE(first->key, QVariant(u"A"_s));
+        QCOMPARE(second->key, QVariant(u"B"_s));
+        QCOMPARE(model.groupAt(model.index(0, AGE)), first);
+    }
+
+    void groupAtIsNullForItems() {
+        TestModel grouped(byGroup());
+        grouped.setItems(groupedABA());
+        QCOMPARE(grouped.groupAt(grouped.index(0, 0, grouped.index(0, 0))), nullptr);
+
+        TestModel nested(byParent());
+        nested.setItems(family());
+        QCOMPARE(nested.groupAt(findByName(nested, u"Root"_s)), nullptr);
+        QCOMPARE(nested.groupAt(findByName(nested, u"Grandchild"_s)), nullptr);
+    }
+
+    void groupAtIsNullForInvalidIndex() {
+        TestModel model(byGroup());
+        model.setItems(groupedABA());
+
+        QCOMPARE(model.groupAt({}), nullptr);
+    }
+
+    void everyRowIsEitherAnItemOrAGroup() {
+        TestModel model(byId(), byParentOrGroup());
+        model.setItems(parentsAndGroups());
+
+        const std::function<void(const QModelIndex&)> check = [&](const QModelIndex& parent) {
+            for (int row = 0; row < model.rowCount(parent); ++row) {
+                const auto index = model.index(row, 0, parent);
+                QVERIFY((model.itemAt(index) == nullptr) != (model.groupAt(index) == nullptr));
+                check(index);
+            }
+        };
+        check({});
+    }
+
+    // ── Real parents and groups together ──
+
+    void parentsAndGroupsInOneModel() {
+        TestModel model(byId(), byParentOrGroup());
+        model.setItems(parentsAndGroups());
+
+        // Items first, groups after them.
+        QCOMPARE(childNames(model), (QStringList {u"Partner"_s, u"Orphan"_s, u"Loose"_s}));
+        QCOMPARE(childNames(model, model.index(0, 0)), (QStringList {u"Child"_s}));
+        QCOMPARE(childNames(model, model.index(2, 0)), (QStringList {u"Loose child"_s}));
+        QVERIFY(!model.hasChildren(model.index(1, 0)));
+    }
+
+    void onlyItemsWithAKeyCanBeParents() {
+        // Item 1 has no key, so the child pointing to it cannot find it and becomes top-level.
+        TestModel model(
+            [](const Item& item) -> std::optional<IntegerPrimaryKey> {
+                return item.id == 1 ? std::nullopt : std::optional(item.id);
+            },
+            byParentOrGroup()
+        );
+        model.setItems(parentsAndGroups());
+
+        QCOMPARE(childNames(model), (QStringList {u"Partner"_s, u"Child"_s, u"Orphan"_s, u"Loose"_s}));
+    }
+
+    void parentsAndGroupsPassModelTester() {
+        TestModel model(byId(), byParentOrGroup());
+        QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::QtTest);
+        model.setItems(parentsAndGroups());
+        model.setItems({});
+        model.setItems(parentsAndGroups());
+        checkRoundTrip(model);
     }
 
     // ── Indexes ──
