@@ -27,12 +27,15 @@ struct Item {
 enum Column { NAME, ID, AGE };
 
 using Model = ObjectTreeModel<Item>;
+// A lambda returning an integer converts to both, so name the type when passing a lambda directly.
+using Grouper = std::function<QVariant(const Item&)>;
+using ParentLink = std::function<IntegerPrimaryKey(const Item&)>;
 
-Model::Grouper byGroup() {
+Grouper byGroup() {
     return [](const Item& item) { return item.group; };
 }
 
-Model::ParentLink byParent() {
+ParentLink byParent() {
     return [](const Item& item) { return item.parentId; };
 }
 
@@ -610,7 +613,7 @@ private Q_SLOTS:
     void parentLinkCalledOncePerItem() {
         int calls = 0;
         // A lambda returning IntegerPrimaryKey also converts to Grouper, so name the type.
-        TestModel model(Model::ParentLink([&calls](const Item& item) {
+        TestModel model(ParentLink([&calls](const Item& item) {
             ++calls;
             return item.parentId;
         }));
@@ -732,10 +735,9 @@ private Q_SLOTS:
     }
 
     /**
-     * An item that is its own parent is a loop of length one: the caller's responsibility. It must not hang or crash,
-     * and the item is unreachable.
+     * An item that is its own parent is shown as a root instead of disappearing.
      */
-    void selfParentIsUnreachable() {
+    void selfParentBecomesRoot() {
         TestModel model(byParent());
         QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::QtTest);
         model.setItems({
@@ -744,8 +746,9 @@ private Q_SLOTS:
             {.id = 3, .name = u"Child"_s, .parentId = 1},
         });
 
-        QCOMPARE(childNames(model), (QStringList {u"Root"_s}));
+        QCOMPARE(childNames(model), (QStringList {u"Root"_s, u"Self"_s}));
         QCOMPARE(childNames(model, model.index(0, 0)), (QStringList {u"Child"_s}));
+        QVERIFY(!model.hasChildren(model.index(1, 0)));
     }
 
     /**
