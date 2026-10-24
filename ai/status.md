@@ -11,7 +11,7 @@ reload, then a generic `QueryModel<T>`.
 
 ## Next
 
-1. Finish the tooling change: fix the `[[nodiscard]]` call sites (`new_person_editor_dialog.cpp:81,112` ignore
+1. Finish the tooling change: fix the `[[nodiscard]]` call sites (`person_create_dialog.cpp:81,112` ignore
    `updatePerson`/`deletePerson` results; tests: wrap setup calls in `QVERIFY`, e.g. `event_repository_test.cpp:115-116`),
    build, run tests.
 2. Replace `TreeProxyModel` + `VirtualParentsModel` with `ObjectTreeModel` in `source_list_dock.cpp` and
@@ -30,18 +30,19 @@ reload, then a generic `QueryModel<T>`.
 
 **Old `QSqlTableModel`/mapper code → repositories**
 
-- [ ] `domain/source/source.*` (`SourcesTableModel`): looks unused, delete
-- [ ] `lists/simple_list_manager.*`: looks unused, delete with `utils/custom_sql_relational_model.*`, `utils/builtin_model.*`
+- [ ] `ui/source/source.*` (`SourcesTableModel`): looks unused, delete
+- [ ] `utils/simple_list_manager.*`: looks unused, delete with `utils/custom_sql_relational_model.*`, `utils/builtin_model.*`
 - [ ] `utils/model_utils.h` `modelTransaction`: looks unused
-- [ ] `editors/editor_dialog.*` (`AbstractEditorDialog`): move `NamesEditorDialog`, `NewPersonEditorDialog` to form-based editing
+- [ ] `ui/editor_dialog.*` (`AbstractEditorDialog`): move `NameEditorDialog`, `PersonCreateDialog`, `FamilyCreateDialog` to form-based editing
 
-**`ObjectTableModel` subclasses → `QueryModel<T>`** (all in `src/domain/`)
+**`ObjectTableModel` subclasses → `QueryModel<T>`** (all in `src/ui/`)
 
-- [ ] event: `event_list`, `person_birth_events`, `person_death_events`; `person_detail/person_grouped_events`
-  (now an `ObjectTreeModel`)
-- [ ] family: `ancestor`, `parents`
-- [ ] location: `location_list`, `location_paths`
-- [ ] `media_list`, `person_names`, `person_detail`, `person_display`, `source_list`
+- [ ] person: `person_display`; detail: `person_detail_view_birth`, `person_detail_view_death`,
+  `person_name_tab`, `person_family_tab_parents`, `person_event_tab` (now an `ObjectTreeModel`)
+- [ ] event: `event_list`, `event_editor_dialog_location_paths`
+- [ ] family: `family_tree_window_ancestor`, `family_create_dialog_person`
+- [ ] location: `location_list`
+- [ ] `media_list`, `source_list`
 
 ## Known issues
 

@@ -29,11 +29,11 @@ Read `ai/architecture.md` before making changes. It is the authoritative source 
 ### Layer Stack
 
 ```
-View Layer         (Qt Widgets, Dialogs, Docks — src/main/, src/editors/, src/docks/, src/ui/)
+View Layer         (Qt Widgets, Dialogs, Docks — shell in src/app/, everything else in src/ui/<domain>/)
      ↓
-Model/ViewModel    (ObjectTableModel<T> — src/model/)
+Model/ViewModel    (ObjectTableModel<T> — src/model/; view-specific models next to their view)
      ↓
-Repository Layer   (SQL execution, returns typed entities — src/domain/*/  e.g. PersonRepository)
+Repository Layer   (SQL execution, returns typed entities — src/database/*/  e.g. PersonRepository)
      ↓
 Database Layer     (SQLite via QSqlQuery — src/database/)
 ```
@@ -42,13 +42,13 @@ Database Layer     (SQLite via QSqlQuery — src/database/)
 
 **Entities** — Plain C++ structs (no `QObject`) with `static T fromSql(const QSqlQuery&)` factory. Stored in `QList<T>` or `std::vector<T>`. Defined in `*_entities.h` per domain.
 
-**Repositories** — All SQL lives here. Inherit `BaseRepository` (`src/core/base_repository.h`). Use `fetchAll<T>()` / `fetchOne<T>()` helpers. Never return `QAbstractItemModel`. Emit `DataEventBroker` notifications on write.
+**Repositories** — All SQL lives here. Inherit `BaseRepository` (`src/database/base_repository.h`). Use `fetchAll<T>()` / `fetchOne<T>()` helpers. Never return `QAbstractItemModel`. Emit `DataEventBroker` notifications on write.
 
 **ObjectTableModel<T>** (`src/model/object_table_model.h`) — Generic read-only model for all entities. Columns defined with extractor lambdas. Do not write custom `QAbstractTableModel` subclasses.
 
-**DataEventBroker** (`src/core/data_event_broker.h`) — Singleton signal bus. Repositories call `notifyChanged<Schema::Table>(id)` after INSERT/UPDATE. Views/models connect with `connectToTable<Schema::Table>(this, [this]{ reload(); })`.
+**DataEventBroker** (`src/database/data_event_broker.h`) — Singleton signal bus. Repositories call `notifyChanged<Schema::Table>(id)` after INSERT/UPDATE. Views/models connect with `connectToTable<Schema::Table>(this, [this]{ reload(); })`.
 
-**QueryHelper** (`src/core/query_helper.h`) — Dynamic SQL builder for WHERE/ORDER BY/LIMIT. Use for filterable/sortable lists. Use raw SQL with CTEs for complex queries.
+**QueryHelper** (`src/database/query_helper.h`) — Dynamic SQL builder for WHERE/ORDER BY/LIMIT. Use for filterable/sortable lists. Use raw SQL with CTEs for complex queries.
 
 ### Editing Approaches (CQRS)
 
