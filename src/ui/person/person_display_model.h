@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #pragma once
+
 #include "database/person/person_entities.h"
 #include "model/object_table_model.h"
 
@@ -14,7 +15,4 @@ public:
     Q_ENUM(Columns);
 
     explicit PersonDisplayModel(QObject* parent = nullptr);
-
-public Q_SLOTS:
-    void reload();
 };
