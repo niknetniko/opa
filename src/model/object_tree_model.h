@@ -291,7 +291,7 @@ protected:
                 .parentIndex = -1,
                 .children = {},
                 .rowPosition = -1,
-                .content = std::move(group),
+                .content = group,
             });
         }
 
