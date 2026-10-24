@@ -61,11 +61,13 @@
           kdePackages.qtdeclarative
           kdePackages.qtwebengine
           kdePackages.qcoro
+          kdePackages.plasma-integration
+          kdePackages.qtmultimedia
+          kdePackages.qtkeychain
+          kdePackages.qtsvg
           qtnodes
           kddockwidgets-kde
           sqlite
-          kdePackages.qtmultimedia
-          kdePackages.qtkeychain
           pipewire
           libxml2
           llvmPackages_23.openmp
@@ -88,6 +90,7 @@
           claude-code
           bashInteractive
         ];
+        # TODO: fix pipewire in build variant
         opa = pkgs.llvmPackages_23.stdenv.mkDerivation {
           pname = "opa";
           version = "0.1";
@@ -213,8 +216,11 @@
             run-tidy
             run-clazy
           ];
+          # According to Claude, we need to manually do what wrapQtAppsHook does for the shell.
           shellHook = ''
             export QML_DIR=${pkgs.kdePackages.qtdeclarative}
+            export QT_PLUGIN_PATH="${pkgs.lib.makeSearchPath pkgs.kdePackages.qtbase.qtPluginPrefix build-inputs}''${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"
+            export LD_LIBRARY_PATH="${pkgs.lib.makeLibraryPath [ pkgs.pipewire ]}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
           '';
         };
         formatter = treefmtEval.config.build.wrapper;
