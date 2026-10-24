@@ -6,6 +6,7 @@
 #include "family_list_dock.h"
 
 #include "family_list_dock_model.h"
+#include "utils/model_utils.h"
 #include "widgets/formatted_identifier_delegate.h"
 
 #include <KLocalizedString>
@@ -43,7 +44,6 @@ FamilyListWidget::FamilyListWidget(QWidget* parent) : QWidget(parent) {
         FamilyListDockModel::EVENT_ID,
         new FormattedIdentifierDelegate(treeView, FormattedIdentifierDelegate::EVENT)
     );
-    treeView->hideColumn(FamilyListDockModel::FAMILY_ID);
     treeView->setUniformRowHeights(true);
     treeView->expandToDepth(1);
 
@@ -63,19 +63,17 @@ void FamilyListWidget::handleSelectedNewRow(const QItemSelection& selected) {
     if (selected.empty()) {
         return;
     }
-    const auto index = selected.indexes().first();
-    if (index.parent().isValid()) {
-        const auto personId =
-            treeView->model()->index(index.row(), FamilyListDockModel::PERSON_ID, index.parent()).data().toLongLong();
-        if (personId > 0) {
-            Q_EMIT personSelected(personId);
-        }
+
+    const auto source = mapToSourceModel(selected.indexes().first());
+    const auto* sourceModel = qobject_cast<const FamilyListDockModel*>(source.model());
+    if (!sourceModel) {
         return;
     }
-    const auto familyId =
-        treeView->model()->index(index.row(), FamilyListDockModel::FAMILY_ID, index.parent()).data().toLongLong();
-    if (familyId > 0) {
-        Q_EMIT familySelected(familyId);
+
+    if (const auto* row = sourceModel->itemAt(source)) {
+        Q_EMIT personSelected(row->personId);
+    } else if (const auto* group = sourceModel->groupAt(source)) {
+        Q_EMIT familySelected(group->key.toLongLong());
     }
 }
 

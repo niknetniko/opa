@@ -20,6 +20,31 @@ using namespace Qt::Literals::StringLiterals;
 class TestFamilyListDockModel : public QObject {
     Q_OBJECT
 
+    /**
+     * The ID of the family shown in the given top-level row.
+     */
+    static IntegerPrimaryKey familyIdAt(const FamilyListDockModel& model, int row) {
+        const auto* group = model.groupAt(model.index(row, 0));
+        VERIFY_OR_THROW(group != nullptr);
+        return group->key.toLongLong();
+    }
+
+    /**
+     * Insert a family with one child, whose father has the given surname. The family is named after the father.
+     */
+    static IntegerPrimaryKey insertFamilyWithFather(const QString& surname) {
+        const auto familyId = insertQuery(u"INSERT INTO families DEFAULT VALUES"_s);
+        const auto fatherId = insertQuery(u"INSERT INTO people (root, sex) VALUES (false, 'Unknown')"_s);
+        insertQuery(u"INSERT INTO names (person_id, sort, surname) VALUES (%1, 1, '%2')"_s.arg(fatherId).arg(surname));
+        const auto childId = insertQuery(u"INSERT INTO people (root, sex) VALUES (false, 'Unknown')"_s);
+        const auto birthId = insertQuery(u"INSERT INTO events (type, family_id) VALUES ('Birth', %1)"_s.arg(familyId));
+        insertQuery(u"INSERT INTO event_relations (event_id, person_id, role) VALUES (%1, %2, 'Primary')"_s.arg(birthId)
+                        .arg(childId));
+        insertQuery(u"INSERT INTO event_relations (event_id, person_id, role) VALUES (%1, %2, 'Father')"_s.arg(birthId)
+                        .arg(fatherId));
+        return familyId;
+    }
+
 private Q_SLOTS:
     void init() {
         QVERIFY(QSqlDatabase::isDriverAvailable(u"QSQLITE"_s));
@@ -56,14 +81,12 @@ private Q_SLOTS:
         }
     }
 
-    void testFamilyIdColumnHasCorrectId() {
+    void testFamilyRowsHaveFamilyId() {
         FamilyListDockModel model;
-        // All four seed family IDs should appear as top-level FAMILY_ID values.
+        // All four seed families should appear as top-level rows.
         QSet<IntegerPrimaryKey> ids;
         for (int i = 0; i < model.rowCount(); ++i) {
-            auto id = model.index(i, FamilyListDockModel::FAMILY_ID).data().toLongLong();
-            QVERIFY(id > 0);
-            ids.insert(id);
+            ids.insert(familyIdAt(model, i));
         }
         QCOMPARE(ids.size(), 4);
         QVERIFY(ids.contains(1));
@@ -96,8 +119,7 @@ private Q_SLOTS:
         // Build family_id -> top-level row index map.
         QHash<IntegerPrimaryKey, int> familyRow;
         for (int i = 0; i < model.rowCount(); ++i) {
-            auto id = model.index(i, FamilyListDockModel::FAMILY_ID).data().toLongLong();
-            familyRow[id] = i;
+            familyRow[familyIdAt(model, i)] = i;
         }
 
         // Family 1: marriage (Michael, Emily) + births (John, Jane) = 4 child rows
@@ -146,13 +168,39 @@ private Q_SLOTS:
         }
     }
 
-    void testChildFamilyIdColumnIsEmpty() {
+    void testFamilyRowsAreGroupsNotItems() {
+        FamilyListDockModel model;
+        for (int i = 0; i < model.rowCount(); ++i) {
+            const auto index = model.index(i, 0);
+            QVERIFY(model.groupAt(index) != nullptr);
+            QCOMPARE(model.itemAt(index), nullptr);
+        }
+    }
+
+    void testChildRowsAreItemsNotGroups() {
         FamilyListDockModel model;
         auto parent = model.index(0, 0);
         for (int i = 0; i < model.rowCount(parent); ++i) {
-            auto familyId = model.index(i, FamilyListDockModel::FAMILY_ID, parent).data();
-            QVERIFY(!familyId.isValid() || familyId.isNull());
+            const auto index = model.index(i, 0, parent);
+            QVERIFY(model.itemAt(index) != nullptr);
+            QCOMPARE(model.groupAt(index), nullptr);
         }
+    }
+
+    void testFamiliesWithSameNameStaySeparate() {
+        QSqlDatabase::database().close();
+        openDatabase(u":memory:"_s, false);
+        const auto first = insertFamilyWithFather(u"Peeters"_s);
+        const auto second = insertFamilyWithFather(u"Peeters"_s);
+
+        FamilyListDockModel model;
+        QCOMPARE(model.rowCount(), 2);
+        QCOMPARE(model.index(0, FamilyListDockModel::DISPLAY_NAME).data().toString(), u"Peeters"_s);
+        QCOMPARE(model.index(1, FamilyListDockModel::DISPLAY_NAME).data().toString(), u"Peeters"_s);
+        QCOMPARE(familyIdAt(model, 0), first);
+        QCOMPARE(familyIdAt(model, 1), second);
+        QCOMPARE(model.rowCount(model.index(0, 0)), 1);
+        QCOMPARE(model.rowCount(model.index(1, 0)), 1);
     }
 
     void testParentOfChildIsTopLevelRow() {
@@ -168,7 +216,7 @@ private Q_SLOTS:
 
     void testColumnCount() {
         FamilyListDockModel model;
-        QCOMPARE(model.columnCount(), 7);
+        QCOMPARE(model.columnCount(), 6);
     }
 
     void testHeaderDataIsSet() {
