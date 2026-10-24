@@ -131,8 +131,9 @@ private Q_SLOTS:
 
         // The ID of the first parent.
         QCOMPARE(model.index(0, PersonFamilyTabMembersModel::PERSON_ID).data(), 2);
-        // The parent of the bastard children.
-        QCOMPARE(model.index(1, PersonFamilyTabMembersModel::PERSON_ID).data(), QVariant(QStringLiteral("")));
+        // The group of children without a partner row has no item, so no data outside the first column.
+        QCOMPARE(model.index(1, PersonFamilyTabMembersModel::PERSON_ID).data(), QVariant());
+        QVERIFY(!model.itemAt(model.index(1, 0)));
 
         QCOMPARE(model.rowCount(model.index(0, 0)), 1);
         QCOMPARE(model.rowCount(model.index(1, 0)), 1);
