@@ -19,7 +19,5 @@ PersonDisplayModel::PersonDisplayModel(QObject* parent) : ObjectTableModel(paren
     });
     this->setColumn(ROOT, i18n("Root"), &PersonDisplayEntity::root);
 
-    this->loadAndWatch<Schema::People, Schema::Names>([] {
-        return PersonRepository().findPeopleWithPrimaryName();
-    });
+    this->loadAndWatch<Schema::People, Schema::Names>([] { return PersonRepository().findPeopleWithPrimaryName(); });
 }
