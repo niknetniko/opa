@@ -7,7 +7,7 @@
 
 #include "database/source/source_repository.h"
 #include "source_editor_dialog.h"
-#include "source_list_model.h"
+#include "source_tree_model.h"
 #include "utils/model_utils.h"
 #include "utils/tree_proxy_model.h"
 #include "widgets/formatted_identifier_delegate.h"
@@ -22,17 +22,17 @@
 #include <QVBoxLayout>
 
 SourceTreeWidget::SourceTreeWidget(QWidget* parent) : QWidget(parent) {
-    auto* sourcesModel = new SourceListModel(this);
+    auto* sourcesModel = new SourceTreeModel(this);
 
     auto* treeModel = new TreeProxyModel(this);
     treeModel->setSourceModel(sourcesModel);
-    treeModel->setIdColumn(SourceListModel::ID);
-    treeModel->setParentIdColumn(SourceListModel::PARENT_ID);
+    treeModel->setIdColumn(SourceTreeModel::ID);
+    treeModel->setParentIdColumn(SourceTreeModel::PARENT_ID);
 
     // Create a searchable model.
     auto* filtered = new QSortFilterProxyModel(this);
     filtered->setSourceModel(treeModel);
-    filtered->setFilterKeyColumn(SourceListModel::TITLE);
+    filtered->setFilterKeyColumn(SourceTreeModel::TITLE);
     filtered->setFilterCaseSensitivity(Qt::CaseInsensitive);
     filtered->setRecursiveFilteringEnabled(true);
 
@@ -47,13 +47,13 @@ SourceTreeWidget::SourceTreeWidget(QWidget* parent) : QWidget(parent) {
     treeView->setSelectionMode(QTreeView::SelectionMode::SingleSelection);
     treeView->setSortingEnabled(true);
     treeView->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    treeView->header()->setSectionResizeMode(SourceListModel::TITLE, QHeaderView::Stretch);
+    treeView->header()->setSectionResizeMode(SourceTreeModel::TITLE, QHeaderView::Stretch);
     treeView->setItemDelegateForColumn(
-        SourceListModel::ID,
+        SourceTreeModel::ID,
         new FormattedIdentifierDelegate(treeView, FormattedIdentifierDelegate::SOURCE)
     );
-    treeView->setItemDelegateForColumn(SourceListModel::NOTE, new RichTextPlainDelegate(treeView));
-    treeView->hideColumn(SourceListModel::PARENT_ID);
+    treeView->setItemDelegateForColumn(SourceTreeModel::NOTE, new RichTextPlainDelegate(treeView));
+    treeView->hideColumn(SourceTreeModel::PARENT_ID);
     treeView->setUniformRowHeights(true);
     treeView->expandToDepth(1);
     treeView->setContextMenuPolicy(Qt::CustomContextMenu);
@@ -75,7 +75,7 @@ void SourceTreeWidget::handleSelectedNewRow(const QItemSelection& selected) {
     if (selected.empty()) {
         return;
     }
-    const auto personId = getIdFromSelection(selected, treeView->model(), SourceListModel::ID);
+    const auto personId = getIdFromSelection(selected, treeView->model(), SourceTreeModel::ID);
     Q_EMIT handleSourceSelected(personId);
 }
 
@@ -87,7 +87,7 @@ void SourceTreeWidget::onContextMenuRequested(const QPoint& pos) {
         return;
     }
 
-    const auto sourceId = index.siblingAtColumn(SourceListModel::ID).data(Qt::EditRole).value<IntegerPrimaryKey>();
+    const auto sourceId = index.siblingAtColumn(SourceTreeModel::ID).data(Qt::EditRole).value<IntegerPrimaryKey>();
 
     QMenu menu(treeView);
 

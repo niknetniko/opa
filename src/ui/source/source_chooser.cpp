@@ -5,7 +5,7 @@
  */
 #include "source_chooser.h"
 
-#include "source_list_model.h"
+#include "source_tree_model.h"
 #include "widgets/formatted_identifier_delegate.h"
 
 #include <KLocalizedString>
@@ -21,16 +21,16 @@ QVariant SourceChooser::selectSource(QWidget* parent) {
 }
 
 SourceChooser::SourceChooser(QWidget* parent) :
-    ReferenceChooser(-1, SourceListModel::ID, new SourceListModel(parent), parent) {
+    ReferenceChooser(-1, SourceTreeModel::ID, new SourceTreeModel(parent), parent) {
     setWindowTitle(i18n("Link existing person"));
     tableHelpText->setText(i18n("Choose an existing person"));
-    displayModel->setSourceColumns({SourceListModel::ID, SourceListModel::AUTHOR, SourceListModel::TITLE});
+    displayModel->setSourceColumns({SourceTreeModel::ID, SourceTreeModel::AUTHOR, SourceTreeModel::TITLE});
     tableView->setItemDelegateForColumn(
-        SourceListModel::ID,
+        SourceTreeModel::ID,
         new FormattedIdentifierDelegate(tableView, FormattedIdentifierDelegate::SOURCE)
     );
-    tableView->horizontalHeader()->setSectionResizeMode(SourceListModel::ID, QHeaderView::ResizeToContents);
-    tableView->horizontalHeader()->setSectionResizeMode(SourceListModel::AUTHOR, QHeaderView::ResizeToContents);
+    tableView->horizontalHeader()->setSectionResizeMode(SourceTreeModel::ID, QHeaderView::ResizeToContents);
+    tableView->horizontalHeader()->setSectionResizeMode(SourceTreeModel::AUTHOR, QHeaderView::ResizeToContents);
     tableView->horizontalHeader()->setStretchLastSection(true);
     tableView->setEditTriggers(QAbstractItemView::NoEditTriggers);
 }

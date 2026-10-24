@@ -3,14 +3,14 @@
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
-#include "source_list_model.h"
+#include "source_tree_model.h"
 
 #include "database/data_event_broker.h"
 #include "database/source/source_repository.h"
 
 #include <KLocalizedString>
 
-SourceListModel::SourceListModel(QObject* parent) : ObjectTableModel(parent) {
+SourceTreeModel::SourceTreeModel(QObject* parent) : ObjectTableModel(parent) {
     this->setColumn(ID, i18n("ID"), &SourceEntity::id);
     this->setColumn(TITLE, i18n("Title"), &SourceEntity::title);
     this->setColumn(TYPE, i18n("Type"), &SourceEntity::type);
@@ -25,7 +25,7 @@ SourceListModel::SourceListModel(QObject* parent) : ObjectTableModel(parent) {
     reload();
 }
 
-void SourceListModel::reload() {
+void SourceTreeModel::reload() {
     const SourceRepository repo;
     this->setItems(repo.findAll());
 }

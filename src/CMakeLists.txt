@@ -59,8 +59,8 @@ add_library(
   database/source/source_entities.h
   database/source/source_repository.h
   database/source/source_repository.cpp
-  ui/source/source_list_model.h
-  ui/source/source_list_model.cpp
+  ui/source/source_tree_model.h
+  ui/source/source_tree_model.cpp
   database/location/location_entities.h
   database/location/location_repository.h
   database/location/location_repository.cpp
@@ -149,8 +149,6 @@ add_library(
   ui/person/person_list_dock.h
   utils/tree_proxy_model.cpp
   utils/tree_proxy_model.h
-  utils/grouping_proxy_model.cpp
-  utils/grouping_proxy_model.h
   ui/source/source_list_dock.cpp
   ui/source/source_list_dock.h
   ui/source/source_chooser.cpp
