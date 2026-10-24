@@ -9,7 +9,6 @@
 #include "source_editor_dialog.h"
 #include "source_tree_model.h"
 #include "utils/model_utils.h"
-#include "utils/tree_proxy_model.h"
 #include "widgets/formatted_identifier_delegate.h"
 #include "widgets/rich_text_plain_delegate.h"
 
@@ -24,14 +23,9 @@
 SourceTreeWidget::SourceTreeWidget(QWidget* parent) : QWidget(parent) {
     auto* sourcesModel = new SourceTreeModel(this);
 
-    auto* treeModel = new TreeProxyModel(this);
-    treeModel->setSourceModel(sourcesModel);
-    treeModel->setIdColumn(SourceTreeModel::ID);
-    treeModel->setParentIdColumn(SourceTreeModel::PARENT_ID);
-
     // Create a searchable model.
     auto* filtered = new QSortFilterProxyModel(this);
-    filtered->setSourceModel(treeModel);
+    filtered->setSourceModel(sourcesModel);
     filtered->setFilterKeyColumn(SourceTreeModel::TITLE);
     filtered->setFilterCaseSensitivity(Qt::CaseInsensitive);
     filtered->setRecursiveFilteringEnabled(true);
@@ -53,7 +47,6 @@ SourceTreeWidget::SourceTreeWidget(QWidget* parent) : QWidget(parent) {
         new FormattedIdentifierDelegate(treeView, FormattedIdentifierDelegate::SOURCE)
     );
     treeView->setItemDelegateForColumn(SourceTreeModel::NOTE, new RichTextPlainDelegate(treeView));
-    treeView->hideColumn(SourceTreeModel::PARENT_ID);
     treeView->setUniformRowHeights(true);
     treeView->expandToDepth(1);
     treeView->setContextMenuPolicy(Qt::CustomContextMenu);

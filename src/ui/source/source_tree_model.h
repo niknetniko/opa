@@ -7,12 +7,13 @@
 
 #include "database/source/source_entities.h"
 #include "model/object_table_model.h"
+#include "model/object_tree_model.h"
 
-class SourceTreeModel : public ObjectTableModel<SourceEntity> {
+class SourceTreeModel : public ObjectTreeModel<SourceEntity> {
     Q_OBJECT
 
 public:
-    enum Columns { ID = 0, TITLE, TYPE, AUTHOR, PUBLICATION, CONFIDENCE, NOTE, PARENT_ID };
+    enum Columns { ID = 0, TITLE, TYPE, AUTHOR, PUBLICATION, CONFIDENCE, NOTE };
     Q_ENUM(Columns)
 
     explicit SourceTreeModel(QObject* parent = nullptr);

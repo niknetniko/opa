@@ -21,12 +21,12 @@ PersonFamilyTabMembersModel::PersonFamilyTabMembersModel(const IntegerPrimaryKey
         },
         [](const FamilyMemberEntity& e) -> Placement {
             if (isRelationship(e)) {
-                return std::monostate{};
+                return std::monostate {};
             }
             if (e.parentFamilyId) {
-                return ParentKey{.key = *e.parentFamilyId};
+                return ParentKey {.key = *e.parentFamilyId};
             }
-            return Group{.name = i18n("Children with no other parent")};
+            return Group {.name = i18n("Children with no other parent")};
         },
         parent
     ),
