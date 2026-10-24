@@ -1,6 +1,6 @@
 ## Project Overview
 
-**Opa** is an early-stage genealogy desktop application written in C++20 using Qt 6 and KDE Frameworks 6.
+**Opa** is an early-stage genealogy desktop application written in C++23 using Qt 6 and KDE Frameworks 6.
 It uses SQLite for storage.
 
 Development dependencies are managed via the included Nix flake (`flake.nix`). 
