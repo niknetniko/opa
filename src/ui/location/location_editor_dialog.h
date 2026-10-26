@@ -41,5 +41,6 @@ private:
     std::optional<IntegerPrimaryKey> parentId;
 
     void updateParentDisplay() const;
-    [[nodiscard]] QString dateContext(const QString& which) const;
+    // For the title of the date editor: "Start Date of Ghent [L0012]".
+    [[nodiscard]] QString dateContext(bool start) const;
 };

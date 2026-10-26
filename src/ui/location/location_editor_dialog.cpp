@@ -37,10 +37,8 @@ LocationEditorDialog::LocationEditorDialog(
     connect(form->noteEditButton, &QPushButton::clicked, this, &LocationEditorDialog::editNoteWithEditor);
     connect(form->parentAddButton, &QPushButton::clicked, this, &LocationEditorDialog::addNewLocationAsParent);
     connect(form->parentPickButton, &QPushButton::clicked, this, &LocationEditorDialog::selectExistingLocationAsParent);
-    form->dateStartEdit->setContextProvider([this] {
-        return dateContext(i18nc("@title date of a place", "Start Date"));
-    });
-    form->dateEndEdit->setContextProvider([this] { return dateContext(i18nc("@title date of a place", "End Date")); });
+    form->dateStartEdit->setContextProvider([this] { return dateContext(true); });
+    form->dateEndEdit->setContextProvider([this] { return dateContext(false); });
 
     auto* typesModel = new LocationEditorDialogTypesModel(this);
     form->typeComboBox->setModel(typesModel);
@@ -155,21 +153,18 @@ void LocationEditorDialog::selectExistingLocationAsParent() {
     }
 }
 
-QString LocationEditorDialog::dateContext(const QString& which) const {
+QString LocationEditorDialog::dateContext(const bool start) const {
     const auto name = form->nameEdit->text();
     if (name.isEmpty()) {
-        return which;
+        return start ? i18nc("@title date of a place", "Start Date") : i18nc("@title date of a place", "End Date");
     }
     if (locationId.has_value()) {
-        return i18nc(
-            "%1 is 'Start Date' or 'End Date', %2 the place name, %3 its ID",
-            "%1 of %2 [%3]",
-            which,
-            name,
-            format_id(FormattedIdentifierDelegate::LOCATION, *locationId)
-        );
+        const auto id = format_id(FormattedIdentifierDelegate::LOCATION, *locationId);
+        return start ? i18nc("@title %1 is the place name, %2 its ID", "Start Date of %1 [%2]", name, id)
+                     : i18nc("@title %1 is the place name, %2 its ID", "End Date of %1 [%2]", name, id);
     }
-    return i18nc("%1 is 'Start Date' or 'End Date', %2 the place name", "%1 of %2", which, name);
+    return start ? i18nc("@title %1 is the place name", "Start Date of %1", name)
+                 : i18nc("@title %1 is the place name", "End Date of %1", name);
 }
 
 void LocationEditorDialog::updateParentDisplay() const {
