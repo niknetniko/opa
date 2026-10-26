@@ -34,8 +34,6 @@ public Q_SLOTS:
     void editNoteWithEditor();
     void addNewLocationAsParent();
     void selectExistingLocationAsParent();
-    void editDateStartWithEditor();
-    void editDateEndWithEditor();
 
 private:
     std::unique_ptr<Ui::LocationEditorForm> form;
@@ -43,4 +41,5 @@ private:
     std::optional<IntegerPrimaryKey> parentId;
 
     void updateParentDisplay() const;
+    [[nodiscard]] QString dateContext(const QString& which) const;
 };

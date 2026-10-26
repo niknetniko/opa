@@ -45,7 +45,6 @@ public Q_SLOTS:
     void accept() override;
     void reject() override;
 
-    void editDateWithEditor();
     void editNoteWithEditor();
 
 private:

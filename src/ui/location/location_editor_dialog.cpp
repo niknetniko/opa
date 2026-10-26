@@ -8,12 +8,12 @@
 #include "database/location/location_repository.h"
 #include "database/location/location_types.h"
 #include "dates/genealogical_date.h"
-#include "dates/genealogical_date_editor_dialog.h"
 #include "location_chooser.h"
 #include "location_editor_dialog_types_model.h"
 #include "ui/note/note_editor_dialog.h"
 #include "ui_location_editor_dialog.h"
 #include "widgets/formatted_identifier_delegate.h"
+#include "widgets/genealogical_date_edit.h"
 
 #include <KLocalizedString>
 
@@ -37,8 +37,10 @@ LocationEditorDialog::LocationEditorDialog(
     connect(form->noteEditButton, &QPushButton::clicked, this, &LocationEditorDialog::editNoteWithEditor);
     connect(form->parentAddButton, &QPushButton::clicked, this, &LocationEditorDialog::addNewLocationAsParent);
     connect(form->parentPickButton, &QPushButton::clicked, this, &LocationEditorDialog::selectExistingLocationAsParent);
-    connect(form->dateStartEditButton, &QPushButton::clicked, this, &LocationEditorDialog::editDateStartWithEditor);
-    connect(form->dateEndEditButton, &QPushButton::clicked, this, &LocationEditorDialog::editDateEndWithEditor);
+    form->dateStartEdit->setContextProvider([this] {
+        return dateContext(i18nc("@title date of a place", "Start Date"));
+    });
+    form->dateEndEdit->setContextProvider([this] { return dateContext(i18nc("@title date of a place", "End Date")); });
 
     auto* typesModel = new LocationEditorDialogTypesModel(this);
     form->typeComboBox->setModel(typesModel);
@@ -61,16 +63,8 @@ LocationEditorDialog::LocationEditorDialog(
                 form->longitudeSpinBox->setValue(entity->coordinates->longitude);
             }
 
-            if (!entity->dateStart.isEmpty()) {
-                form->dateStartEdit->setText(
-                    GenealogicalDate::fromDatabaseRepresentation(entity->dateStart).toDisplayText()
-                );
-            }
-            if (!entity->dateEnd.isEmpty()) {
-                form->dateEndEdit->setText(
-                    GenealogicalDate::fromDatabaseRepresentation(entity->dateEnd).toDisplayText()
-                );
-            }
+            form->dateStartEdit->setDate(GenealogicalDate::fromDatabase(entity->dateStart));
+            form->dateEndEdit->setDate(GenealogicalDate::fromDatabase(entity->dateEnd));
 
             parentId = entity->parentId;
             updateParentDisplay();
@@ -104,15 +98,8 @@ void LocationEditorDialog::accept() {
         coordinates = Coordinates {.latitude = lat, .longitude = lon};
     }
 
-    const auto dateStartText = form->dateStartEdit->text();
-    const auto dateStart = dateStartText.isEmpty()
-                               ? QString {}
-                               : GenealogicalDate::fromDisplayText(dateStartText).toDatabaseRepresentation();
-
-    const auto dateEndText = form->dateEndEdit->text();
-    const auto dateEnd = dateEndText.isEmpty()
-                             ? QString {}
-                             : GenealogicalDate::fromDisplayText(dateEndText).toDatabaseRepresentation();
+    const auto dateStart = form->dateStartEdit->date().toDatabaseFormat();
+    const auto dateEnd = form->dateEndEdit->date().toDatabaseFormat();
 
     if (!locationId.has_value()) {
         const auto newId = repo.insert(name, type, parentId);
@@ -168,20 +155,21 @@ void LocationEditorDialog::selectExistingLocationAsParent() {
     }
 }
 
-void LocationEditorDialog::editDateStartWithEditor() {
-    const auto currentText = form->dateStartEdit->text();
-    const auto startDate = GenealogicalDate::fromDisplayText(currentText);
-    if (const auto date = GenealogicalDateEditorDialog::editDate(startDate, this); date.isValid()) {
-        form->dateStartEdit->setText(date.toDisplayText());
+QString LocationEditorDialog::dateContext(const QString& which) const {
+    const auto name = form->nameEdit->text();
+    if (name.isEmpty()) {
+        return which;
     }
-}
-
-void LocationEditorDialog::editDateEndWithEditor() {
-    const auto currentText = form->dateEndEdit->text();
-    const auto endDate = GenealogicalDate::fromDisplayText(currentText);
-    if (const auto date = GenealogicalDateEditorDialog::editDate(endDate, this); date.isValid()) {
-        form->dateEndEdit->setText(date.toDisplayText());
+    if (locationId.has_value()) {
+        return i18nc(
+            "%1 is 'Start Date' or 'End Date', %2 the place name, %3 its ID",
+            "%1 of %2 [%3]",
+            which,
+            name,
+            format_id(FormattedIdentifierDelegate::LOCATION, *locationId)
+        );
     }
+    return i18nc("%1 is 'Start Date' or 'End Date', %2 the place name", "%1 of %2", which, name);
 }
 
 void LocationEditorDialog::updateParentDisplay() const {

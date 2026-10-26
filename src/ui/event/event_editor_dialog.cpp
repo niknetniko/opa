@@ -12,7 +12,6 @@
 #include "database/media/media_repository.h"
 #include "database/source/source_repository.h"
 #include "dates/genealogical_date.h"
-#include "dates/genealogical_date_editor_dialog.h"
 #include "event_editor_dialog_location_paths_model.h"
 #include "event_editor_dialog_types_model.h"
 #include "event_list_model.h"
@@ -23,6 +22,7 @@
 #include "ui/source/citation_list_widget.h"
 #include "ui_event_editor_dialog.h"
 #include "widgets/formatted_identifier_delegate.h"
+#include "widgets/genealogical_date_edit.h"
 
 #include <KLocalizedString>
 #include <QComboBox>
@@ -78,9 +78,7 @@ EventEditorDialog::EventEditorDialog(
     // Load the event data and pre-fill the form.
     const EventRepository repo;
     if (const auto event = repo.findEventById(eventId); event) {
-        if (!event->date.isEmpty()) {
-            form->eventDatePicker->setText(GenealogicalDate::fromDatabaseRepresentation(event->date).toDisplayText());
-        }
+        form->eventDateEdit->setDate(GenealogicalDate::fromDatabase(event->date));
         form->eventNameEdit->setText(event->name);
         form->noteEdit->setTextOrHtml(event->note);
         form->eventTypeComboBox->setCurrentText(event->type);
@@ -106,7 +104,18 @@ EventEditorDialog::EventEditorDialog(
 void EventEditorDialog::setupUi() {
     form->setupUi(this);
 
-    connect(form->eventDateEditButton, &QPushButton::clicked, this, &EventEditorDialog::editDateWithEditor);
+    form->eventDateEdit->setContextProvider([this] {
+        const auto type = form->eventTypeComboBox->currentText();
+        if (eventId.has_value()) {
+            return i18nc(
+                "%1 is the event type, %2 its ID",
+                "Date of %1 [%2]",
+                type,
+                format_id(FormattedIdentifierDelegate::EVENT, *eventId)
+            );
+        }
+        return i18nc("%1 is the event type", "Date of %1", type);
+    });
     connect(form->noteEditButton, &QPushButton::clicked, this, &EventEditorDialog::editNoteWithEditor);
 
     auto* typesModel = new EventEditorDialogTypesModel(this);
@@ -211,9 +220,7 @@ void EventEditorDialog::accept() {
     // Collect values from widgets before the transaction.
     auto type = form->eventTypeComboBox->currentText();
 
-    const auto displayDate = form->eventDatePicker->text();
-    auto date = displayDate.isEmpty() ? QString {}
-                                      : GenealogicalDate::fromDisplayText(displayDate).toDatabaseRepresentation();
+    auto date = form->eventDateEdit->date().toDatabaseFormat();
     auto name = form->eventNameEdit->text();
     auto note = form->noteEdit->textOrHtml();
     auto role = form->eventRoleComboBox->currentText();
@@ -306,14 +313,6 @@ void EventEditorDialog::showDialogForExistingEvent(
     auto* dialog = new EventEditorDialog(eventId, role, relationId, personId, parent);
     dialog->setAttribute(Qt::WA_DeleteOnClose);
     dialog->show();
-}
-
-void EventEditorDialog::editDateWithEditor() {
-    const auto currentText = form->eventDatePicker->text();
-    const auto startDate = GenealogicalDate::fromDisplayText(currentText);
-    if (const auto date = GenealogicalDateEditorDialog::editDate(startDate, this); date.isValid()) {
-        form->eventDatePicker->setText(date.toDisplayText());
-    }
 }
 
 void EventEditorDialog::editNoteWithEditor() {

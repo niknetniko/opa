@@ -8,6 +8,7 @@
 
 #include "database/event/event_entities.h"
 #include "database/event/event_types.h"
+#include "dates/date_formatter.h"
 #include "dates/genealogical_date.h"
 #include "utils/enum_utils.h"
 
@@ -18,7 +19,7 @@ std::optional<LifeEventDescription> constructBirthInformation(const std::optiona
         return std::nullopt;
     }
 
-    const auto date = GenealogicalDate::fromDatabaseRepresentation(event->date).toLocalizedText();
+    const auto date = formatDate(GenealogicalDate::fromDatabase(event->date));
     const auto type = enumFromString<EventTypes::Values>(event->type);
 
     QString symbol = {};
@@ -44,14 +45,18 @@ std::optional<LifeEventDescription> constructDeathInformation(
 
     QString symbol;
     QString string;
-    GenealogicalDate deathDate;
+    // The day to count the age to: the death, or today for someone alive.
+    QDate deathDay;
 
     if (deathEvent) {
-        deathDate = GenealogicalDate::fromDatabaseRepresentation(deathEvent->date);
-        if (!deathDate.isValid()) {
-            return LifeEventDescription {.symbol = QStringLiteral("✝︎"), .date = i18n("unknown date")};
+        const auto deathDate = GenealogicalDate::fromDatabase(deathEvent->date);
+        const auto deathSortKey = deathDate.sortKey();
+        if (!deathSortKey) {
+            const auto text = deathDate.isNull() ? i18n("unknown date") : formatDate(deathDate);
+            return LifeEventDescription {.symbol = QStringLiteral("✝︎"), .date = text};
         }
-        string = deathDate.toLocalizedText();
+        string = formatDate(deathDate);
+        deathDay = QDate::fromJulianDay(*deathSortKey);
         const auto type = enumFromString<EventTypes::Values>(deathEvent->type);
 
         if (type == EventTypes::Values::Death) {
@@ -63,32 +68,22 @@ std::optional<LifeEventDescription> constructDeathInformation(
             Q_UNREACHABLE();
         }
     } else {
-        deathDate = GenealogicalDate(
-            GenealogicalDate::NONE,
-            GenealogicalDate::ESTIMATED,
-            QDate::currentDate(),
-            true,
-            true,
-            true,
-            {}
-        );
+        deathDay = QDate::currentDate();
     }
 
     QString ageText;
     if (birthEvent) {
-        const auto birthDate = GenealogicalDate::fromDatabaseRepresentation(birthEvent->date);
-        if (!deathDate.isValid()) {
-            return LifeEventDescription {.symbol = symbol, .date = string};
-        }
-
-        const auto birthProleptic = birthDate.prolepticRepresentation();
-        const auto deathProleptic = deathDate.prolepticRepresentation();
-        const auto ageInDays = birthProleptic.daysTo(deathProleptic);
-
         if (string.isEmpty()) {
             symbol = QStringLiteral("✝︎");
             string = i18n("alive");
         }
+
+        // Without a birth day that can be sorted, there is no age.
+        const auto birthSortKey = GenealogicalDate::fromDatabase(birthEvent->date).sortKey();
+        if (!birthSortKey) {
+            return LifeEventDescription {.symbol = symbol, .date = string};
+        }
+        const auto ageInDays = QDate::fromJulianDay(*birthSortKey).daysTo(deathDay);
         // We intentionally use 365 for age calculations, since that is how most people determine the age.
         // Leap years are typically not accounted for.
         if (const auto ageInYears = ageInDays / 365; ageInYears != 0) {

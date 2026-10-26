@@ -189,21 +189,7 @@
        </widget>
       </item>
       <item row="6" column="1">
-       <layout class="QHBoxLayout" name="dateStartLayout">
-        <item>
-         <widget class="QLineEdit" name="dateStartEdit"/>
-        </item>
-        <item>
-         <widget class="QPushButton" name="dateStartEditButton">
-          <property name="text">
-           <string/>
-          </property>
-          <property name="icon">
-           <iconset theme="edit-entry"/>
-          </property>
-         </widget>
-        </item>
-       </layout>
+       <widget class="GenealogicalDateEdit" name="dateStartEdit"/>
       </item>
       <item row="7" column="0">
        <widget class="QLabel" name="dateEndLabel">
@@ -216,21 +202,7 @@
        </widget>
       </item>
       <item row="7" column="1">
-       <layout class="QHBoxLayout" name="dateEndLayout">
-        <item>
-         <widget class="QLineEdit" name="dateEndEdit"/>
-        </item>
-        <item>
-         <widget class="QPushButton" name="dateEndEditButton">
-          <property name="text">
-           <string/>
-          </property>
-          <property name="icon">
-           <iconset theme="edit-entry"/>
-          </property>
-         </widget>
-        </item>
-       </layout>
+       <widget class="GenealogicalDateEdit" name="dateEndEdit"/>
       </item>
      </layout>
     </widget>
@@ -248,6 +220,11 @@
   </layout>
  </widget>
  <customwidgets>
+  <customwidget>
+   <class>GenealogicalDateEdit</class>
+   <extends>QWidget</extends>
+   <header>widgets/genealogical_date_edit.h</header>
+  </customwidget>
   <customwidget>
    <class>KRichTextEdit</class>
    <extends>QTextEdit</extends>
