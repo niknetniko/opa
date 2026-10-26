@@ -10,6 +10,7 @@
 
 #include "database/database.h"
 #include "database/event/event_repository.h"
+#include "dates/date_formatter.h"
 #include "dates/genealogical_date.h"
 #include "test_utils.h"
 
@@ -29,7 +30,9 @@ class TestPersonEventTabModel : public QObject {
     }
 
     static GenealogicalDate dateInYear(int year) {
-        return {GenealogicalDate::NONE, GenealogicalDate::EXACT, QDate(year, 1, 1), true, true, true, u""_s};
+        const auto point =
+            *DatePoint::fromParts(DatePoint::EXACT, GenealogicalCalendar::System::GREGORIAN, year, 1, 1, {}, {});
+        return *GenealogicalDate::create(GenealogicalDate::MOMENT, point, point);
     }
 
     /**
@@ -37,7 +40,7 @@ class TestPersonEventTabModel : public QObject {
      */
     IntegerPrimaryKey insertEvent(IntegerPrimaryKey personId, const QString& role, int year) {
         const EventRepository repo;
-        const auto date = dateInYear(year).toDatabaseRepresentation();
+        const auto date = dateInYear(year).toDatabaseFormat();
         const auto eventId = repo.insertFullEvent(u"Birth"_s, date, u"Event %1"_s.arg(year), u""_s, personId, role);
         VERIFY_OR_THROW(eventId.has_value());
         return *eventId;
@@ -140,7 +143,7 @@ private Q_SLOTS:
 
         const Model model(personId);
         const auto event = model.index(0, Model::DATE, model.index(0, 0));
-        QCOMPARE(event.data().toString(), dateInYear(1900).toLocalizedText());
+        QCOMPARE(event.data().toString(), formatDate(dateInYear(1900)));
     }
 
     void emptyDateHasNoValue() {
