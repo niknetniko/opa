@@ -45,11 +45,11 @@ bool EventRepository::updateEvent(
     // language=sqlite
     const auto sql =
         u"UPDATE events SET type = :type, date = :date, date_sort = :date_sort, name = :name, note = :note, location_id = :location_id WHERE id = :id"_s;
-    const auto parsedDate = GenealogicalDate::fromDatabaseRepresentation(date);
+    const auto sortKey = GenealogicalDate::fromDatabase(date).sortKey();
     const QVariantMap bindings = {
         {u":type"_s, type},
         {u":date"_s, date},
-        {u":date_sort"_s, parsedDate.isNull() ? QVariant {} : QVariant {parsedDate.sortKey()}},
+        {u":date_sort"_s, sortKey.has_value() ? QVariant(*sortKey) : QVariant {}},
         {u":name"_s, name},
         {u":note"_s, note},
         {u":location_id"_s, locationId.has_value() ? QVariant(*locationId) : QVariant {}},

@@ -62,8 +62,8 @@ bool LocationRepository::update(
     const QString& dateStart,
     const QString& dateEnd
 ) const {
-    const auto parsedStart = GenealogicalDate::fromDatabaseRepresentation(dateStart);
-    const auto parsedEnd = GenealogicalDate::fromDatabaseRepresentation(dateEnd);
+    const auto startSortKey = GenealogicalDate::fromDatabase(dateStart).sortKey();
+    const auto endSortKey = GenealogicalDate::fromDatabase(dateEnd).sortKey();
     return QueryHelper::executeAndNotify<Schema::Locations>(
         id,
         u"UPDATE locations SET name = :name, type = :type, parent_id = :parent_id, "
@@ -78,9 +78,9 @@ bool LocationRepository::update(
             {u":latitude"_s, coordinates.has_value() ? QVariant(coordinates->latitude) : QVariant {}},
             {u":longitude"_s, coordinates.has_value() ? QVariant(coordinates->longitude) : QVariant {}},
             {u":date_start"_s, dateStart},
-            {u":date_start_sort"_s, parsedStart.isNull() ? QVariant {} : QVariant {parsedStart.sortKey()}},
+            {u":date_start_sort"_s, startSortKey.has_value() ? QVariant(*startSortKey) : QVariant {}},
             {u":date_end"_s, dateEnd},
-            {u":date_end_sort"_s, parsedEnd.isNull() ? QVariant {} : QVariant {parsedEnd.sortKey()}},
+            {u":date_end_sort"_s, endSortKey.has_value() ? QVariant(*endSortKey) : QVariant {}},
             {u":id"_s, id},
         }
     );
