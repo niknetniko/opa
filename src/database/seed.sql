@@ -39,7 +39,7 @@ VALUES
   (
     1,
     'Birth',
-    '{"dateModifier":"NONE","dateQuality":"EXACT","dateType":"SINGLE","day":true,"endDay":false,"month":true,"endMonth":false,"proleptic":2451160,"endProleptic":0,"userText":"","year":true,"endYear":false}',
+    '{"end":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"start":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"type":"MOMENT"}',
     2451160,
     'Birth of John',
     ''
@@ -47,7 +47,7 @@ VALUES
   (
     2,
     'Birth',
-    '{"dateModifier":"NONE","dateQuality":"EXACT","dateType":"SINGLE","day":true,"endDay":false,"month":true,"endMonth":false,"proleptic":2451160,"endProleptic":0,"userText":"","year":true,"endYear":false}',
+    '{"end":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"start":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"type":"MOMENT"}',
     2451160,
     'Birth of Jane',
     ''
@@ -55,7 +55,7 @@ VALUES
   (
     6,
     'Birth',
-    '{"dateModifier":"NONE","dateQuality":"EXACT","dateType":"SINGLE","day":true,"endDay":false,"month":true,"endMonth":false,"proleptic":2451160,"endProleptic":0,"userText":"","year":true,"endYear":false}',
+    '{"end":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"start":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"type":"MOMENT"}',
     2451160,
     'Birth of Michael',
     ''
@@ -63,7 +63,7 @@ VALUES
   (
     7,
     'Birth',
-    '{"dateModifier":"NONE","dateQuality":"EXACT","dateType":"SINGLE","day":true,"endDay":false,"month":true,"endMonth":false,"proleptic":2451160,"endProleptic":0,"userText":"","year":true,"endYear":false}',
+    '{"end":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"start":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"type":"MOMENT"}',
     2451160,
     'Birth of Emily',
     ''
@@ -71,7 +71,7 @@ VALUES
   (
     8,
     'Birth',
-    '{"dateModifier":"NONE","dateQuality":"EXACT","dateType":"SINGLE","day":true,"endDay":false,"month":true,"endMonth":false,"proleptic":2451160,"endProleptic":0,"userText":"","year":true,"endYear":false}',
+    '{"end":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"start":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"type":"MOMENT"}',
     2451160,
     'Birth of William',
     ''
@@ -79,7 +79,7 @@ VALUES
   (
     9,
     'Birth',
-    '{"dateModifier":"NONE","dateQuality":"EXACT","dateType":"SINGLE","day":true,"endDay":false,"month":true,"endMonth":false,"proleptic":2451160,"endProleptic":0,"userText":"","year":true,"endYear":false}',
+    '{"end":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"start":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"type":"MOMENT"}',
     2451160,
     'Birth of Elizabeth',
     ''
@@ -87,7 +87,7 @@ VALUES
   (
     10,
     'Birth',
-    '{"dateModifier":"NONE","dateQuality":"EXACT","dateType":"SINGLE","day":true,"endDay":false,"month":true,"endMonth":false,"proleptic":2451160,"endProleptic":0,"userText":"","year":true,"endYear":false}',
+    '{"end":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"start":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"type":"MOMENT"}',
     2451160,
     'Birth of George',
     ''
@@ -95,7 +95,7 @@ VALUES
   (
     11,
     'Birth',
-    '{"dateModifier":"NONE","dateQuality":"EXACT","dateType":"SINGLE","day":true,"endDay":false,"month":true,"endMonth":false,"proleptic":2451160,"endProleptic":0,"userText":"","year":true,"endYear":false}',
+    '{"end":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"start":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"type":"MOMENT"}',
     2451160,
     'Birth of Mary',
     ''
@@ -103,7 +103,7 @@ VALUES
   (
     16,
     'Birth',
-    '{"dateModifier":"NONE","dateQuality":"EXACT","dateType":"SINGLE","day":true,"endDay":false,"month":true,"endMonth":false,"proleptic":2451160,"endProleptic":0,"userText":"","year":true,"endYear":false}',
+    '{"end":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"start":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"type":"MOMENT"}',
     2451160,
     'Birth of Ebenezer',
     ''
@@ -142,7 +142,7 @@ VALUES
   (
     3,
     'Marriage',
-    '{"dateModifier":"NONE","dateQuality":"EXACT","dateType":"SINGLE","day":true,"endDay":false,"month":true,"endMonth":false,"proleptic":2451160,"endProleptic":0,"userText":"","year":true,"endYear":false}',
+    '{"end":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"start":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"type":"MOMENT"}',
     2451160,
     'Marriage of Michael and Emily',
     ''
@@ -150,7 +150,7 @@ VALUES
   (
     4,
     'Marriage',
-    '{"dateModifier":"NONE","dateQuality":"EXACT","dateType":"SINGLE","day":true,"endDay":false,"month":true,"endMonth":false,"proleptic":2451160,"endProleptic":0,"userText":"","year":true,"endYear":false}',
+    '{"end":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"start":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"type":"MOMENT"}',
     2451160,
     'Marriage of William and Elizabeth',
     ''
@@ -158,7 +158,7 @@ VALUES
   (
     5,
     'Marriage',
-    '{"dateModifier":"NONE","dateQuality":"EXACT","dateType":"SINGLE","day":true,"endDay":false,"month":true,"endMonth":false,"proleptic":2451160,"endProleptic":0,"userText":"","year":true,"endYear":false}',
+    '{"end":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"start":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"type":"MOMENT"}',
     2451160,
     'Marriage of George and Mary',
     ''
@@ -180,7 +180,7 @@ VALUES
   (
     12,
     'Death',
-    '{"dateModifier":"NONE","dateQuality":"EXACT","dateType":"SINGLE","day":true,"endDay":false,"month":true,"endMonth":false,"proleptic":2451160,"endProleptic":0,"userText":"","year":true,"endYear":false}',
+    '{"end":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"start":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"type":"MOMENT"}',
     2451160,
     'Death of William',
     ''
@@ -188,7 +188,7 @@ VALUES
   (
     13,
     'Death',
-    '{"dateModifier":"NONE","dateQuality":"EXACT","dateType":"SINGLE","day":true,"endDay":false,"month":true,"endMonth":false,"proleptic":2451160,"endProleptic":0,"userText":"","year":true,"endYear":false}',
+    '{"end":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"start":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"type":"MOMENT"}',
     2451160,
     'Death of Elizabeth',
     ''
@@ -196,7 +196,7 @@ VALUES
   (
     14,
     'Death',
-    '{"dateModifier":"NONE","dateQuality":"EXACT","dateType":"SINGLE","day":true,"endDay":false,"month":true,"endMonth":false,"proleptic":2451160,"endProleptic":0,"userText":"","year":true,"endYear":false}',
+    '{"end":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"start":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"type":"MOMENT"}',
     2451160,
     'Death of George',
     ''
@@ -204,7 +204,7 @@ VALUES
   (
     15,
     'Death',
-    '{"dateModifier":"NONE","dateQuality":"EXACT","dateType":"SINGLE","day":true,"endDay":false,"month":true,"endMonth":false,"proleptic":2451160,"endProleptic":0,"userText":"","year":true,"endYear":false}',
+    '{"end":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"start":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"type":"MOMENT"}',
     2451160,
     'Death of Mary',
     ''
