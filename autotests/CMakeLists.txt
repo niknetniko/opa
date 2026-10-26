@@ -4,6 +4,8 @@ ecm_add_tests(
   async_test.cpp
   database.cpp
   genealogical_date.cpp
+  genealogical_calendar_test.cpp
+  date_point_test.cpp
   read_only_proxy_model.cpp
   model_utils_find_source_model_of_type.cpp
   person_family_tab_members_model_test.cpp
