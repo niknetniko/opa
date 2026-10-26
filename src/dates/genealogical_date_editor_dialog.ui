@@ -2,249 +2,278 @@
 <ui version="4.0">
  <class>GenealogicalDateEditorDialog</class>
  <widget class="QDialog" name="GenealogicalDateEditorDialog">
-  <property name="geometry">
-   <rect>
-    <x>0</x>
-    <y>0</y>
-    <width>460</width>
-    <height>400</height>
-   </rect>
-  </property>
   <property name="windowTitle">
    <string>Edit Date</string>
   </property>
-  <layout class="QVBoxLayout" name="verticalLayout">
+  <layout class="QVBoxLayout" name="mainLayout">
    <item>
-    <layout class="QHBoxLayout" name="topRow">
-     <item>
-      <layout class="QFormLayout" name="typeLayout">
-       <item row="0" column="0">
-        <widget class="QLabel" name="typeLabel">
-         <property name="text">
-          <string>Type</string>
-         </property>
-         <property name="buddy">
-          <cstring>typeInput</cstring>
-         </property>
-        </widget>
-       </item>
-       <item row="0" column="1">
-        <widget class="QComboBox" name="typeInput"/>
-       </item>
-      </layout>
-     </item>
-     <item>
-      <layout class="QFormLayout" name="modifierLayout">
-       <item row="0" column="0">
-        <widget class="QLabel" name="modifierLabel">
-         <property name="text">
-          <string>Modifier</string>
-         </property>
-         <property name="buddy">
-          <cstring>modifierInput</cstring>
-         </property>
-        </widget>
-       </item>
-       <item row="0" column="1">
-        <widget class="QComboBox" name="modifierInput"/>
-       </item>
-      </layout>
-     </item>
-     <item>
-      <layout class="QFormLayout" name="qualityLayout">
-       <item row="0" column="0">
-        <widget class="QLabel" name="qualityLabel">
-         <property name="text">
-          <string>&amp;Quality</string>
-         </property>
-         <property name="buddy">
-          <cstring>qualityInput</cstring>
-         </property>
-        </widget>
-       </item>
-       <item row="0" column="1">
-        <widget class="QComboBox" name="qualityInput"/>
-       </item>
-      </layout>
-     </item>
-    </layout>
-   </item>
-   <item>
-    <widget class="QLabel" name="startDateLabel">
-     <property name="text">
-      <string>Start date</string>
-     </property>
-     <property name="visible">
-      <bool>false</bool>
-     </property>
-    </widget>
-   </item>
-   <item>
-    <layout class="QGridLayout" name="gridLayout">
+    <layout class="QGridLayout" name="gridLayout" columnstretch="0,0,0,0,0,1">
      <item row="0" column="0">
-      <widget class="QLabel" name="dayLabel">
+      <widget class="QLabel" name="textLabel">
+       <property name="text">
+        <string>&amp;Date:</string>
+       </property>
+       <property name="alignment">
+        <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter</set>
+       </property>
+       <property name="buddy">
+        <cstring>textLineEdit</cstring>
+       </property>
+      </widget>
+     </item>
+     <item row="0" column="1" colspan="5">
+      <widget class="QLineEdit" name="textLineEdit">
+       <property name="placeholderText">
+        <string>e.g. "12 March 1854", "about 1850" or "between 1850 and 1855"</string>
+       </property>
+       <property name="clearButtonEnabled">
+        <bool>true</bool>
+       </property>
+      </widget>
+     </item>
+     <item row="1" column="1" colspan="5">
+      <widget class="HintLabel" name="textHintLabel" />
+     </item>
+     <item row="2" column="0" colspan="6">
+      <widget class="Line" name="textSeparator">
+       <property name="orientation">
+        <enum>Qt::Orientation::Horizontal</enum>
+       </property>
+      </widget>
+     </item>
+     <item row="3" column="0">
+      <widget class="QLabel" name="kindLabel">
+       <property name="text">
+        <string>&amp;Kind:</string>
+       </property>
+       <property name="alignment">
+        <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter</set>
+       </property>
+       <property name="buddy">
+        <cstring>singleRadioButton</cstring>
+       </property>
+      </widget>
+     </item>
+     <item row="3" column="1" colspan="5">
+      <widget class="QWidget" name="kindWidget">
+       <layout class="QHBoxLayout" name="kindLayout">
+        <property name="leftMargin">
+         <number>0</number>
+        </property>
+        <property name="topMargin">
+         <number>0</number>
+        </property>
+        <property name="rightMargin">
+         <number>0</number>
+        </property>
+        <property name="bottomMargin">
+         <number>0</number>
+        </property>
+        <item>
+         <widget class="QRadioButton" name="singleRadioButton">
+          <property name="text">
+           <string>Single date</string>
+          </property>
+          <property name="checked">
+           <bool>true</bool>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QRadioButton" name="rangeRadioButton">
+          <property name="text">
+           <string>Between … and</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QRadioButton" name="spanRadioButton">
+          <property name="text">
+           <string>From … to</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <spacer name="kindLayoutStretch">
+          <property name="orientation">
+           <enum>Qt::Orientation::Horizontal</enum>
+          </property>
+          <property name="sizeHint" stdset="0">
+           <size>
+            <width>0</width>
+            <height>0</height>
+           </size>
+          </property>
+         </spacer>
+        </item>
+       </layout>
+      </widget>
+     </item>
+     <item row="4" column="0">
+      <widget class="QLabel" name="modifierLabel">
+       <property name="text">
+        <string>&amp;Modifier:</string>
+       </property>
+       <property name="alignment">
+        <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter</set>
+       </property>
+       <property name="buddy">
+        <cstring>modifierComboBox</cstring>
+       </property>
+      </widget>
+     </item>
+     <item row="4" column="1" alignment="Qt::AlignmentFlag::AlignLeft" colspan="5">
+      <widget class="QComboBox" name="modifierComboBox">
+       <property name="toolTip">
+        <string>For "about", choose the quality of the date.</string>
+       </property>
+      </widget>
+     </item>
+     <item row="5" column="1" colspan="5">
+      <widget class="HintLabel" name="modifierHintLabel">
+       <property name="text">
+        <string>Before and after apply to a single date. For "From … to", leave a side empty when it is open.</string>
+       </property>
+      </widget>
+     </item>
+     <item row="6" column="0" colspan="6">
+      <widget class="Line" name="kindSeparator">
+       <property name="orientation">
+        <enum>Qt::Orientation::Horizontal</enum>
+       </property>
+      </widget>
+     </item>
+     <item row="7" column="1">
+      <widget class="HintLabel" name="qualityHeaderLabel">
+       <property name="text">
+        <string>Quality</string>
+       </property>
+      </widget>
+     </item>
+     <item row="7" column="2">
+      <widget class="HintLabel" name="dayHeaderLabel">
        <property name="text">
         <string>Day</string>
        </property>
-       <property name="buddy">
-        <cstring>daySpinBox</cstring>
-       </property>
       </widget>
      </item>
-     <item row="0" column="1">
-      <widget class="QLabel" name="monthLabel">
+     <item row="7" column="3">
+      <widget class="HintLabel" name="monthHeaderLabel">
        <property name="text">
         <string>Month</string>
        </property>
-       <property name="buddy">
-        <cstring>monthSpinBox</cstring>
-       </property>
       </widget>
      </item>
-     <item row="0" column="2">
-      <widget class="QLabel" name="yearLabel">
+     <item row="7" column="4">
+      <widget class="HintLabel" name="yearHeaderLabel">
        <property name="text">
         <string>Year</string>
        </property>
+      </widget>
+     </item>
+     <item row="8" column="0">
+      <widget class="QLabel" name="startLabel">
+       <property name="text">
+        <string>&amp;Start:</string>
+       </property>
+       <property name="alignment">
+        <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter</set>
+       </property>
        <property name="buddy">
-        <cstring>yearSpinBox</cstring>
+        <cstring>startQualityComboBox</cstring>
        </property>
       </widget>
      </item>
-     <item row="1" column="0">
-      <widget class="QSpinBox" name="daySpinBox">
-       <property name="minimum">
-        <number>1</number>
+     <item row="8" column="1">
+      <widget class="QComboBox" name="startQualityComboBox">
+       <property name="accessibleName">
+        <string>Start quality</string>
+       </property>
+      </widget>
+     </item>
+     <item row="8" column="2">
+      <widget class="QSpinBox" name="startDaySpinBox">
+       <property name="accessibleName">
+        <string>Start day</string>
+       </property>
+       <property name="specialValueText">
+        <string>—</string>
        </property>
        <property name="maximum">
         <number>31</number>
        </property>
       </widget>
      </item>
-     <item row="1" column="1">
-      <widget class="QSpinBox" name="monthSpinBox">
-       <property name="minimum">
-        <number>1</number>
+     <item row="8" column="3">
+      <widget class="QComboBox" name="startMonthComboBox">
+       <property name="accessibleName">
+        <string>Start month</string>
+       </property>
+       <property name="sizeAdjustPolicy">
+        <enum>QComboBox::SizeAdjustPolicy::AdjustToContents</enum>
+       </property>
+      </widget>
+     </item>
+     <item row="8" column="4">
+      <widget class="YearSpinBox" name="startYearSpinBox">
+       <property name="accessibleName">
+        <string>Start year</string>
+       </property>
+       <property name="specialValueText">
+        <string>—</string>
        </property>
        <property name="maximum">
-        <number>12</number>
+        <number>9999</number>
        </property>
       </widget>
      </item>
-     <item row="1" column="2">
-      <widget class="QSpinBox" name="yearSpinBox">
-       <property name="minimum">
-        <number>-10000</number>
-       </property>
-       <property name="maximum">
-        <number>10000</number>
-       </property>
-      </widget>
-     </item>
-     <item row="2" column="0">
-      <widget class="QCheckBox" name="hasDayCheck">
-       <property name="text">
-        <string>Has day</string>
-       </property>
-       <property name="checked">
-        <bool>true</bool>
-       </property>
-      </widget>
-     </item>
-     <item row="2" column="1">
-      <widget class="QCheckBox" name="hasMonthCheck">
-       <property name="text">
-        <string>Has month</string>
-       </property>
-       <property name="checked">
-        <bool>true</bool>
-       </property>
-      </widget>
-     </item>
-     <item row="3" column="0">
-      <widget class="QCheckBox" name="hasTimeCheck">
-       <property name="text">
-        <string>Has time</string>
-       </property>
-      </widget>
-     </item>
-     <item row="3" column="1" colspan="2">
-      <widget class="QTimeEdit" name="timeEdit">
-       <property name="displayFormat">
-        <string>HH:mm</string>
-       </property>
-      </widget>
-     </item>
-     <item row="4" column="0" colspan="3">
-      <widget class="QDateEdit" name="dateEdit">
-       <property name="calendarPopup">
-        <bool>true</bool>
-       </property>
-       <property name="minimumDate">
-        <date>
-         <year>100</year>
-         <month>1</month>
-         <day>1</day>
-        </date>
-       </property>
-       <property name="maximumDate">
-        <date>
-         <year>2100</year>
-         <month>12</month>
-         <day>31</day>
-        </date>
-       </property>
-      </widget>
-     </item>
-    </layout>
-   </item>
-   <item>
-    <widget class="QWidget" name="endDateWidget">
-     <property name="visible">
-      <bool>false</bool>
-     </property>
-     <layout class="QVBoxLayout" name="endDateLayout">
-      <item>
-       <widget class="QLabel" name="endDateLabel">
-        <property name="text">
-         <string>End date</string>
+     <item row="9" column="1" colspan="5">
+      <widget class="QWidget" name="startDetailsWidget">
+       <layout class="QHBoxLayout" name="startDetailsLayout">
+        <property name="leftMargin">
+         <number>0</number>
         </property>
-       </widget>
-      </item>
-      <item>
-       <layout class="QGridLayout" name="gridLayout2">
-        <item row="0" column="0">
-         <widget class="QLabel" name="dayLabel2">
+        <property name="topMargin">
+         <number>0</number>
+        </property>
+        <property name="rightMargin">
+         <number>0</number>
+        </property>
+        <property name="bottomMargin">
+         <number>0</number>
+        </property>
+        <item>
+         <widget class="QLabel" name="startCalendarLabel">
           <property name="text">
-           <string>Day</string>
+           <string>Calendar:</string>
           </property>
           <property name="buddy">
-           <cstring>daySpinBox2</cstring>
+           <cstring>startCalendarComboBox</cstring>
           </property>
          </widget>
         </item>
-        <item row="0" column="1">
-         <widget class="QLabel" name="monthLabel2">
-          <property name="text">
-           <string>Month</string>
-          </property>
-          <property name="buddy">
-           <cstring>monthSpinBox2</cstring>
+        <item>
+         <widget class="QComboBox" name="startCalendarComboBox">
+          <property name="accessibleName">
+           <string>Start calendar</string>
           </property>
          </widget>
         </item>
-        <item row="0" column="2">
-         <widget class="QLabel" name="yearLabel2">
+        <item>
+         <widget class="QLabel" name="startNewYearLabel">
           <property name="text">
-           <string>Year</string>
+           <string>Year starts:</string>
           </property>
           <property name="buddy">
-           <cstring>yearSpinBox2</cstring>
+           <cstring>startNewYearDaySpinBox</cstring>
           </property>
          </widget>
         </item>
-        <item row="1" column="0">
-         <widget class="QSpinBox" name="daySpinBox2">
+        <item>
+         <widget class="QSpinBox" name="startNewYearDaySpinBox">
+          <property name="accessibleName">
+           <string>Start year starts, day</string>
+          </property>
           <property name="minimum">
            <number>1</number>
           </property>
@@ -253,150 +282,290 @@
           </property>
          </widget>
         </item>
-        <item row="1" column="1">
-         <widget class="QSpinBox" name="monthSpinBox2">
+        <item>
+         <widget class="QComboBox" name="startNewYearMonthComboBox">
+          <property name="accessibleName">
+           <string>Start year starts, month</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QCheckBox" name="startTimeCheckBox">
+          <property name="text">
+           <string>Time</string>
+          </property>
+          <property name="accessibleName">
+           <string>Start has a time</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QTimeEdit" name="startTimeEdit">
+          <property name="accessibleName">
+           <string>Start time</string>
+          </property>
+          <property name="displayFormat">
+           <string notr="true">HH:mm</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <spacer name="startDetailsLayoutStretch">
+          <property name="orientation">
+           <enum>Qt::Orientation::Horizontal</enum>
+          </property>
+          <property name="sizeHint" stdset="0">
+           <size>
+            <width>0</width>
+            <height>0</height>
+           </size>
+          </property>
+         </spacer>
+        </item>
+       </layout>
+      </widget>
+     </item>
+     <item row="10" column="1" colspan="5">
+      <spacer name="pointSpacer">
+       <property name="orientation">
+        <enum>Qt::Orientation::Vertical</enum>
+       </property>
+       <property name="sizeType">
+        <enum>QSizePolicy::Policy::Fixed</enum>
+       </property>
+       <property name="sizeHint" stdset="0">
+        <size>
+         <width>0</width>
+         <height>6</height>
+        </size>
+       </property>
+      </spacer>
+     </item>
+     <item row="11" column="0">
+      <widget class="QLabel" name="endLabel">
+       <property name="text">
+        <string>&amp;End:</string>
+       </property>
+       <property name="alignment">
+        <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter</set>
+       </property>
+       <property name="buddy">
+        <cstring>endQualityComboBox</cstring>
+       </property>
+      </widget>
+     </item>
+     <item row="11" column="1">
+      <widget class="QComboBox" name="endQualityComboBox">
+       <property name="accessibleName">
+        <string>End quality</string>
+       </property>
+      </widget>
+     </item>
+     <item row="11" column="2">
+      <widget class="QSpinBox" name="endDaySpinBox">
+       <property name="accessibleName">
+        <string>End day</string>
+       </property>
+       <property name="specialValueText">
+        <string>—</string>
+       </property>
+       <property name="maximum">
+        <number>31</number>
+       </property>
+      </widget>
+     </item>
+     <item row="11" column="3">
+      <widget class="QComboBox" name="endMonthComboBox">
+       <property name="accessibleName">
+        <string>End month</string>
+       </property>
+       <property name="sizeAdjustPolicy">
+        <enum>QComboBox::SizeAdjustPolicy::AdjustToContents</enum>
+       </property>
+      </widget>
+     </item>
+     <item row="11" column="4">
+      <widget class="YearSpinBox" name="endYearSpinBox">
+       <property name="accessibleName">
+        <string>End year</string>
+       </property>
+       <property name="specialValueText">
+        <string>—</string>
+       </property>
+       <property name="maximum">
+        <number>9999</number>
+       </property>
+      </widget>
+     </item>
+     <item row="12" column="1" colspan="5">
+      <widget class="QWidget" name="endDetailsWidget">
+       <layout class="QHBoxLayout" name="endDetailsLayout">
+        <property name="leftMargin">
+         <number>0</number>
+        </property>
+        <property name="topMargin">
+         <number>0</number>
+        </property>
+        <property name="rightMargin">
+         <number>0</number>
+        </property>
+        <property name="bottomMargin">
+         <number>0</number>
+        </property>
+        <item>
+         <widget class="QLabel" name="endCalendarLabel">
+          <property name="text">
+           <string>Calendar:</string>
+          </property>
+          <property name="buddy">
+           <cstring>endCalendarComboBox</cstring>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QComboBox" name="endCalendarComboBox">
+          <property name="accessibleName">
+           <string>End calendar</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLabel" name="endNewYearLabel">
+          <property name="text">
+           <string>Year starts:</string>
+          </property>
+          <property name="buddy">
+           <cstring>endNewYearDaySpinBox</cstring>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QSpinBox" name="endNewYearDaySpinBox">
+          <property name="accessibleName">
+           <string>End year starts, day</string>
+          </property>
           <property name="minimum">
            <number>1</number>
           </property>
           <property name="maximum">
-           <number>12</number>
+           <number>31</number>
           </property>
          </widget>
         </item>
-        <item row="1" column="2">
-         <widget class="QSpinBox" name="yearSpinBox2">
-          <property name="minimum">
-           <number>-10000</number>
-          </property>
-          <property name="maximum">
-           <number>10000</number>
+        <item>
+         <widget class="QComboBox" name="endNewYearMonthComboBox">
+          <property name="accessibleName">
+           <string>End year starts, month</string>
           </property>
          </widget>
         </item>
-        <item row="2" column="0">
-         <widget class="QCheckBox" name="hasDay2Check">
+        <item>
+         <widget class="QCheckBox" name="endTimeCheckBox">
           <property name="text">
-           <string>Has day</string>
+           <string>Time</string>
           </property>
-          <property name="checked">
-           <bool>true</bool>
-          </property>
-         </widget>
-        </item>
-        <item row="2" column="1">
-         <widget class="QCheckBox" name="hasMonth2Check">
-          <property name="text">
-           <string>Has month</string>
-          </property>
-          <property name="checked">
-           <bool>true</bool>
+          <property name="accessibleName">
+           <string>End has a time</string>
           </property>
          </widget>
         </item>
-        <item row="3" column="0">
-         <widget class="QCheckBox" name="hasTime2Check">
-          <property name="text">
-           <string>Has time</string>
+        <item>
+         <widget class="QTimeEdit" name="endTimeEdit">
+          <property name="accessibleName">
+           <string>End time</string>
           </property>
-         </widget>
-        </item>
-        <item row="3" column="1" colspan="2">
-         <widget class="QTimeEdit" name="timeEdit2">
           <property name="displayFormat">
-           <string>HH:mm</string>
+           <string notr="true">HH:mm</string>
           </property>
          </widget>
         </item>
-        <item row="4" column="0" colspan="3">
-         <widget class="QDateEdit" name="dateEdit2">
-          <property name="calendarPopup">
-           <bool>true</bool>
+        <item>
+         <spacer name="endDetailsLayoutStretch">
+          <property name="orientation">
+           <enum>Qt::Orientation::Horizontal</enum>
           </property>
-          <property name="minimumDate">
-           <date>
-            <year>100</year>
-            <month>1</month>
-            <day>1</day>
-           </date>
+          <property name="sizeHint" stdset="0">
+           <size>
+            <width>0</width>
+            <height>0</height>
+           </size>
           </property>
-          <property name="maximumDate">
-           <date>
-            <year>2100</year>
-            <month>12</month>
-            <day>31</day>
-           </date>
-          </property>
-         </widget>
+         </spacer>
         </item>
        </layout>
-      </item>
-     </layout>
-    </widget>
-   </item>
-   <item>
-    <spacer name="verticalSpacer">
-     <property name="orientation">
-      <enum>Qt::Orientation::Vertical</enum>
-     </property>
-     <property name="sizeType">
-      <enum>QSizePolicy::Policy::Maximum</enum>
-     </property>
-     <property name="sizeHint" stdset="0">
-      <size>
-       <width>20</width>
-       <height>20</height>
-      </size>
-     </property>
-    </spacer>
-   </item>
-   <item>
-    <layout class="QFormLayout" name="formLayout_5">
-     <item row="0" column="0">
-      <widget class="QLabel" name="textualLabel">
+      </widget>
+     </item>
+     <item row="14" column="0">
+      <widget class="QLabel" name="coversLabel">
        <property name="text">
-        <string>Textual</string>
+        <string>Covers:</string>
        </property>
-       <property name="buddy">
-        <cstring>textualLineEdit</cstring>
+       <property name="alignment">
+        <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter</set>
        </property>
       </widget>
      </item>
-     <item row="0" column="1">
-      <widget class="QLineEdit" name="textualLineEdit"/>
+     <item row="14" column="1" colspan="5">
+      <widget class="QLabel" name="coversValueLabel">
+       <property name="toolTip">
+        <string>The first and last day the date can mean, in the Gregorian calendar</string>
+       </property>
+       <property name="textInteractionFlags">
+        <set>Qt::TextInteractionFlag::TextSelectableByMouse</set>
+       </property>
+      </widget>
+     </item>
+     <item row="15" column="0" colspan="6">
+      <widget class="Line" name="asWrittenSeparator">
+       <property name="orientation">
+        <enum>Qt::Orientation::Horizontal</enum>
+       </property>
+      </widget>
+     </item>
+     <item row="16" column="0">
+      <widget class="QLabel" name="asWrittenLabel">
+       <property name="text">
+        <string>As &amp;written:</string>
+       </property>
+       <property name="alignment">
+        <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter</set>
+       </property>
+       <property name="buddy">
+        <cstring>asWrittenLineEdit</cstring>
+       </property>
+      </widget>
+     </item>
+     <item row="16" column="1" colspan="5">
+      <widget class="QLineEdit" name="asWrittenLineEdit">
+       <property name="placeholderText">
+        <string>Optional, e.g. "den 4 ventôse jaar XIII"</string>
+       </property>
+      </widget>
+     </item>
+     <item row="17" column="1" colspan="5">
+      <widget class="HintLabel" name="asWrittenHintLabel">
+       <property name="text">
+        <string>The wording of the source, kept with the date.</string>
+       </property>
+      </widget>
      </item>
     </layout>
    </item>
    <item>
-    <widget class="QLabel" name="textualHelpText">
-     <property name="sizePolicy">
-      <sizepolicy hsizetype="Preferred" vsizetype="Minimum">
-       <horstretch>0</horstretch>
-       <verstretch>0</verstretch>
-      </sizepolicy>
-     </property>
-     <property name="text">
-      <string>Enter a date in ISO 8601 format (e.g. 1850-07-04, 1850-07, 1850, before 1850, between 1850 and 1900)</string>
-     </property>
-    </widget>
-   </item>
-   <item>
-    <spacer name="verticalSpacer_2">
+    <spacer name="bottomSpacer">
      <property name="orientation">
       <enum>Qt::Orientation::Vertical</enum>
      </property>
      <property name="sizeHint" stdset="0">
       <size>
-       <width>20</width>
-       <height>40</height>
+       <width>0</width>
+       <height>0</height>
       </size>
      </property>
     </spacer>
    </item>
    <item>
     <widget class="QDialogButtonBox" name="buttonBox">
-     <property name="orientation">
-      <enum>Qt::Orientation::Horizontal</enum>
-     </property>
      <property name="standardButtons">
       <set>QDialogButtonBox::StandardButton::Cancel|QDialogButtonBox::StandardButton::Ok</set>
      </property>
@@ -404,39 +573,57 @@
    </item>
   </layout>
  </widget>
- <resources/>
+ <customwidgets>
+  <customwidget>
+   <class>HintLabel</class>
+   <extends>QLabel</extends>
+   <header>widgets/hint_label.h</header>
+  </customwidget>
+  <customwidget>
+   <class>YearSpinBox</class>
+   <extends>QSpinBox</extends>
+   <header>widgets/year_spin_box.h</header>
+  </customwidget>
+ </customwidgets>
+ <tabstops>
+  <tabstop>textLineEdit</tabstop>
+  <tabstop>singleRadioButton</tabstop>
+  <tabstop>rangeRadioButton</tabstop>
+  <tabstop>spanRadioButton</tabstop>
+  <tabstop>modifierComboBox</tabstop>
+  <tabstop>startQualityComboBox</tabstop>
+  <tabstop>startDaySpinBox</tabstop>
+  <tabstop>startMonthComboBox</tabstop>
+  <tabstop>startYearSpinBox</tabstop>
+  <tabstop>startCalendarComboBox</tabstop>
+  <tabstop>startNewYearDaySpinBox</tabstop>
+  <tabstop>startNewYearMonthComboBox</tabstop>
+  <tabstop>startTimeCheckBox</tabstop>
+  <tabstop>startTimeEdit</tabstop>
+  <tabstop>endQualityComboBox</tabstop>
+  <tabstop>endDaySpinBox</tabstop>
+  <tabstop>endMonthComboBox</tabstop>
+  <tabstop>endYearSpinBox</tabstop>
+  <tabstop>endCalendarComboBox</tabstop>
+  <tabstop>endNewYearDaySpinBox</tabstop>
+  <tabstop>endNewYearMonthComboBox</tabstop>
+  <tabstop>endTimeCheckBox</tabstop>
+  <tabstop>endTimeEdit</tabstop>
+  <tabstop>asWrittenLineEdit</tabstop>
+ </tabstops>
+ <resources />
  <connections>
   <connection>
    <sender>buttonBox</sender>
    <signal>accepted()</signal>
    <receiver>GenealogicalDateEditorDialog</receiver>
    <slot>accept()</slot>
-   <hints>
-    <hint type="sourcelabel">
-     <x>248</x>
-     <y>254</y>
-    </hint>
-    <hint type="destinationlabel">
-     <x>157</x>
-     <y>274</y>
-    </hint>
-   </hints>
   </connection>
   <connection>
    <sender>buttonBox</sender>
    <signal>rejected()</signal>
    <receiver>GenealogicalDateEditorDialog</receiver>
    <slot>reject()</slot>
-   <hints>
-    <hint type="sourcelabel">
-     <x>316</x>
-     <y>260</y>
-    </hint>
-    <hint type="destinationlabel">
-     <x>286</x>
-     <y>274</y>
-    </hint>
-   </hints>
   </connection>
  </connections>
 </ui>

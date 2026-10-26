@@ -3,295 +3,509 @@
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
-
 #include "genealogical_date_editor_dialog.h"
 
+#include "date_formatter.h"
 #include "ui_genealogical_date_editor_dialog.h"
 
 #include <KLocalizedString>
+#include <QPushButton>
+#include <QScopedValueRollback>
+#include <QStandardItemModel>
+#include <utility>
 
 using namespace Qt::Literals::StringLiterals;
 
-GenealogicalDateEditorDialog::GenealogicalDateEditorDialog(const GenealogicalDate& existingDate, QWidget* parent) :
+namespace {
+
+GenealogicalCalendar::System selectedCalendar(const DatePointWidgets& widgets) {
+    return widgets.calendar->currentData().value<GenealogicalCalendar::System>();
+}
+
+// The largest day of a month for the start of the year, which is the same in every year (29 February can be chosen).
+int newYearMaximumDay(const int month) {
+    return QDate(2000, month, 1).daysInMonth();
+}
+
+// Shows a start of the year; nothing is the usual first day of the calendar's year.
+void showNewYear(const DatePointWidgets& widgets, const std::optional<GenealogicalCalendar::NewYear>& newYear) {
+    const auto month = newYear ? newYear->month : 1;
+    widgets.newYearMonth->setCurrentIndex(std::max(0, widgets.newYearMonth->findData(month)));
+    widgets.newYearDay->setMaximum(newYearMaximumDay(month));
+    widgets.newYearDay->setValue(newYear ? newYear->day : 1);
+}
+
+std::optional<GenealogicalCalendar::NewYear> readNewYear(const DatePointWidgets& widgets) {
+    if (GenealogicalCalendar::get(selectedCalendar(widgets)).hasFixedNewYear()) {
+        return std::nullopt;
+    }
+    const GenealogicalCalendar::NewYear newYear{.month = widgets.newYearMonth->currentData().toInt(),
+                                                .day = widgets.newYearDay->value()};
+    // 1 January is the usual start, so it is not stored.
+    if (newYear == GenealogicalCalendar::NewYear {.month = 1, .day = 1}) {
+        return std::nullopt;
+    }
+    return newYear;
+}
+
+// The months a year can start in. A calendar with a fixed start of the year only shows its first month.
+void fillNewYearMonths(const DatePointWidgets& widgets) {
+    const auto selected = widgets.newYearMonth->currentData().toInt();
+    const auto& calendar = GenealogicalCalendar::get(selectedCalendar(widgets));
+
+    widgets.newYearMonth->clear();
+    const int months = calendar.hasFixedNewYear() ? 1 : 12;
+    for (int month = 1; month <= months; ++month) {
+        const QLocale locale;
+        widgets.newYearMonth->addItem(calendar.monthName(locale, month, 1, QLocale::LongFormat), month);
+    }
+    widgets.newYearMonth->setCurrentIndex(std::max(0, widgets.newYearMonth->findData(selected)));
+}
+
+// The months of the selected calendar, keeping the selected month when it still exists.
+void fillMonths(const DatePointWidgets& widgets) {
+    const auto selected = widgets.month->currentData().toInt();
+    const auto calendar = selectedCalendar(widgets);
+    const DateFields::Point point {.calendar = calendar};
+
+    widgets.month->clear();
+    widgets.month->addItem(u"—"_s, 0);
+    for (int month = 1; month <= point.monthsInYear(); ++month) {
+        const QLocale locale;
+        widgets.month->addItem(
+            GenealogicalCalendar::get(calendar).monthName(locale, month, 1, QLocale::LongFormat),
+            month
+        );
+    }
+    widgets.month->setCurrentIndex(std::max(0, widgets.month->findData(selected)));
+}
+
+void calendarChanged(const DatePointWidgets& widgets) {
+    fillMonths(widgets);
+    fillNewYearMonths(widgets);
+    widgets.year->setRoman(selectedCalendar(widgets) == GenealogicalCalendar::System::FRENCH_REPUBLICAN);
+}
+
+DateFields::Point readPoint(const DatePointWidgets& widgets) {
+    const int day = widgets.day->value();
+    return {
+        .day = day,
+        .month = widgets.month->currentData().toInt(),
+        .year = widgets.year->value(),
+        .calendar = selectedCalendar(widgets),
+        .quality = widgets.quality->currentData().value<DatePoint::Quality>(),
+        .newYear = readNewYear(widgets),
+        // A time needs a day.
+        .time = day > 0 && widgets.timeCheck->isChecked() ? std::optional(widgets.time->time()) : std::nullopt,
+    };
+}
+
+void showPoint(const DatePointWidgets& widgets, const DateFields::Point& point) {
+    widgets.calendar->setCurrentIndex(widgets.calendar->findData(QVariant::fromValue(point.calendar)));
+    calendarChanged(widgets);
+    showNewYear(widgets, point.newYear);
+    widgets.quality->setCurrentIndex(widgets.quality->findData(QVariant::fromValue(point.quality)));
+    widgets.year->setValue(point.year);
+    widgets.month->setCurrentIndex(std::max(0, widgets.month->findData(point.month)));
+    widgets.day->setMaximum(point.maximumDay());
+    widgets.day->setValue(point.day);
+    widgets.timeCheck->setChecked(point.time.has_value());
+    if (point.time) {
+        widgets.time->setTime(*point.time);
+    }
+}
+
+bool hasPoints(const GenealogicalDate& date) {
+    return date.start() || date.end();
+}
+
+// A day in the Gregorian calendar, written as Opa writes dates.
+QString gregorianText(const QDate& date) {
+    const auto point =
+        DatePoint::fromParts(DatePoint::EXACT, GenealogicalCalendar::System::GREGORIAN, date.year(), date.month(), date.day(), {}, {});
+    return point ? formatDatePoint(*point) : QLocale().toString(date, QLocale::ShortFormat);
+}
+
+// The first and last day the date can mean, in the Gregorian calendar.
+QString coversText(const GenealogicalDate& date) {
+    const auto earliest = date.earliest();
+    const auto latest = date.latest();
+    if (earliest && latest) {
+        if (*earliest == *latest) {
+            return i18nc(
+                "@info one day of a date, in the Gregorian calendar",
+                "%1 (Gregorian)",
+                gregorianText(*earliest)
+            );
+        }
+        return i18nc(
+            "@info first and last day of a date, in the Gregorian calendar",
+            "%1 – %2 (Gregorian)",
+            gregorianText(*earliest),
+            gregorianText(*latest)
+        );
+    }
+    if (latest) {
+        return i18nc("@info last day of a date with an open start", "until %1 (Gregorian)", gregorianText(*latest));
+    }
+    if (earliest) {
+        return i18nc("@info first day of a date with an open end", "from %1 (Gregorian)", gregorianText(*earliest));
+    }
+    return u"—"_s;
+}
+
+QString pointLabel(const DateFields::Kind kind) {
+    switch (kind) {
+        case DateFields::Kind::Single:
+            return i18nc("@label the date of a single date", "&On:");
+        case DateFields::Kind::Before:
+            return i18nc("@label the date of 'before …'", "&Before:");
+        case DateFields::Kind::After:
+            return i18nc("@label the date of 'after …'", "&After:");
+        case DateFields::Kind::From:
+            return i18nc("@label the date of 'from …'", "&From:");
+        case DateFields::Kind::To:
+            return i18nc("@label the date of 'to …'", "&To:");
+        case DateFields::Kind::Between:
+        case DateFields::Kind::FromTo:
+            return i18nc("@label first date of 'between … and …' or 'from … to …'", "&Start:");
+    }
+    Q_UNREACHABLE();
+}
+}
+
+GenealogicalDateEditorDialog::GenealogicalDateEditorDialog(
+    const GenealogicalDate& date,
+    const QString& context,
+    QWidget* parent
+) :
     QDialog(parent),
-    date(existingDate),
-    ui(new Ui::GenealogicalDateEditorDialog) {
+    ui(std::make_unique<Ui::GenealogicalDateEditorDialog>()),
+    current(date) {
     ui->setupUi(this);
-    defaultLineEditStyle = ui->textualLineEdit->styleSheet();
-
-    // Type combo
-    const QList<QPair<GenealogicalDate::DateType, QString>> typeItems = {
-        {GenealogicalDate::SINGLE, i18nc("date type", "Single")},
-        {GenealogicalDate::RANGE, i18nc("date type", "Range (between … and …)")},
-        {GenealogicalDate::SPAN, i18nc("date type", "Span (from … to …)")},
+    points_ = {
+        DatePointWidgets {
+            .label = ui->startLabel,
+            .quality = ui->startQualityComboBox,
+            .day = ui->startDaySpinBox,
+            .month = ui->startMonthComboBox,
+            .year = ui->startYearSpinBox,
+            .details = ui->startDetailsWidget,
+            .calendar = ui->startCalendarComboBox,
+            .newYearLabel = ui->startNewYearLabel,
+            .newYearDay = ui->startNewYearDaySpinBox,
+            .newYearMonth = ui->startNewYearMonthComboBox,
+            .timeCheck = ui->startTimeCheckBox,
+            .time = ui->startTimeEdit
+        },
+        DatePointWidgets {
+            .label = ui->endLabel,
+            .quality = ui->endQualityComboBox,
+            .day = ui->endDaySpinBox,
+            .month = ui->endMonthComboBox,
+            .year = ui->endYearSpinBox,
+            .details = ui->endDetailsWidget,
+            .calendar = ui->endCalendarComboBox,
+            .newYearLabel = ui->endNewYearLabel,
+            .newYearDay = ui->endNewYearDaySpinBox,
+            .newYearMonth = ui->endNewYearMonthComboBox,
+            .timeCheck = ui->endTimeCheckBox,
+            .time = ui->endTimeEdit
+        },
     };
-    for (auto& [value, label]: typeItems) {
-        ui->typeInput->addItem(label, QVariant::fromValue(value));
+
+    if (context.isEmpty()) {
+        setWindowTitle(i18nc("@title:window", "Edit Date"));
+    } else {
+        setWindowTitle(i18nc("@title:window, %1 says which date, such as 'Date of Birth [E0042]'", "Edit %1", context));
     }
 
-    // Modifier combo
-    const QList<QPair<GenealogicalDate::Modifier, QString>> modifierItems = {
-        {GenealogicalDate::NONE, i18nc("date modifier", "None")},
-        {GenealogicalDate::BEFORE, i18nc("date modifier", "Before")},
-        {GenealogicalDate::AFTER, i18nc("date modifier", "After")},
-        {GenealogicalDate::ABOUT, i18nc("date modifier", "About")},
-        {GenealogicalDate::DURING, i18nc("date modifier", "During")},
+    // The modifiers of a single date.
+    const QList<std::pair<DateFields::Kind, QString>> modifiers = {
+        {DateFields::Kind::Single, i18nc("date modifier", "None")},
+        {DateFields::Kind::Before, i18nc("date modifier", "Before")},
+        {DateFields::Kind::After, i18nc("date modifier", "After")},
     };
-    for (auto& [value, label]: modifierItems) {
-        ui->modifierInput->addItem(label, QVariant::fromValue(value));
+    for (const auto& [value, label]: modifiers) {
+        ui->modifierComboBox->addItem(label, static_cast<int>(value));
     }
 
-    // Quality combo
-    const QList<QPair<GenealogicalDate::Quality, QString>> qualityItems = {
-        {GenealogicalDate::EXACT, i18nc("date quality", "Exact")},
-        {GenealogicalDate::ESTIMATED, i18nc("date quality", "Estimated")},
-        {GenealogicalDate::CALCULATED, i18nc("date quality", "Calculated")},
+    const QList<std::pair<DatePoint::Quality, QString>> qualities = {
+        {DatePoint::EXACT, i18nc("date quality", "Exact")},
+        {DatePoint::ABOUT, i18nc("date quality", "About")},
+        {DatePoint::ESTIMATED, i18nc("date quality", "Estimated")},
+        {DatePoint::CALCULATED, i18nc("date quality", "Calculated")},
     };
-    for (auto& [value, label]: qualityItems) {
-        ui->qualityInput->addItem(label, QVariant::fromValue(value));
+    const QList<std::pair<GenealogicalCalendar::System, QString>> calendars = {
+        {GenealogicalCalendar::System::GREGORIAN, i18nc("calendar", "Gregorian")},
+        {GenealogicalCalendar::System::JULIAN, i18nc("calendar", "Julian")},
+        {GenealogicalCalendar::System::FRENCH_REPUBLICAN, i18nc("calendar", "French Republican")},
+    };
+
+    for (const auto& widgets: points_) {
+        for (const auto& [value, label]: qualities) {
+            widgets.quality->addItem(label, QVariant::fromValue(value));
+        }
+        for (const auto& [value, label]: calendars) {
+            widgets.calendar->addItem(label, QVariant::fromValue(value));
+        }
+        calendarChanged(widgets);
+
+        connect(widgets.quality, &QComboBox::currentIndexChanged, this, &GenealogicalDateEditorDialog::fieldsChanged);
+        connect(widgets.day, &QSpinBox::valueChanged, this, &GenealogicalDateEditorDialog::fieldsChanged);
+        connect(widgets.month, &QComboBox::currentIndexChanged, this, &GenealogicalDateEditorDialog::fieldsChanged);
+        connect(widgets.year, &QSpinBox::valueChanged, this, &GenealogicalDateEditorDialog::fieldsChanged);
+        connect(widgets.calendar, &QComboBox::currentIndexChanged, this, [this, widgets] {
+            {
+                const QScopedValueRollback guard(updating_, true);
+                calendarChanged(widgets);
+            }
+            fieldsChanged();
+        });
+        connect(widgets.newYearDay, &QSpinBox::valueChanged, this, &GenealogicalDateEditorDialog::fieldsChanged);
+        connect(
+            widgets.newYearMonth,
+            &QComboBox::currentIndexChanged,
+            this,
+            &GenealogicalDateEditorDialog::fieldsChanged
+        );
+        connect(widgets.timeCheck, &QCheckBox::toggled, this, &GenealogicalDateEditorDialog::fieldsChanged);
+        connect(widgets.time, &QTimeEdit::timeChanged, this, &GenealogicalDateEditorDialog::fieldsChanged);
     }
 
-    connect(ui->typeInput, &QComboBox::currentIndexChanged, this, &GenealogicalDateEditorDialog::updateDateFromForms);
-    connect(
-        ui->modifierInput,
-        &QComboBox::currentIndexChanged,
-        this,
-        &GenealogicalDateEditorDialog::updateDateFromForms
-    );
-    connect(
-        ui->qualityInput,
-        &QComboBox::currentIndexChanged,
-        this,
-        &GenealogicalDateEditorDialog::updateDateFromForms
-    );
-    connect(ui->daySpinBox, &QSpinBox::valueChanged, this, &GenealogicalDateEditorDialog::updateDateFromForms);
-    connect(ui->monthSpinBox, &QSpinBox::valueChanged, this, &GenealogicalDateEditorDialog::updateDateFromForms);
-    connect(ui->yearSpinBox, &QSpinBox::valueChanged, this, &GenealogicalDateEditorDialog::updateDateFromForms);
-    connect(ui->hasDayCheck, &QCheckBox::toggled, this, &GenealogicalDateEditorDialog::updateDateFromForms);
-    connect(ui->hasMonthCheck, &QCheckBox::toggled, this, &GenealogicalDateEditorDialog::updateDateFromForms);
-    connect(ui->hasTimeCheck, &QCheckBox::toggled, this, &GenealogicalDateEditorDialog::updateDateFromForms);
-    connect(ui->timeEdit, &QTimeEdit::timeChanged, this, &GenealogicalDateEditorDialog::updateDateFromForms);
-    connect(ui->dateEdit, &QDateEdit::dateChanged, this, [this](const QDate& d) {
-        const QSignalBlocker b1(ui->daySpinBox);
-        const QSignalBlocker b2(ui->monthSpinBox);
-        const QSignalBlocker b3(ui->yearSpinBox);
-        ui->daySpinBox->setValue(d.day());
-        ui->monthSpinBox->setValue(d.month());
-        ui->yearSpinBox->setValue(d.year());
-        updateDateFromForms();
-    });
-    connect(ui->daySpinBox2, &QSpinBox::valueChanged, this, &GenealogicalDateEditorDialog::updateDateFromForms);
-    connect(ui->monthSpinBox2, &QSpinBox::valueChanged, this, &GenealogicalDateEditorDialog::updateDateFromForms);
-    connect(ui->yearSpinBox2, &QSpinBox::valueChanged, this, &GenealogicalDateEditorDialog::updateDateFromForms);
-    connect(ui->hasDay2Check, &QCheckBox::toggled, this, &GenealogicalDateEditorDialog::updateDateFromForms);
-    connect(ui->hasMonth2Check, &QCheckBox::toggled, this, &GenealogicalDateEditorDialog::updateDateFromForms);
-    connect(ui->hasTime2Check, &QCheckBox::toggled, this, &GenealogicalDateEditorDialog::updateDateFromForms);
-    connect(ui->timeEdit2, &QTimeEdit::timeChanged, this, &GenealogicalDateEditorDialog::updateDateFromForms);
-    connect(ui->dateEdit2, &QDateEdit::dateChanged, this, [this](const QDate& d) {
-        const QSignalBlocker b1(ui->daySpinBox2);
-        const QSignalBlocker b2(ui->monthSpinBox2);
-        const QSignalBlocker b3(ui->yearSpinBox2);
-        ui->daySpinBox2->setValue(d.day());
-        ui->monthSpinBox2->setValue(d.month());
-        ui->yearSpinBox2->setValue(d.year());
-        updateDateFromForms();
-    });
-    connect(ui->textualLineEdit, &QLineEdit::textChanged, this, &GenealogicalDateEditorDialog::textualUpdated);
+    // The dialog keeps its size and its buttons stay put when the second point is hidden.
+    const auto& end = points_[1];
+    for (auto* widget:
+         std::initializer_list<QWidget*> {end.label, end.quality, end.day, end.month, end.year, end.details}) {
+        auto policy = widget->sizePolicy();
+        policy.setRetainSizeWhenHidden(true);
+        widget->setSizePolicy(policy);
+    }
+    end.label->setText(i18nc("@label second date of 'between … and …' or 'from … to …'", "&End:"));
 
-    connect(ui->buttonBox, &QDialogButtonBox::accepted, this, &QDialog::accept);
-    connect(ui->buttonBox, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    for (auto* radio: {ui->singleRadioButton, ui->rangeRadioButton, ui->spanRadioButton}) {
+        connect(radio, &QRadioButton::toggled, this, [this](bool checked) {
+            if (checked) {
+                fieldsChanged();
+            }
+        });
+    }
+    connect(ui->modifierComboBox, &QComboBox::currentIndexChanged, this, &GenealogicalDateEditorDialog::fieldsChanged);
+    connect(ui->textLineEdit, &QLineEdit::textEdited, this, &GenealogicalDateEditorDialog::textEdited);
+    connect(ui->asWrittenLineEdit, &QLineEdit::textEdited, this, &GenealogicalDateEditorDialog::fieldsChanged);
 
-    updateFormsFromDate();
+    // The grid gives a wrapped label a different height for each text, which moves the fields while typing.
+    // The hints here fit on one line.
+    ui->textHintLabel->setWordWrap(false);
+
+    if (!hasPoints(date) && !date.isNull()) {
+        // A text-only date stays text until the text is edited, even when it would now be read as a date.
+        ui->textLineEdit->setText(date.text());
+        showFields({});
+        showHint(i18n("Saved as text and not sorted."), HintLabel::Kind::Warning);
+    } else {
+        ui->textLineEdit->setText(formatDate(date));
+        ui->asWrittenLineEdit->setText(date.text());
+        showFields(DateFields::fromDate(date));
+        showHint({}, HintLabel::Kind::Information);
+    }
+
+    ui->textLineEdit->setFocus();
+    ui->textLineEdit->selectAll();
 }
 
-GenealogicalDateEditorDialog::~GenealogicalDateEditorDialog() {
-    delete ui;
+GenealogicalDateEditorDialog::~GenealogicalDateEditorDialog() = default;
+
+std::optional<GenealogicalDate>
+GenealogicalDateEditorDialog::editDate(const GenealogicalDate& date, const QString& context, QWidget* parent) {
+    GenealogicalDateEditorDialog dialog(date, context, parent);
+    if (dialog.exec() != Accepted) {
+        return std::nullopt;
+    }
+    return dialog.date();
 }
 
-GenealogicalDate GenealogicalDateEditorDialog::editDate(const GenealogicalDate& existingDate, QWidget* parent) {
-    GenealogicalDateEditorDialog editWindow {existingDate, parent};
-    editWindow.exec();
-    return editWindow.date;
+GenealogicalDate GenealogicalDateEditorDialog::date() const {
+    return current;
 }
 
-void GenealogicalDateEditorDialog::accept() {
-    updateDateFromForms();
-    QDialog::accept();
+void GenealogicalDateEditorDialog::textEdited(const QString& text) {
+    const auto input = DateInput::read(text);
+    switch (input.status) {
+        case DateInput::Status::Empty:
+            current = {};
+            showFields({});
+            showHint(i18n("No date. OK clears the date."), HintLabel::Kind::Information);
+            break;
+        case DateInput::Status::Recognised: {
+            showFields(input.fields);
+            // The parser does not know the wording of the source; keep what is in "As written".
+            const auto withText = readFields().toDate();
+            current = withText.value_or(input.date);
+            showHint(input.readAsHint(), HintLabel::Kind::Information);
+            break;
+        }
+        case DateInput::Status::NotRecognised:
+            current = input.date;
+            showFields({});
+            showHint(i18n("Not recognised as a date. Saved as text and not sorted."), HintLabel::Kind::Warning);
+            break;
+        case DateInput::Status::Invalid:
+            current = input.date;
+            showFields(input.fields);
+            showHint(input.problem, HintLabel::Kind::Error);
+            break;
+    }
 }
 
-void GenealogicalDateEditorDialog::reject() {
-    this->date = {};
-    QDialog::reject();
+void GenealogicalDateEditorDialog::fieldsChanged() {
+    if (updating_) {
+        return;
+    }
+    {
+        const QScopedValueRollback guard(updating_, true);
+        updateFieldStates();
+    }
+    const auto date = readFields().toDate();
+    if (!date) {
+        showHint(date.error(), HintLabel::Kind::Error);
+        return;
+    }
+    current = *date;
+    ui->textLineEdit->setText(formatDate(current));
+    // The text now shows the date as Opa writes it, so "Read as" would only repeat it.
+    if (current.isNull()) {
+        showHint(i18n("No date. OK clears the date."), HintLabel::Kind::Information);
+    } else {
+        showHint({}, HintLabel::Kind::Information);
+    }
 }
 
-void GenealogicalDateEditorDialog::updateDateFromForms() {
-    const auto type = ui->typeInput->currentData().value<GenealogicalDate::DateType>();
-    const auto quality = ui->qualityInput->currentData().value<GenealogicalDate::Quality>();
+void GenealogicalDateEditorDialog::showFields(const DateFields& fields) {
+    // Showing fields must not rewrite the text the user is typing.
+    const QScopedValueRollback guard(updating_, true);
 
-    const bool isRangeOrSpan = (type == GenealogicalDate::RANGE || type == GenealogicalDate::SPAN);
-    ui->modifierInput->setEnabled(!isRangeOrSpan);
-    ui->startDateLabel->setVisible(isRangeOrSpan);
-    ui->endDateWidget->setVisible(isRangeOrSpan);
+    const bool single = fields.kind == DateFields::Kind::Single || fields.kind == DateFields::Kind::Before || fields.kind == DateFields::Kind::After;
+    ui->singleRadioButton->setChecked(single);
+    ui->rangeRadioButton->setChecked(fields.kind == DateFields::Kind::Between);
+    ui->spanRadioButton->setChecked(!single && fields.kind != DateFields::Kind::Between);
+    if (single) {
+        ui->modifierComboBox->setCurrentIndex(ui->modifierComboBox->findData(static_cast<int>(fields.kind)));
+    }
 
-    const bool hasMonth = ui->hasMonthCheck->isChecked();
-    const bool hasDay = ui->hasDayCheck->isChecked();
-    const bool hasTime = hasDay && ui->hasTimeCheck->isChecked();
-    ui->daySpinBox->setEnabled(hasDay && hasMonth);
-    ui->monthSpinBox->setEnabled(hasMonth);
-    ui->dateEdit->setVisible(hasDay && hasMonth);
-    ui->timeEdit->setVisible(hasDay);
-    ui->hasTimeCheck->setEnabled(hasDay);
+    switch (fields.kind) {
+        case DateFields::Kind::From:
+            // "From … to" with an open end.
+            showPoint(points_[0], fields.start);
+            showPoint(points_[1], {});
+            break;
+        case DateFields::Kind::To:
+            // "From … to" with an open start.
+            showPoint(points_[0], {});
+            showPoint(points_[1], fields.start);
+            break;
+        case DateFields::Kind::Between:
+        case DateFields::Kind::FromTo:
+            showPoint(points_[0], fields.start);
+            showPoint(points_[1], fields.end);
+            break;
+        default:
+            // A single date has no end; keep what the end fields hold, for when the kind changes back.
+            showPoint(points_[0], fields.start);
+            break;
+    }
 
-    const QDate proleptic {
-        ui->yearSpinBox->value(),
-        hasMonth ? ui->monthSpinBox->value() : 1,
-        (hasDay && hasMonth) ? ui->daySpinBox->value() : 1
+    updateFieldStates();
+}
+
+DateFields GenealogicalDateEditorDialog::readFields() const {
+    DateFields fields {
+        .kind = selectedKind(),
+        .start = readPoint(points_[0]),
+        .end = readPoint(points_[1]),
+        .text = ui->asWrittenLineEdit->text().trimmed(),
     };
+    // "From … to" with one side left empty is open on that side.
+    if (fields.kind == DateFields::Kind::FromTo && !fields.start.isEmpty() && fields.end.isEmpty()) {
+        fields.kind = DateFields::Kind::From;
+    } else if (fields.kind == DateFields::Kind::FromTo && fields.start.isEmpty() && !fields.end.isEmpty()) {
+        fields.kind = DateFields::Kind::To;
+        fields.start = std::exchange(fields.end, {});
+    }
+    return fields;
+}
 
-    if (type == GenealogicalDate::RANGE || type == GenealogicalDate::SPAN) {
-        const bool hasMonth2 = ui->hasMonth2Check->isChecked();
-        const bool hasDay2 = ui->hasDay2Check->isChecked();
-        const bool hasTime2 = hasDay2 && ui->hasTime2Check->isChecked();
-        ui->daySpinBox2->setEnabled(hasDay2 && hasMonth2);
-        ui->monthSpinBox2->setEnabled(hasMonth2);
-        ui->dateEdit2->setVisible(hasDay2 && hasMonth2);
-        ui->timeEdit2->setVisible(hasDay2);
-        ui->hasTime2Check->setEnabled(hasDay2);
+// The kind as chosen with the radio buttons; an open side of "From … to" is only known from the points.
+DateFields::Kind GenealogicalDateEditorDialog::selectedKind() const {
+    if (ui->rangeRadioButton->isChecked()) {
+        return DateFields::Kind::Between;
+    }
+    if (ui->spanRadioButton->isChecked()) {
+        return DateFields::Kind::FromTo;
+    }
+    return static_cast<DateFields::Kind>(ui->modifierComboBox->currentData().toInt());
+}
 
-        const QDate proleptic2 {
-            ui->yearSpinBox2->value(),
-            hasMonth2 ? ui->monthSpinBox2->value() : 1,
-            (hasDay2 && hasMonth2) ? ui->daySpinBox2->value() : 1
+void GenealogicalDateEditorDialog::updateFieldStates() const {
+    const auto kind = selectedKind();
+    const bool twoPoints = DateFields::hasTwoPoints(kind);
+
+    ui->modifierComboBox->setEnabled(ui->singleRadioButton->isChecked());
+    ui->modifierLabel->setEnabled(ui->singleRadioButton->isChecked());
+    points_[0].label->setText(pointLabel(kind));
+    const auto& end = points_[1];
+    for (auto* widget:
+         std::initializer_list<QWidget*> {end.label, end.quality, end.day, end.month, end.year, end.details}) {
+        widget->setVisible(twoPoints);
+    }
+
+    for (const auto& point: points_) {
+        // About is for a single date: the source itself is vague about when.
+        if (auto* model = qobject_cast<QStandardItemModel*>(point.quality->model())) {
+            auto* about = model->item(point.quality->findData(QVariant::fromValue(DatePoint::ABOUT)));
+            about->setEnabled(kind == DateFields::Kind::Single);
+            about->setToolTip(kind == DateFields::Kind::Single ? QString() : i18n("Only a single date can be approximate."));
+        }
+
+        const auto calendar = selectedCalendar(point);
+        const DateFields::Point fields {
+            .month = point.month->currentData().toInt(),
+            .year = point.year->value(),
+            .calendar = calendar,
         };
+        point.day->setMaximum(fields.maximumDay());
+        const bool hasDay = point.day->value() > 0;
+        point.timeCheck->setEnabled(hasDay);
+        point.time->setEnabled(hasDay && point.timeCheck->isChecked());
 
-        if (type == GenealogicalDate::RANGE) {
-            this->date = GenealogicalDate::makeRange(
-                quality,
-                proleptic,
-                true,
-                hasMonth,
-                hasDay && hasMonth,
-                proleptic2,
-                true,
-                hasMonth2,
-                hasDay2 && hasMonth2
-            );
-        } else {
-            this->date = GenealogicalDate::makeSpan(
-                quality,
-                proleptic,
-                true,
-                hasMonth,
-                hasDay && hasMonth,
-                proleptic2,
-                true,
-                hasMonth2,
-                hasDay2 && hasMonth2
-            );
+        // A calendar with a fixed start of the year, such as the French Republican one, cannot have another.
+        const bool canHaveNewYear = !GenealogicalCalendar::get(calendar).hasFixedNewYear();
+        if (!canHaveNewYear) {
+            showNewYear(point, std::nullopt);
         }
-        this->date.setStartTime(hasTime ? ui->timeEdit->time() : QTime {});
-        this->date.setEndTime(hasTime2 ? ui->timeEdit2->time() : QTime {});
-    } else {
-        const auto modifier = ui->modifierInput->currentData().value<GenealogicalDate::Modifier>();
-        this->date = {modifier, quality, proleptic, true, hasMonth, hasDay && hasMonth, QStringLiteral()};
-        this->date.setStartTime(hasTime ? ui->timeEdit->time() : QTime {});
+        point.newYearDay->setMaximum(newYearMaximumDay(point.newYearMonth->currentData().toInt()));
+        const auto newYearTip = canHaveNewYear
+                                    ? i18n(
+                                          "The day the year number went up in the source, such as 25 March in "
+                                          "England until 1752"
+                                      )
+                                    : i18n("The year of this calendar always starts on the same day.");
+        for (auto* widget: std::initializer_list<QWidget*> {point.newYearLabel, point.newYearDay, point.newYearMonth}) {
+            widget->setEnabled(canHaveNewYear);
+            widget->setToolTip(newYearTip);
+        }
     }
 }
 
-void GenealogicalDateEditorDialog::updateFormsFromDate() const {
-    // Block signals while loading to prevent updateDateFromForms from firing multiple times
-    const QSignalBlocker b1(ui->typeInput);
-    const QSignalBlocker b2(ui->modifierInput);
-    const QSignalBlocker b3(ui->qualityInput);
-    const QSignalBlocker b4(ui->daySpinBox);
-    const QSignalBlocker b5(ui->monthSpinBox);
-    const QSignalBlocker b6(ui->yearSpinBox);
-    const QSignalBlocker b7(ui->hasDayCheck);
-    const QSignalBlocker b8(ui->hasMonthCheck);
-    const QSignalBlocker b9(ui->daySpinBox2);
-    const QSignalBlocker b10(ui->monthSpinBox2);
-    const QSignalBlocker b11(ui->yearSpinBox2);
-    const QSignalBlocker b12(ui->hasDay2Check);
-    const QSignalBlocker b13(ui->hasMonth2Check);
-    const QSignalBlocker b14(ui->dateEdit);
-    const QSignalBlocker b15(ui->dateEdit2);
-    const QSignalBlocker b16(ui->hasTimeCheck);
-    const QSignalBlocker b17(ui->timeEdit);
-    const QSignalBlocker b18(ui->hasTime2Check);
-    const QSignalBlocker b19(ui->timeEdit2);
+void GenealogicalDateEditorDialog::showHint(const QString& text, const HintLabel::Kind kind) const {
+    const bool acceptable = kind != HintLabel::Kind::Error;
+    // Only a date with points has wording of its own; a text-only date is all wording.
+    ui->asWrittenLineEdit->setEnabled(hasPoints(current));
+    ui->asWrittenLabel->setEnabled(hasPoints(current));
+    ui->coversValueLabel->setText(acceptable ? coversText(current) : u"—"_s);
 
-    ui->typeInput->setCurrentIndex(ui->typeInput->findData(QVariant::fromValue(date.type())));
-    ui->modifierInput->setCurrentIndex(ui->modifierInput->findData(QVariant::fromValue(date.modifier())));
-    ui->qualityInput->setCurrentIndex(ui->qualityInput->findData(QVariant::fromValue(date.quality())));
-
-    const bool isRangeOrSpan = (date.type() == GenealogicalDate::RANGE || date.type() == GenealogicalDate::SPAN);
-    ui->modifierInput->setEnabled(!isRangeOrSpan);
-    ui->startDateLabel->setVisible(isRangeOrSpan);
-    ui->endDateWidget->setVisible(isRangeOrSpan);
-
-    const auto sp = date.startPoint();
-    ui->hasMonthCheck->setChecked(date.hasMonth());
-    ui->hasDayCheck->setChecked(date.hasDay());
-    ui->monthSpinBox->setEnabled(date.hasMonth());
-    ui->daySpinBox->setEnabled(date.hasDay() && date.hasMonth());
-    ui->dateEdit->setVisible(date.hasDay() && date.hasMonth());
-    ui->hasTimeCheck->setEnabled(date.hasDay());
-    ui->hasTimeCheck->setChecked(sp.hasTime);
-    ui->timeEdit->setVisible(date.hasDay());
-    if (sp.hasTime && sp.wallTime.isValid()) {
-        ui->timeEdit->setTime(sp.wallTime);
-    }
-
-    const auto proleptic = date.prolepticRepresentation();
-    if (const auto dmy = QCalendar().partsFromDate(proleptic); dmy.isValid()) {
-        ui->daySpinBox->setValue(dmy.day);
-        ui->monthSpinBox->setValue(dmy.month);
-        ui->yearSpinBox->setValue(dmy.year);
-        if (proleptic >= ui->dateEdit->minimumDate() && proleptic <= ui->dateEdit->maximumDate()) {
-            ui->dateEdit->setDate(proleptic);
-        }
-    } else {
-        ui->daySpinBox->setValue(1);
-        ui->monthSpinBox->setValue(1);
-        ui->yearSpinBox->setValue(1);
-    }
-
-    const auto ep = date.endPoint();
-    ui->hasMonth2Check->setChecked(ep.month);
-    ui->hasDay2Check->setChecked(ep.day);
-    ui->monthSpinBox2->setEnabled(ep.month);
-    ui->daySpinBox2->setEnabled(ep.day && ep.month);
-    ui->dateEdit2->setVisible(ep.day && ep.month);
-    ui->hasTime2Check->setEnabled(ep.day);
-    ui->hasTime2Check->setChecked(ep.hasTime);
-    ui->timeEdit2->setVisible(ep.day);
-    if (ep.hasTime && ep.wallTime.isValid()) {
-        ui->timeEdit2->setTime(ep.wallTime);
-    }
-
-    const auto proleptic2 = ep.proleptic;
-    if (const auto dmy = QCalendar().partsFromDate(proleptic2); dmy.isValid()) {
-        ui->daySpinBox2->setValue(dmy.day);
-        ui->monthSpinBox2->setValue(dmy.month);
-        ui->yearSpinBox2->setValue(dmy.year);
-        if (proleptic2 >= ui->dateEdit2->minimumDate() && proleptic2 <= ui->dateEdit2->maximumDate()) {
-            ui->dateEdit2->setDate(proleptic2);
-        }
-    } else {
-        ui->daySpinBox2->setValue(1);
-        ui->monthSpinBox2->setValue(1);
-        ui->yearSpinBox2->setValue(1);
-    }
-}
-
-void GenealogicalDateEditorDialog::textualUpdated() {
-    const auto newValue = ui->textualLineEdit->text();
-    if (const auto parsedDate = GenealogicalDate::fromDisplayText(newValue); parsedDate.isValid()) {
-        date = parsedDate;
-        // Sync forms without re-triggering textualUpdated
-        updateFormsFromDate();
-        ui->textualLineEdit->setStyleSheet(defaultLineEditStyle);
-    } else {
-        ui->textualLineEdit->setStyleSheet(defaultLineEditStyle + u"; border: 1px solid red;"_s);
-    }
+    // An empty hint still takes a line, so the fields don't move while typing.
+    ui->textHintLabel->setHint(text.isEmpty() ? u"\u00A0"_s : text, kind);
+    ui->textLineEdit->setAccessibleDescription(text);
+    ui->buttonBox->button(QDialogButtonBox::Ok)->setEnabled(acceptable);
 }
