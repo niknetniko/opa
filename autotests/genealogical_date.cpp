@@ -115,8 +115,8 @@ private Q_SLOTS:
 
     void createKeepsTextWithPoints() {
         const auto result = single(gregorian(1805, 2, 23));
-        const auto withText = date(GenealogicalDate::MOMENT, gregorian(1805, 2, 23), gregorian(1805, 2, 23),
-                                   u"4 ventôse an XIII"_s);
+        const auto withText =
+            date(GenealogicalDate::MOMENT, gregorian(1805, 2, 23), gregorian(1805, 2, 23), u"4 ventôse an XIII"_s);
         QCOMPARE(withText.text(), u"4 ventôse an XIII"_s);
         QCOMPARE(withText.earliest(), result.earliest());
         QVERIFY(withText != result);
@@ -144,17 +144,15 @@ private Q_SLOTS:
                                      << std::optional(QDate(1850, 12, 31));
         QTest::newRow("after 1850") << G::MOMENT << y1850 << none << std::optional(QDate(1850, 1, 1)) << open
                                     << std::optional(QDate(1850, 1, 1));
-        QTest::newRow("between 1850 and March 1852") << G::MOMENT << y1850 << std::optional(gregorian(1852, 3))
-                                                     << std::optional(QDate(1850, 1, 1))
-                                                     << std::optional(QDate(1852, 3, 31))
-                                                     << std::optional(QDate(1850, 1, 1));
-        QTest::newRow("between 1850 and March 1850") << G::MOMENT << y1850 << std::optional(gregorian(1850, 3))
-                                                     << std::optional(QDate(1850, 1, 1))
-                                                     << std::optional(QDate(1850, 3, 31))
-                                                     << std::optional(QDate(1850, 1, 1));
-        QTest::newRow("from 1850 to 1860") << G::RANGE << y1850 << std::optional(gregorian(1860))
-                                           << std::optional(QDate(1850, 1, 1)) << std::optional(QDate(1860, 12, 31))
-                                           << std::optional(QDate(1850, 1, 1));
+        QTest::newRow("between 1850 and March 1852")
+            << G::MOMENT << y1850 << std::optional(gregorian(1852, 3)) << std::optional(QDate(1850, 1, 1))
+            << std::optional(QDate(1852, 3, 31)) << std::optional(QDate(1850, 1, 1));
+        QTest::newRow("between 1850 and March 1850")
+            << G::MOMENT << y1850 << std::optional(gregorian(1850, 3)) << std::optional(QDate(1850, 1, 1))
+            << std::optional(QDate(1850, 3, 31)) << std::optional(QDate(1850, 1, 1));
+        QTest::newRow("from 1850 to 1860")
+            << G::RANGE << y1850 << std::optional(gregorian(1860)) << std::optional(QDate(1850, 1, 1))
+            << std::optional(QDate(1860, 12, 31)) << std::optional(QDate(1850, 1, 1));
         QTest::newRow("from 1850") << G::RANGE << y1850 << none << std::optional(QDate(1850, 1, 1)) << open
                                    << std::optional(QDate(1850, 1, 1));
         QTest::newRow("to 1860") << G::RANGE << none << std::optional(gregorian(1860)) << open
@@ -168,13 +166,12 @@ private Q_SLOTS:
             << std::optional(julian(1582, 10, 1)) << std::optional(QDate(1582, 12, 20))
             << std::optional(julian(1582, 10, 1));
         const auto oldStyle = std::optional(point(System::JULIAN, 1700, {}, {}, DatePoint::EXACT, ladyDay));
-        QTest::newRow("1700, new year 25 March") << G::MOMENT << oldStyle << oldStyle
-                                                 << std::optional(julian(1700, 3, 25))
-                                                 << std::optional(julian(1701, 3, 24))
-                                                 << std::optional(julian(1700, 3, 25));
-        QTest::newRow("before 1700, new year 25 March") << G::MOMENT << none << oldStyle << open
-                                                        << std::optional(julian(1701, 3, 24))
-                                                        << std::optional(julian(1701, 3, 24));
+        QTest::newRow("1700, new year 25 March")
+            << G::MOMENT << oldStyle << oldStyle << std::optional(julian(1700, 3, 25))
+            << std::optional(julian(1701, 3, 24)) << std::optional(julian(1700, 3, 25));
+        QTest::newRow("before 1700, new year 25 March")
+            << G::MOMENT << none << oldStyle << open << std::optional(julian(1701, 3, 24))
+            << std::optional(julian(1701, 3, 24));
         const auto about = std::optional(point(System::GREGORIAN, 1850, {}, {}, DatePoint::ABOUT));
         QTest::newRow("about 1850") << G::MOMENT << about << about << std::optional(QDate(1850, 1, 1))
                                     << std::optional(QDate(1850, 12, 31)) << std::optional(QDate(1850, 1, 1));
@@ -218,14 +215,14 @@ private Q_SLOTS:
         const std::optional<DatePoint> none;
         const auto about = std::optional(point(System::GREGORIAN, 1850, {}, {}, DatePoint::ABOUT));
 
-        QTest::newRow("between 1851 and 1850") << G::MOMENT << std::optional(gregorian(1851))
-                                               << std::optional(gregorian(1850));
-        QTest::newRow("from 1851 to 1850") << G::RANGE << std::optional(gregorian(1851))
-                                           << std::optional(gregorian(1850));
-        QTest::newRow("between March 1850 and February 1850") << G::MOMENT << std::optional(gregorian(1850, 3))
-                                                              << std::optional(gregorian(1850, 2));
-        QTest::newRow("between 2 and 1 March 1850") << G::MOMENT << std::optional(gregorian(1850, 3, 2))
-                                                    << std::optional(gregorian(1850, 3, 1));
+        QTest::newRow("between 1851 and 1850")
+            << G::MOMENT << std::optional(gregorian(1851)) << std::optional(gregorian(1850));
+        QTest::newRow("from 1851 to 1850")
+            << G::RANGE << std::optional(gregorian(1851)) << std::optional(gregorian(1850));
+        QTest::newRow("between March 1850 and February 1850")
+            << G::MOMENT << std::optional(gregorian(1850, 3)) << std::optional(gregorian(1850, 2));
+        QTest::newRow("between 2 and 1 March 1850")
+            << G::MOMENT << std::optional(gregorian(1850, 3, 2)) << std::optional(gregorian(1850, 3, 1));
         QTest::newRow("Gregorian end before Julian start")
             << G::MOMENT << std::optional(point(System::JULIAN, 1850, 3, 12)) << std::optional(gregorian(1850, 3, 20));
         QTest::newRow("about on a between") << G::MOMENT << about << std::optional(gregorian(1860));
@@ -264,8 +261,10 @@ private Q_SLOTS:
         QCOMPARE(single(gregorian(1850)), single(gregorian(1850)));
         QVERIFY(single(gregorian(1850)) != single(gregorian(1851)));
         QVERIFY(single(gregorian(1850)) != date(GenealogicalDate::MOMENT, gregorian(1850), {}));
-        QVERIFY(date(GenealogicalDate::MOMENT, gregorian(1850), gregorian(1860))
-                != date(GenealogicalDate::RANGE, gregorian(1850), gregorian(1860)));
+        QVERIFY(
+            date(GenealogicalDate::MOMENT, gregorian(1850), gregorian(1860)) !=
+            date(GenealogicalDate::RANGE, gregorian(1850), gregorian(1860))
+        );
         QVERIFY(single(gregorian(1850)) != date(GenealogicalDate::MOMENT, gregorian(1850), gregorian(1850), u"1850"_s));
         QVERIFY(single(gregorian(1850)) != GenealogicalDate());
     }
@@ -289,21 +288,25 @@ private Q_SLOTS:
         QTest::newRow("between") << date(G::MOMENT, gregorian(1850, 2), gregorian(1855, 9, 30));
         QTest::newRow("range") << date(G::RANGE, gregorian(1850), gregorian(1860));
         QTest::newRow("open range") << date(G::RANGE, gregorian(1850), {});
-        QTest::newRow("range with times") << date(G::RANGE, withTime,
-                                                  point(System::GREGORIAN, 1950, 7, 5, DatePoint::EXACT, {},
-                                                        QTime(12, 0)));
+        QTest::newRow("range with times")
+            << date(G::RANGE, withTime, point(System::GREGORIAN, 1950, 7, 5, DatePoint::EXACT, {}, QTime(12, 0)));
         QTest::newRow("Julian") << single(point(System::JULIAN, 1582, 10, 4));
         QTest::newRow("French Republican") << single(point(System::FRENCH_REPUBLICAN, 13, 6, 4));
         QTest::newRow("French complementary day") << single(point(System::FRENCH_REPUBLICAN, 11, 13, 6));
         QTest::newRow("new year") << single(oldStyle);
         QTest::newRow("about") << single(point(System::GREGORIAN, 1850, {}, {}, DatePoint::ABOUT));
-        QTest::newRow("quality per point")
-            << date(G::RANGE, point(System::GREGORIAN, 1850, {}, {}, DatePoint::CALCULATED),
-                    point(System::GREGORIAN, 1865, {}, {}, DatePoint::ESTIMATED));
+        QTest::newRow("quality per point") << date(
+            G::RANGE,
+            point(System::GREGORIAN, 1850, {}, {}, DatePoint::CALCULATED),
+            point(System::GREGORIAN, 1865, {}, {}, DatePoint::ESTIMATED)
+        );
         QTest::newRow("mixed calendars") << date(G::RANGE, point(System::FRENCH_REPUBLICAN, 13), gregorian(1810));
-        QTest::newRow("points with text") << date(G::MOMENT, point(System::FRENCH_REPUBLICAN, 13, 6, 4),
-                                                  point(System::FRENCH_REPUBLICAN, 13, 6, 4),
-                                                  u"4 ventôse an XIII"_s);
+        QTest::newRow("points with text") << date(
+            G::MOMENT,
+            point(System::FRENCH_REPUBLICAN, 13, 6, 4),
+            point(System::FRENCH_REPUBLICAN, 13, 6, 4),
+            u"4 ventôse an XIII"_s
+        );
     }
 
     void databaseRoundTrip() {
@@ -336,8 +339,8 @@ private Q_SLOTS:
     }
 
     void databaseFormatOfFullPoint() {
-        const auto stored = single(point(System::JULIAN, 1700, 2, 10, DatePoint::ESTIMATED, ladyDay, QTime(9, 5)))
-                                .toDatabaseFormat();
+        const auto stored =
+            single(point(System::JULIAN, 1700, 2, 10, DatePoint::ESTIMATED, ladyDay, QTime(9, 5))).toDatabaseFormat();
         const auto start = QJsonDocument::fromJson(stored.toUtf8()).object()[u"start"_s].toObject();
 
         QCOMPARE(start[u"calendar"_s].toString(), u"JULIAN"_s);
@@ -383,28 +386,32 @@ private Q_SLOTS:
         QTest::newRow("not an object") << u"[1850]"_s << GenealogicalDate() << false;
         QTest::newRow("missing year, with text")
             << uR"({"text": "Pasen 1850", "start": {"calendar": "GREGORIAN"}})"_s << pasen << true;
-        QTest::newRow("missing year, without text") << uR"({"start": {"calendar": "GREGORIAN"}})"_s
-                                                    << GenealogicalDate() << true;
+        QTest::newRow("missing year, without text")
+            << uR"({"start": {"calendar": "GREGORIAN"}})"_s << GenealogicalDate() << true;
         QTest::newRow("year as text") << uR"({"start": {"calendar": "GREGORIAN", "year": "1850"}})"_s
                                       << GenealogicalDate() << true;
         QTest::newRow("unknown calendar")
             << uR"({"text": "Pasen 1850", "start": {"calendar": "MAYAN", "year": 1850}})"_s << pasen << true;
         QTest::newRow("missing calendar") << uR"({"text": "Pasen 1850", "start": {"year": 1850}})"_s << pasen << true;
-        QTest::newRow("30 February")
-            << uR"({"text": "Pasen 1850", "start": {"calendar": "GREGORIAN", "year": 1850, "month": 2, "day": 30}})"_s
-            << pasen << true;
-        QTest::newRow("invalid time")
-            << uR"({"text": "Pasen 1850", "start": {"calendar": "GREGORIAN", "year": 1850, "month": 2, "day": 3, "time": "25:00"}})"_s
-            << pasen << true;
+        QTest::newRow(
+            "30 February"
+        ) << uR"({"text": "Pasen 1850", "start": {"calendar": "GREGORIAN", "year": 1850, "month": 2, "day": 30}})"_s
+          << pasen << true;
+        QTest::newRow(
+            "invalid time"
+        ) << uR"({"text": "Pasen 1850", "start": {"calendar": "GREGORIAN", "year": 1850, "month": 2, "day": 3, "time": "25:00"}})"_s
+          << pasen << true;
         QTest::newRow("new year without day")
             << uR"({"text": "Pasen 1850", "start": {"calendar": "JULIAN", "year": 1700, "newYear": {"month": 3}}})"_s
             << pasen << true;
-        QTest::newRow("ends before it starts")
-            << uR"({"text": "Pasen 1850", "start": {"calendar": "GREGORIAN", "year": 1851}, "end": {"calendar": "GREGORIAN", "year": 1850}})"_s
-            << pasen << true;
-        QTest::newRow("valid start, invalid end")
-            << uR"({"text": "Pasen 1850", "start": {"calendar": "GREGORIAN", "year": 1850}, "end": {"calendar": "GREGORIAN", "year": 0}})"_s
-            << pasen << true;
+        QTest::newRow(
+            "ends before it starts"
+        ) << uR"({"text": "Pasen 1850", "start": {"calendar": "GREGORIAN", "year": 1851}, "end": {"calendar": "GREGORIAN", "year": 1850}})"_s
+          << pasen << true;
+        QTest::newRow(
+            "valid start, invalid end"
+        ) << uR"({"text": "Pasen 1850", "start": {"calendar": "GREGORIAN", "year": 1850}, "end": {"calendar": "GREGORIAN", "year": 0}})"_s
+          << pasen << true;
     }
 
     void fromDatabaseUnreadable() {

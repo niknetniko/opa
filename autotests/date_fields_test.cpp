@@ -103,8 +103,11 @@ void addDates() {
     QTest::newRow("new year, other day") << single(
         point(1700, {}, {}, DatePoint::EXACT, System::JULIAN, {}, GenealogicalCalendar::NewYear {.month = 9, .day = 1})
     );
-    QTest::newRow("new year with everything")
-        << date(G::RANGE, point(1700, 2, 10, DatePoint::ESTIMATED, System::JULIAN, QTime(9, 30), ladyDay), oldStyle(1701));
+    QTest::newRow("new year with everything") << date(
+        G::RANGE,
+        point(1700, 2, 10, DatePoint::ESTIMATED, System::JULIAN, QTime(9, 30), ladyDay),
+        oldStyle(1701)
+    );
 }
 }
 

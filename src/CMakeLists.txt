@@ -254,7 +254,8 @@ target_link_libraries(opa PRIVATE opa-lib)
 
 kconfig_add_kcfg_files(opa-lib app/opaSettings.kcfgc)
 # ki18n_wrap_ui(opa app/settings.ui ui/person/detail/person_detail_view.ui )
-# Translate the strings of these forms through KI18n instead of Qt's tr(). The macro keeps AUTOUIC away from them.
+# Translate the strings of these forms through KI18n instead of Qt's tr(). The
+# macro keeps AUTOUIC away from them.
 ki18n_wrap_ui(opa-lib dates/genealogical_date_editor_dialog.ui)
 
 target_link_libraries(

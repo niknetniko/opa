@@ -39,8 +39,10 @@ std::optional<GenealogicalCalendar::NewYear> readNewYear(const DatePointWidgets&
     if (GenealogicalCalendar::get(selectedCalendar(widgets)).hasFixedNewYear()) {
         return std::nullopt;
     }
-    const GenealogicalCalendar::NewYear newYear{.month = widgets.newYearMonth->currentData().toInt(),
-                                                .day = widgets.newYearDay->value()};
+    const GenealogicalCalendar::NewYear newYear {
+        .month = widgets.newYearMonth->currentData().toInt(),
+        .day = widgets.newYearDay->value()
+    };
     // 1 January is the usual start, so it is not stored.
     if (newYear == GenealogicalCalendar::NewYear {.month = 1, .day = 1}) {
         return std::nullopt;
@@ -121,8 +123,15 @@ bool hasPoints(const GenealogicalDate& date) {
 
 // A day in the Gregorian calendar, written as Opa writes dates.
 QString gregorianText(const QDate& date) {
-    const auto point =
-        DatePoint::fromParts(DatePoint::EXACT, GenealogicalCalendar::System::GREGORIAN, date.year(), date.month(), date.day(), {}, {});
+    const auto point = DatePoint::fromParts(
+        DatePoint::EXACT,
+        GenealogicalCalendar::System::GREGORIAN,
+        date.year(),
+        date.month(),
+        date.day(),
+        {},
+        {}
+    );
     return point ? formatDatePoint(*point) : QLocale().toString(date, QLocale::ShortFormat);
 }
 
@@ -385,7 +394,8 @@ void GenealogicalDateEditorDialog::showFields(const DateFields& fields) {
     // Showing fields must not rewrite the text the user is typing.
     const QScopedValueRollback guard(updating_, true);
 
-    const bool single = fields.kind == DateFields::Kind::Single || fields.kind == DateFields::Kind::Before || fields.kind == DateFields::Kind::After;
+    const bool single = fields.kind == DateFields::Kind::Single || fields.kind == DateFields::Kind::Before ||
+                        fields.kind == DateFields::Kind::After;
     ui->singleRadioButton->setChecked(single);
     ui->rangeRadioButton->setChecked(fields.kind == DateFields::Kind::Between);
     ui->spanRadioButton->setChecked(!single && fields.kind != DateFields::Kind::Between);
@@ -464,7 +474,9 @@ void GenealogicalDateEditorDialog::updateFieldStates() const {
         if (auto* model = qobject_cast<QStandardItemModel*>(point.quality->model())) {
             auto* about = model->item(point.quality->findData(QVariant::fromValue(DatePoint::ABOUT)));
             about->setEnabled(kind == DateFields::Kind::Single);
-            about->setToolTip(kind == DateFields::Kind::Single ? QString() : i18n("Only a single date can be approximate."));
+            about->setToolTip(
+                kind == DateFields::Kind::Single ? QString() : i18n("Only a single date can be approximate.")
+            );
         }
 
         const auto calendar = selectedCalendar(point);
