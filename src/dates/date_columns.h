@@ -5,6 +5,7 @@
  */
 #pragma once
 
+#include "date_formatter.h"
 #include "genealogical_date.h"
 
 #include <QString>
@@ -14,8 +15,8 @@
 template<typename T>
 auto localizedDate(QString T::* field) {
     return [field](const T& item) -> QVariant {
-        const auto text = GenealogicalDate::fromDatabaseRepresentation(item.*field).toLocalizedText();
-        return text.isNull() ? QVariant() : QVariant(text);
+        const auto text = formatDate(GenealogicalDate::fromDatabase(item.*field));
+        return text.isEmpty() ? QVariant() : QVariant(text);
     };
 }
 
