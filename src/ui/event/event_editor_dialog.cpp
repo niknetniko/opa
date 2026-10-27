@@ -7,9 +7,11 @@
 
 #include "database/database.h"
 #include "database/event/event_repository.h"
+#include "database/event/event_roles.h"
 #include "database/event/event_types.h"
-#include "database/location/location_repository.h"
 #include "database/media/media_repository.h"
+#include "database/name/names.h"
+#include "database/person/person_repository.h"
 #include "database/source/source_repository.h"
 #include "dates/genealogical_date.h"
 #include "event_editor_dialog_location_paths_model.h"
@@ -22,6 +24,7 @@
 #include "ui/note/note_editor_dialog.h"
 #include "ui/source/citation_list_widget.h"
 #include "ui_event_editor_dialog.h"
+#include "widgets/form_spacing.h"
 #include "widgets/formatted_identifier_delegate.h"
 
 #include <KLocalizedString>
@@ -47,7 +50,7 @@ EventEditorDialog::EventEditorDialog(IntegerPrimaryKey personId, QWidget* parent
         [](IntegerPrimaryKey id) { return SourceRepository().findById(id); }
     ) {
     setupUi();
-    setWindowTitle(i18n("Nieuwe gebeurtenis toevoegen"));
+    updateWindowTitle();
 }
 
 EventEditorDialog::EventEditorDialog(
@@ -85,27 +88,25 @@ EventEditorDialog::EventEditorDialog(
         form->eventRoleComboBox->setCurrentText(role);
 
         if (event->locationId.has_value()) {
-            for (int i = 0; i < locationsModel->rowCount(); ++i) {
-                const auto idIdx = locationsModel->index(i, EventEditorDialogLocationPathsModel::ID);
-                if (locationsModel->data(idIdx).toLongLong() == *event->locationId) {
-                    form->eventLocationComboBox->setCurrentIndex(i);
-                    break;
-                }
-            }
+            selectLocation(*event->locationId);
         }
     } else {
         qWarning() << "Event" << eventId << "not found in database — form will open with empty fields";
     }
 
-    const auto nameId = format_id(FormattedIdentifierDelegate::EVENT, eventId);
-    setWindowTitle(i18n("%1 bewerken", nameId));
+    showOthersInvolved();
+    updateWindowTitle();
 }
 
 void EventEditorDialog::setupUi() {
     form->setupUi(this);
 
+    if (const auto person = PersonRepository().findDisplayById(personId); person) {
+        personName = construct_display_name(person->titles, person->givenNames, person->prefix, person->surname);
+    }
+
     form->eventDateEdit->setContextProvider([this] {
-        const auto type = form->eventTypeComboBox->currentText();
+        const auto type = EventTypes::toDisplayString(form->eventTypeComboBox->currentText());
         if (eventId.has_value()) {
             return i18nc(
                 "%1 is the event type, %2 its ID",
@@ -120,6 +121,7 @@ void EventEditorDialog::setupUi() {
 
     auto* typesModel = new EventEditorDialogTypesModel(this);
     form->eventTypeComboBox->setModel(typesModel);
+    connect(form->eventTypeComboBox, &QComboBox::currentTextChanged, this, [this] { updateWindowTitle(); });
 
     auto* rolesModel = new EventRolesModel(this);
     form->eventRoleComboBox->setModel(rolesModel);
@@ -127,24 +129,21 @@ void EventEditorDialog::setupUi() {
     locationsModel = new EventEditorDialogLocationPathsModel(this);
     form->eventLocationComboBox->setModel(locationsModel);
     form->eventLocationComboBox->setModelColumn(EventEditorDialogLocationPathsModel::FULL_PATH);
-    form->eventLocationComboBox->setPlaceholderText(i18n("No location"));
+    form->eventLocationComboBox->setPlaceholderText(i18n("No place"));
     form->eventLocationComboBox->setCurrentIndex(-1);
 
     connect(form->eventLocationNewButton, &QPushButton::clicked, this, [this] {
-        const auto newId = LocationEditorDialog::showDialogForNewLocation(std::nullopt, this);
-        if (newId.isValid()) {
-            // Find the new location in the model and select it
-            for (int i = 0; i < locationsModel->rowCount(); ++i) {
-                const auto idIdx = locationsModel->index(i, EventEditorDialogLocationPathsModel::ID);
-                if (locationsModel->data(idIdx).toLongLong() == newId.toLongLong()) {
-                    form->eventLocationComboBox->setCurrentIndex(i);
-                    break;
-                }
-            }
+        if (const auto newId = LocationEditorDialog::showDialogForNewLocation(std::nullopt, this); newId.isValid()) {
+            selectLocation(newId.toLongLong());
         }
     });
 
     form->noteEdit->enableRichTextMode();
+
+    applyFormSpacing(form->generalLayout);
+
+    // Without other participants, there is nothing to show.
+    form->othersHintLabel->hide();
 
     // Sources tab — always present.
     auto* sourcesTab = new QWidget;
@@ -153,7 +152,10 @@ void EventEditorDialog::setupUi() {
     auto* relationLabel = new QLabel(i18n("Participation sources"), sourcesTab);
     sourcesLayout->addWidget(relationLabel);
     eventRelationCitationsWidget = new CitationListWidget(
-        [this] { return relationCitationsPending.items(); },
+        [this] {
+            updateTabTitles();
+            return relationCitationsPending.items();
+        },
         [this](IntegerPrimaryKey sourceId) { return relationCitationsPending.add(sourceId); },
         [this](IntegerPrimaryKey sourceId) { return relationCitationsPending.remove(sourceId); },
         sourcesTab
@@ -163,14 +165,17 @@ void EventEditorDialog::setupUi() {
     auto* eventCitationsLabel = new QLabel(i18n("Event sources"), sourcesTab);
     sourcesLayout->addWidget(eventCitationsLabel);
     eventCitationsWidget = new CitationListWidget(
-        [this] { return eventCitationsPending.items(); },
+        [this] {
+            updateTabTitles();
+            return eventCitationsPending.items();
+        },
         [this](IntegerPrimaryKey sourceId) { return eventCitationsPending.add(sourceId); },
         [this](IntegerPrimaryKey sourceId) { return eventCitationsPending.remove(sourceId); },
         sourcesTab
     );
     sourcesLayout->addWidget(eventCitationsWidget);
     sourcesLayout->addStretch();
-    form->tabWidget->addTab(sourcesTab, i18n("Sources"));
+    sourcesTabIndex = form->tabWidget->addTab(sourcesTab, QString());
 
     // Media tab — only when editing an existing event.
     if (eventId.has_value() || relationId.has_value()) {
@@ -182,7 +187,12 @@ void EventEditorDialog::setupUi() {
             auto* eventMediaLabel = new QLabel(i18n("Event media"), mediaTab);
             mediaLayout->addWidget(eventMediaLabel);
             auto* eventMediaWidget = new MediaListWidget(
-                [capturedEventId] { return MediaRepository().findForEvent(capturedEventId); },
+                [this, capturedEventId] {
+                    auto media = MediaRepository().findForEvent(capturedEventId);
+                    eventMediaCount = media.size();
+                    updateTabTitles();
+                    return media;
+                },
                 [capturedEventId](IntegerPrimaryKey mediaId) {
                     return MediaRepository().attachToEvent(capturedEventId, mediaId);
                 },
@@ -199,7 +209,12 @@ void EventEditorDialog::setupUi() {
             auto* relationMediaLabel = new QLabel(i18n("Participation media"), mediaTab);
             mediaLayout->addWidget(relationMediaLabel);
             auto* relationMediaWidget = new MediaListWidget(
-                [capturedRelationId] { return MediaRepository().findForEventRelation(capturedRelationId); },
+                [this, capturedRelationId] {
+                    auto media = MediaRepository().findForEventRelation(capturedRelationId);
+                    relationMediaCount = media.size();
+                    updateTabTitles();
+                    return media;
+                },
                 [capturedRelationId](IntegerPrimaryKey mediaId) {
                     return MediaRepository().attachToEventRelation(capturedRelationId, mediaId);
                 },
@@ -212,8 +227,115 @@ void EventEditorDialog::setupUi() {
         }
 
         mediaLayout->addStretch();
-        form->tabWidget->addTab(mediaTab, i18n("Media"));
+        mediaTabIndex = form->tabWidget->addTab(mediaTab, QString());
     }
+
+    updateTabTitles();
+}
+
+void EventEditorDialog::updateWindowTitle() {
+    const auto formattedPersonId = format_id(FormattedIdentifierDelegate::PERSON, personId);
+
+    if (!eventId.has_value()) {
+        if (personName.isEmpty()) {
+            setWindowTitle(i18nc("@title:window %1 is the ID of a person", "New Event for %1", formattedPersonId));
+        } else {
+            setWindowTitle(i18nc(
+                "@title:window %1 is the name of a person, %2 their ID",
+                "New Event for %1 [%2]",
+                personName,
+                formattedPersonId
+            ));
+        }
+        return;
+    }
+
+    const auto type = EventTypes::toDisplayString(form->eventTypeComboBox->currentText());
+    const auto formattedEventId = format_id(FormattedIdentifierDelegate::EVENT, *eventId);
+    if (personName.isEmpty()) {
+        setWindowTitle(
+            i18nc("@title:window %1 is the event type, %2 the ID of the event", "Edit %1 [%2]", type, formattedEventId)
+        );
+    } else {
+        setWindowTitle(i18nc(
+            "@title:window %1 is the event type, %2 the name of a person, %3 the ID of the event",
+            "Edit %1 of %2 [%3]",
+            type,
+            personName,
+            formattedEventId
+        ));
+    }
+}
+
+void EventEditorDialog::updateTabTitles() {
+    // Called from the loaders of the list widgets, which may run before the tabs exist.
+    if (sourcesTabIndex >= 0) {
+        const auto sources = eventCitationsPending.items().size() + relationCitationsPending.items().size();
+        form->tabWidget->setTabText(
+            sourcesTabIndex,
+            i18nc("@title:tab %1 is the number of sources", "Sources (%1)", sources)
+        );
+    }
+    if (mediaTabIndex >= 0) {
+        form->tabWidget->setTabText(
+            mediaTabIndex,
+            i18nc("@title:tab %1 is the number of media items", "Media (%1)", eventMediaCount + relationMediaCount)
+        );
+    }
+}
+
+void EventEditorDialog::showOthersInvolved() {
+    QStringList others;
+    const PersonRepository personRepo;
+    for (const auto& relation: EventRepository().findRelationsForEvent(*eventId)) {
+        if (relation.id == relationId) {
+            continue;
+        }
+        const auto id = format_id(FormattedIdentifierDelegate::PERSON, relation.personId);
+        const auto otherRole = EventRoles::toDisplayString(relation.role);
+        if (const auto person = personRepo.findDisplayById(relation.personId); person) {
+            const auto name =
+                construct_display_name(person->titles, person->givenNames, person->prefix, person->surname);
+            others.append(i18nc(
+                "@info %1 is the name of a person, %2 their ID, %3 their role in the event",
+                "%1 [%2] (%3)",
+                name,
+                id,
+                otherRole
+            ));
+        } else {
+            others.append(
+                i18nc("@info %1 is the ID of a person, %2 their role in the event", "%1 (%2)", id, otherRole)
+            );
+        }
+    }
+
+    if (others.isEmpty()) {
+        form->othersHintLabel->hide();
+        return;
+    }
+    form->othersHintLabel->setHint(
+        i18nc("@info %1 is a list of people", "Also involved: %1", others.join(i18nc("@info list separator", ", ")))
+    );
+    form->othersHintLabel->show();
+}
+
+void EventEditorDialog::selectLocation(IntegerPrimaryKey locationId) {
+    for (int row = 0; row < locationsModel->rowCount(); ++row) {
+        if (const auto* location = locationsModel->itemAt(locationsModel->index(row, 0));
+            location && location->id == locationId) {
+            form->eventLocationComboBox->setCurrentIndex(row);
+            return;
+        }
+    }
+}
+
+std::optional<IntegerPrimaryKey> EventEditorDialog::selectedLocationId() const {
+    const auto row = form->eventLocationComboBox->currentIndex();
+    if (const auto* location = locationsModel->itemAt(locationsModel->index(row, 0)); location) {
+        return location->id;
+    }
+    return std::nullopt;
 }
 
 void EventEditorDialog::accept() {
@@ -224,14 +346,7 @@ void EventEditorDialog::accept() {
     auto name = form->eventNameEdit->text();
     auto note = form->noteEdit->textOrHtml();
     auto role = form->eventRoleComboBox->currentText();
-
-    const auto locationRow = form->eventLocationComboBox->currentIndex();
-    auto selectedLocationId =
-        locationRow >= 0
-            ? std::optional<IntegerPrimaryKey>(
-                  locationsModel->index(locationRow, EventEditorDialogLocationPathsModel::ID).data().toLongLong()
-              )
-            : std::nullopt;
+    auto selectedLocationId = this->selectedLocationId();
 
     const auto result = executeInTransaction([&] -> std::optional<bool> {
         EventRepository repo;
@@ -268,6 +383,9 @@ void EventEditorDialog::accept() {
         } else {
             // Existing event: update fields.
             if (!repo.updateEvent(*eventId, type, date, name, note, selectedLocationId)) {
+                return std::nullopt;
+            }
+            if (role != this->role && !repo.updateEventRelationRole(*relationId, role)) {
                 return std::nullopt;
             }
 

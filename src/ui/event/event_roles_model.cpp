@@ -12,9 +12,9 @@
 using namespace Qt::StringLiterals;
 
 EventRolesModel::EventRolesModel(QObject* parent) : DistinctStringModel(parent) {
-    this->setTable(Schema::Events::table, u"role"_s);
+    this->setTable(Schema::EventRelations::table, u"role"_s);
 
-    connectToTable<Schema::Events>(this);
+    connectToTable<Schema::EventRelations>(this);
 
     reload();
 }

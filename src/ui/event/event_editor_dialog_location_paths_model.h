@@ -11,7 +11,7 @@
 class EventEditorDialogLocationPathsModel : public ObjectTableModel<LocationDisplayEntity> {
     Q_OBJECT
 public:
-    enum Columns { ID = 0, FULL_PATH };
+    enum Columns { FULL_PATH = 0 };
     Q_ENUM(Columns);
 
     explicit EventEditorDialogLocationPathsModel(QObject* parent = nullptr);

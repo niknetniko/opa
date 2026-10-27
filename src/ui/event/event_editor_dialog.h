@@ -49,12 +49,23 @@ public Q_SLOTS:
 
 private:
     void setupUi();
+    void updateWindowTitle();
+    void updateTabTitles();
+    void showOthersInvolved();
+    void selectLocation(IntegerPrimaryKey locationId);
+    [[nodiscard]] std::optional<IntegerPrimaryKey> selectedLocationId() const;
 
     Ui::EventEditorForm* form;
     std::optional<IntegerPrimaryKey> eventId;
     IntegerPrimaryKey personId;
     QString role;
     std::optional<IntegerPrimaryKey> relationId;
+    QString personName;
+
+    int sourcesTabIndex = -1;
+    int mediaTabIndex = -1;
+    qsizetype eventMediaCount = 0;
+    qsizetype relationMediaCount = 0;
 
     EventEditorDialogLocationPathsModel* locationsModel {};
 

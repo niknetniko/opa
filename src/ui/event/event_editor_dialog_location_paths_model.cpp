@@ -11,7 +11,6 @@
 #include <KLocalizedString>
 
 EventEditorDialogLocationPathsModel::EventEditorDialogLocationPathsModel(QObject* parent) : ObjectTableModel(parent) {
-    this->setColumn(ID, i18n("ID"), &LocationDisplayEntity::id);
     this->setColumn(FULL_PATH, i18n("Location"), &LocationDisplayEntity::fullPath);
 
     this->loadAndWatch<Schema::Locations>(&LocationRepository::findAllWithPaths);
