@@ -82,8 +82,8 @@ add_library(
   dates/genealogical_date.h
   dates/genealogical_date.cpp
   dates/date_columns.h
-  dates/genealogical_date_editor_dialog.h
-  dates/genealogical_date_editor_dialog.cpp
+  ui/date/genealogical_date_editor_dialog.h
+  ui/date/genealogical_date_editor_dialog.cpp
   dates/date_parser.h
   dates/date_parser.cpp
   dates/date_formatter.h
@@ -94,10 +94,10 @@ add_library(
   dates/date_fields.cpp
   widgets/hint_label.h
   widgets/hint_label.cpp
-  widgets/year_spin_box.h
-  widgets/year_spin_box.cpp
-  widgets/genealogical_date_edit.h
-  widgets/genealogical_date_edit.cpp
+  ui/date/year_spin_box.h
+  ui/date/year_spin_box.cpp
+  ui/date/genealogical_date_edit.h
+  ui/date/genealogical_date_edit.cpp
   ui/person/detail/person_event_tab.h
   ui/person/detail/person_event_tab.cpp
   utils/read_only_proxy_model.h
@@ -256,7 +256,7 @@ kconfig_add_kcfg_files(opa-lib app/opaSettings.kcfgc)
 # ki18n_wrap_ui(opa app/settings.ui ui/person/detail/person_detail_view.ui )
 # Translate the strings of these forms through KI18n instead of Qt's tr(). The
 # macro keeps AUTOUIC away from them.
-ki18n_wrap_ui(opa-lib dates/genealogical_date_editor_dialog.ui)
+ki18n_wrap_ui(opa-lib ui/date/genealogical_date_editor_dialog.ui)
 
 target_link_libraries(
   opa-lib

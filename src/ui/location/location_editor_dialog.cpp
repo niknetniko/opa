@@ -5,6 +5,7 @@
  */
 #include "location_editor_dialog.h"
 
+#include "../date/genealogical_date_edit.h"
 #include "database/location/location_repository.h"
 #include "database/location/location_types.h"
 #include "dates/genealogical_date.h"
@@ -13,7 +14,6 @@
 #include "ui/note/note_editor_dialog.h"
 #include "ui_location_editor_dialog.h"
 #include "widgets/formatted_identifier_delegate.h"
-#include "widgets/genealogical_date_edit.h"
 
 #include <KLocalizedString>
 

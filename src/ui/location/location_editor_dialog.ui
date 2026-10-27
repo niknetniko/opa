@@ -223,7 +223,7 @@
   <customwidget>
    <class>GenealogicalDateEdit</class>
    <extends>QWidget</extends>
-   <header>widgets/genealogical_date_edit.h</header>
+   <header>ui/date/genealogical_date_edit.h</header>
   </customwidget>
   <customwidget>
    <class>KRichTextEdit</class>

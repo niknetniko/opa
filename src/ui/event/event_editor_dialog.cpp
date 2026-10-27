@@ -16,13 +16,13 @@
 #include "event_editor_dialog_types_model.h"
 #include "event_list_model.h"
 #include "event_roles_model.h"
+#include "ui/date/genealogical_date_edit.h"
 #include "ui/location/location_editor_dialog.h"
 #include "ui/media/media_list_widget.h"
 #include "ui/note/note_editor_dialog.h"
 #include "ui/source/citation_list_widget.h"
 #include "ui_event_editor_dialog.h"
 #include "widgets/formatted_identifier_delegate.h"
-#include "widgets/genealogical_date_edit.h"
 
 #include <KLocalizedString>
 #include <QComboBox>

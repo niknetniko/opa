@@ -582,7 +582,7 @@
   <customwidget>
    <class>YearSpinBox</class>
    <extends>QSpinBox</extends>
-   <header>widgets/year_spin_box.h</header>
+   <header>ui/date/year_spin_box.h</header>
   </customwidget>
  </customwidgets>
  <tabstops>

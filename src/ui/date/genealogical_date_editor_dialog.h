@@ -5,8 +5,8 @@
  */
 #pragma once
 
-#include "date_fields.h"
-#include "genealogical_date.h"
+#include "dates/date_fields.h"
+#include "dates/genealogical_date.h"
 #include "widgets/hint_label.h"
 
 #include <QDialog>

@@ -22,7 +22,7 @@ src/
                  (model_utils.h: proxy/index helpers, enum models)
   utils/         generic infrastructure and tools, no QtWidgets (enum helpers, proxies, async, keychain keys)
   widgets/       generic UI components and tools (delegates, placeholder widget)
-  dates/         GenealogicalDate, its editor, and the date column helper (date_columns.h)
+  dates/         GenealogicalDate
   ui/            base classes: reference_chooser, editor_dialog (legacy)
     <x>/         all UI for domain x: docks, tabs, views, windows, dialogs, choosers, their models
   import/ ai/    features without a domain

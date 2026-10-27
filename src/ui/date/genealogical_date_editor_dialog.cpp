@@ -5,7 +5,7 @@
  */
 #include "genealogical_date_editor_dialog.h"
 
-#include "date_formatter.h"
+#include "dates/date_formatter.h"
 #include "ui_genealogical_date_editor_dialog.h"
 
 #include <KLocalizedString>

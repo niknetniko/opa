@@ -7,11 +7,10 @@
 
 #include "dates/date_fields.h"
 #include "dates/date_formatter.h"
-#include "dates/genealogical_date_editor_dialog.h"
-#include "hint_label.h"
+#include "genealogical_date_editor_dialog.h"
+#include "widgets/hint_label.h"
 
 #include <KLocalizedString>
-#include <QHBoxLayout>
 #include <QLineEdit>
 #include <QPushButton>
 #include <QVBoxLayout>
