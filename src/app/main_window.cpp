@@ -136,80 +136,6 @@ MainWindow::MainWindow() {
     connect(this, &MainWindow::onPersonOpenedOrClosed, this, &MainWindow::syncRemoveAction);
 }
 
-void MainWindow::loadFile(const QString& filename, bool isNew) {
-    qDebug() << "Loading file..." << filename << "new?" << isNew;
-    // If there is an existing open file, close it.
-    if (!currentFile.isEmpty()) {
-        closeDatabase();
-        currentFile.clear();
-    }
-
-    clearUi();
-
-    // Save the file we will open and open it.
-    currentFile = filename;
-    recentFilesAction_->addUrl(QUrl::fromLocalFile(filename));
-    openDatabase(filename, isNew);
-    MediaService::initialize(filename);
-
-    // Configure the docks with the proper options.
-    KDDockWidgets::Config::self().setFlags(
-        KDDockWidgets::Config::Flag_NativeTitleBar | KDDockWidgets::Config::Flag_HideTitleBarWhenTabsVisible |
-        KDDockWidgets::Config::Flag_AllowReorderTabs | KDDockWidgets::Config::Flag_TabsHaveCloseButton |
-        KDDockWidgets::Config::Flag_CloseOnlyCurrentTab | KDDockWidgets::Config::Flag_AlwaysShowTabs |
-        KDDockWidgets::Config::Flag_ShowButtonsOnTabBarIfTitleBarHidden
-    );
-
-    auto* dockContainer = new KDDockWidgets::QtWidgets::MainWindow(QStringLiteral("MyMainWindow"), {}, this);
-    auto* placeholderWidget = new KDDockPlaceholderWidget;
-    placeholderWidget->setDockContainer(dockContainer);
-    placeholderWidget->setPlaceholder(new PersonPlaceholderWidget);
-    setCentralWidget(placeholderWidget);
-
-    auto* personListDock = new PersonListDock;
-    dockContainer->addDockWidget(personListDock, KDDockWidgets::Location_OnRight);
-    connect(personListDock, &PersonListDock::handlePersonSelected, this, &MainWindow::openOrSelectPerson);
-    syncActions();
-}
-
-void MainWindow::clearUi() {
-    // Remove the main widget.
-    auto* oldCentralWidget = takeCentralWidget();
-    if (oldCentralWidget != nullptr) {
-        oldCentralWidget->deleteLater();
-    }
-}
-
-void MainWindow::syncActions() {
-    const QList fileActions = {
-        manageLocations_,
-        addNewPersonAction_,
-        addNewSourceAction_,
-        showPeopleListAction_,
-        showSourcesListAction_,
-        showMediaListAction_,
-        showFamiliesListAction_,
-        importAction_,
-    };
-    for (auto* manageAction: fileActions) {
-        manageAction->setEnabled(!currentFile.isEmpty());
-    }
-    closeAction_->setEnabled(!currentFile.isEmpty());
-
-    if (currentFile.isEmpty()) {
-        setWindowTitle(QStringLiteral("opa"));
-    } else {
-        setWindowTitle(QStringLiteral("%1 - opa").arg(currentFile));
-    }
-    syncRemoveAction();
-}
-
-KDDockWidgets::QtWidgets::MainWindow* MainWindow::getMainDockHost() const {
-    const auto* placeholder = qobject_cast<KDDockPlaceholderWidget*>(centralWidget());
-    Q_ASSERT(placeholder != nullptr);
-    return placeholder->getDockContainer();
-}
-
 KRecentFilesAction* MainWindow::recentFilesAction() const {
     return recentFilesAction_;
 }
@@ -247,6 +173,7 @@ void MainWindow::openFile() {
         loadFile(fileNameFromDialog);
     }
 }
+
 void MainWindow::openUrl(const QUrl& url) {
     qDebug() << "Opening url" << url;
     loadFile(url.toLocalFile());
@@ -258,26 +185,6 @@ void MainWindow::closeFile() {
     currentFile.clear();
     this->showWelcomeScreen();
 }
-
-void MainWindow::settingsConfigure() {
-    if (KConfigDialog::showDialog(QStringLiteral("settings"))) {
-        return;
-    }
-
-    auto* dialog = new KConfigDialog(this, QStringLiteral("settings"), opaSettings::self());
-    auto* generalSettingsPage = new QWidget;
-    m_settings = new Ui::Settings();
-    m_settings->setupUi(generalSettingsPage);
-    dialog->addPage(generalSettingsPage, i18nc("@title:tab", "General"), QStringLiteral("package_setting"));
-
-    auto* aiWidget = new AiSettingsWidget;
-    dialog->addPage(aiWidget, i18n("AI"), QStringLiteral("tools-wizard"));
-    connect(dialog, &KConfigDialog::settingsChanged, aiWidget, &AiSettingsWidget::saveApiKey);
-
-    dialog->setAttribute(Qt::WA_DeleteOnClose);
-    dialog->show();
-}
-
 
 void MainWindow::openOrSelectPerson(IntegerPrimaryKey personId) {
     // First, check if we already have a tab for the person in question.
@@ -312,16 +219,24 @@ void MainWindow::openOrSelectPerson(IntegerPrimaryKey personId) {
     Q_EMIT onPersonOpenedOrClosed();
 }
 
-PersonDock* MainWindow::findDockFor(IntegerPrimaryKey personId) const {
-    auto dockWidgets = findChildren<PersonDock*>();
-    for (auto* personDock: std::as_const(dockWidgets)) {
-        if (personDock->personId == personId) {
-            return personDock;
-        }
+void MainWindow::settingsConfigure() {
+    if (KConfigDialog::showDialog(QStringLiteral("settings"))) {
+        return;
     }
-    return nullptr;
-}
 
+    auto* dialog = new KConfigDialog(this, QStringLiteral("settings"), opaSettings::self());
+    auto* generalSettingsPage = new QWidget;
+    m_settings = new Ui::Settings();
+    m_settings->setupUi(generalSettingsPage);
+    dialog->addPage(generalSettingsPage, i18nc("@title:tab", "General"), QStringLiteral("package_setting"));
+
+    auto* aiWidget = new AiSettingsWidget;
+    dialog->addPage(aiWidget, i18n("AI"), QStringLiteral("tools-wizard"));
+    connect(dialog, &KConfigDialog::settingsChanged, aiWidget, &AiSettingsWidget::saveApiKey);
+
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->show();
+}
 void MainWindow::openLocationManager() const {
     auto* window = new LocationManagementWindow;
     window->setAttribute(Qt::WA_DeleteOnClose);
@@ -343,6 +258,7 @@ void MainWindow::syncRemoveAction() const {
     // Check if we have an open person, or else disable the action.
     removePersonAction_->setEnabled(!currentFile.isEmpty() && findChildren<PersonDock*>().count() > 0);
 }
+
 
 void MainWindow::onOpenNewPersonEditor() {
     auto* dialog = new PersonCreateDialog(this);
@@ -509,4 +425,88 @@ void MainWindow::importData() {
     if (wizard.exec() == QDialog::Accepted) {
         qDebug() << "Import accepted";
     }
+}
+
+PersonDock* MainWindow::findDockFor(IntegerPrimaryKey personId) const {
+    auto dockWidgets = findChildren<PersonDock*>();
+    for (auto* personDock: std::as_const(dockWidgets)) {
+        if (personDock->personId == personId) {
+            return personDock;
+        }
+    }
+    return nullptr;
+}
+
+void MainWindow::loadFile(const QString& filename, bool isNew) {
+    qDebug() << "Loading file..." << filename << "new?" << isNew;
+    // If there is an existing open file, close it.
+    if (!currentFile.isEmpty()) {
+        closeDatabase();
+        currentFile.clear();
+    }
+
+    clearUi();
+
+    // Save the file we will open and open it.
+    currentFile = filename;
+    recentFilesAction_->addUrl(QUrl::fromLocalFile(filename));
+    openDatabase(filename, isNew);
+    MediaService::initialize(filename);
+
+    // Configure the docks with the proper options.
+    KDDockWidgets::Config::self().setFlags(
+        KDDockWidgets::Config::Flag_NativeTitleBar | KDDockWidgets::Config::Flag_HideTitleBarWhenTabsVisible |
+        KDDockWidgets::Config::Flag_AllowReorderTabs | KDDockWidgets::Config::Flag_TabsHaveCloseButton |
+        KDDockWidgets::Config::Flag_CloseOnlyCurrentTab | KDDockWidgets::Config::Flag_AlwaysShowTabs |
+        KDDockWidgets::Config::Flag_ShowButtonsOnTabBarIfTitleBarHidden
+    );
+
+    auto* dockContainer = new KDDockWidgets::QtWidgets::MainWindow(QStringLiteral("MyMainWindow"), {}, this);
+    auto* placeholderWidget = new KDDockPlaceholderWidget;
+    placeholderWidget->setDockContainer(dockContainer);
+    placeholderWidget->setPlaceholder(new PersonPlaceholderWidget);
+    setCentralWidget(placeholderWidget);
+
+    auto* personListDock = new PersonListDock;
+    dockContainer->addDockWidget(personListDock, KDDockWidgets::Location_OnRight);
+    connect(personListDock, &PersonListDock::handlePersonSelected, this, &MainWindow::openOrSelectPerson);
+    syncActions();
+}
+
+void MainWindow::clearUi() {
+    // Remove the main widget.
+    auto* oldCentralWidget = takeCentralWidget();
+    if (oldCentralWidget != nullptr) {
+        oldCentralWidget->deleteLater();
+    }
+}
+
+void MainWindow::syncActions() {
+    const QList fileActions = {
+        manageLocations_,
+        addNewPersonAction_,
+        addNewSourceAction_,
+        showPeopleListAction_,
+        showSourcesListAction_,
+        showMediaListAction_,
+        showFamiliesListAction_,
+        importAction_,
+    };
+    for (auto* manageAction: fileActions) {
+        manageAction->setEnabled(!currentFile.isEmpty());
+    }
+    closeAction_->setEnabled(!currentFile.isEmpty());
+
+    if (currentFile.isEmpty()) {
+        setWindowTitle(QStringLiteral("opa"));
+    } else {
+        setWindowTitle(QStringLiteral("%1 - opa").arg(currentFile));
+    }
+    syncRemoveAction();
+}
+
+KDDockWidgets::QtWidgets::MainWindow* MainWindow::getMainDockHost() const {
+    const auto* placeholder = qobject_cast<KDDockPlaceholderWidget*>(centralWidget());
+    Q_ASSERT(placeholder != nullptr);
+    return placeholder->getDockContainer();
 }

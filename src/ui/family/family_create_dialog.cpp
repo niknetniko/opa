@@ -92,6 +92,130 @@ FamilyCreateDialog::~FamilyCreateDialog() {
     delete form;
 }
 
+void FamilyCreateDialog::accept() {
+    const auto result = executeInTransaction([&] -> std::optional<bool> {
+        if (!saveNewFamily()) {
+            return std::nullopt;
+        }
+        return true;
+    });
+
+    if (result) {
+        QDialog::accept();
+    } else {
+        qWarning() << "Something went wrong while saving a family.";
+    }
+}
+
+void FamilyCreateDialog::reject() {
+    if (data.hasNewBirthEvent) {
+        Q_ASSERT(data.birthEventId.isValid());
+        const auto birthEventId = data.birthEventId.toLongLong();
+
+        const EventRepository repo;
+        // Delete all relations for this birth event, then delete the event itself.
+        const auto relations = repo.findRelationsForEvent(birthEventId);
+        for (const auto& relation: relations) {
+            if (!repo.deleteEventRelation(relation.id)) {
+                qWarning() << "Could not remove birth event relation" << relation.id;
+            }
+        }
+
+        if (!repo.deleteEvent(birthEventId)) {
+            qWarning() << "Could not remove birth event";
+        }
+    }
+
+    QDialog::reject();
+}
+
+void FamilyCreateDialog::onSelectExistingMother() {
+    const auto motherId = PersonChooser::selectPerson(this);
+    if (motherId.isValid()) {
+        setMother(motherId.toLongLong());
+    }
+}
+
+void FamilyCreateDialog::onSelectExistingFather() {
+    const auto fatherId = PersonChooser::selectPerson(this);
+    if (fatherId.isValid()) {
+        setFather(fatherId.toLongLong());
+    }
+}
+
+void FamilyCreateDialog::onSelectNewMother() {
+    PersonCreateDialog addDialog(this);
+    addDialog.exec();
+
+    if (addDialog.addedPersonId.isValid()) {
+        setMother(addDialog.addedPersonId.toLongLong());
+    }
+}
+
+void FamilyCreateDialog::onSelectNewFather() {
+    PersonCreateDialog addDialog(this);
+    addDialog.exec();
+
+    if (addDialog.addedPersonId.isValid()) {
+        setFather(addDialog.addedPersonId.toLongLong());
+    }
+}
+void FamilyCreateDialog::setMother(const QVariant& motherId) {
+    if (!motherId.isValid()) {
+        return;
+    }
+    form->motherRelation->setEnabled(true);
+    data.motherId = motherId;
+
+    auto* motherDetailsModel = new FamilyCreateDialogPersonModel(motherId.toLongLong(), this);
+    motherIdMapper->setModel(motherDetailsModel);
+    motherIdMapper->addMapping(form->motherId, FamilyCreateDialogPersonModel::ID, "text");
+    motherIdMapper->setItemDelegate(new FormattedIdentifierDelegate(this, FormattedIdentifierDelegate::PERSON));
+    motherIdMapper->toFirst();
+
+    motherNameMapper->setModel(motherDetailsModel);
+    motherNameMapper->addMapping(form->motherName, FamilyCreateDialogPersonModel::DISPLAY_NAME, "text");
+    motherNameMapper->toFirst();
+
+    // TODO: replace by just querying
+    // auto* birthEvent = new PersonDetailViewBirthModel(motherId.toLongLong(), this);
+    // motherBirthMapper->setModel(birthEvent);
+    // motherBirthMapper->addMapping(form->motherBirth, PersonDetailViewBirthModel::DATE, "text");
+    // motherBirthMapper->toFirst();
+
+    setParentRelationIfPossible();
+}
+
+void FamilyCreateDialog::setFather(const QVariant& fatherId) {
+    if (!fatherId.isValid()) {
+        return;
+    }
+    form->fatherRelation->setEnabled(true);
+    data.fatherId = fatherId;
+
+    auto* fatherDetailsModel = new FamilyCreateDialogPersonModel(fatherId.toLongLong(), this);
+    fatherIdMapper->setModel(fatherDetailsModel);
+    fatherIdMapper->addMapping(form->fatherId, FamilyCreateDialogPersonModel::ID, "text");
+    fatherIdMapper->setItemDelegate(new FormattedIdentifierDelegate(this, FormattedIdentifierDelegate::PERSON));
+    fatherIdMapper->toFirst();
+
+    fatherNameMapper->setModel(fatherDetailsModel);
+    fatherNameMapper->addMapping(form->fatherName, FamilyCreateDialogPersonModel::DISPLAY_NAME, "text");
+    fatherNameMapper->toFirst();
+
+    // TODO: replace by just querying
+    // auto* birthEvent = new PersonDetailViewBirthModel(fatherId.toLongLong(), this);
+    // fatherBirthMapper->setModel(birthEvent);
+    // fatherBirthMapper->addMapping(form->fatherBirth, PersonDetailViewBirthModel::DATE, "text");
+    // fatherBirthMapper->toFirst();
+
+    setParentRelationIfPossible();
+}
+
+void FamilyCreateDialog::setParentRelationIfPossible() const {
+    form->parentRelationRole->setEnabled(data.motherId.isValid() && data.fatherId.isValid());
+}
+
 bool FamilyCreateDialog::saveNewFamily() const {
     // TODO: allow linking parents without adding a new marriage.
     // Issue URL: https://github.com/niknetniko/opa/issues/63
@@ -166,128 +290,4 @@ bool FamilyCreateDialog::saveNewFamily() const {
     }
 
     return true;
-}
-
-void FamilyCreateDialog::accept() {
-    const auto result = executeInTransaction([&] -> std::optional<bool> {
-        if (!saveNewFamily()) {
-            return std::nullopt;
-        }
-        return true;
-    });
-
-    if (result) {
-        QDialog::accept();
-    } else {
-        qWarning() << "Something went wrong while saving a family.";
-    }
-}
-
-void FamilyCreateDialog::reject() {
-    if (data.hasNewBirthEvent) {
-        Q_ASSERT(data.birthEventId.isValid());
-        const auto birthEventId = data.birthEventId.toLongLong();
-
-        const EventRepository repo;
-        // Delete all relations for this birth event, then delete the event itself.
-        const auto relations = repo.findRelationsForEvent(birthEventId);
-        for (const auto& relation: relations) {
-            if (!repo.deleteEventRelation(relation.id)) {
-                qWarning() << "Could not remove birth event relation" << relation.id;
-            }
-        }
-
-        if (!repo.deleteEvent(birthEventId)) {
-            qWarning() << "Could not remove birth event";
-        }
-    }
-
-    QDialog::reject();
-}
-
-void FamilyCreateDialog::onSelectExistingMother() {
-    const auto motherId = PersonChooser::selectPerson(this);
-    if (motherId.isValid()) {
-        setMother(motherId.toLongLong());
-    }
-}
-
-void FamilyCreateDialog::onSelectExistingFather() {
-    const auto fatherId = PersonChooser::selectPerson(this);
-    if (fatherId.isValid()) {
-        setFather(fatherId.toLongLong());
-    }
-}
-
-void FamilyCreateDialog::onSelectNewMother() {
-    PersonCreateDialog addDialog(this);
-    addDialog.exec();
-
-    if (addDialog.addedPersonId.isValid()) {
-        setMother(addDialog.addedPersonId.toLongLong());
-    }
-}
-void FamilyCreateDialog::onSelectNewFather() {
-    PersonCreateDialog addDialog(this);
-    addDialog.exec();
-
-    if (addDialog.addedPersonId.isValid()) {
-        setFather(addDialog.addedPersonId.toLongLong());
-    }
-}
-
-void FamilyCreateDialog::setMother(const QVariant& motherId) {
-    if (!motherId.isValid()) {
-        return;
-    }
-    form->motherRelation->setEnabled(true);
-    data.motherId = motherId;
-
-    auto* motherDetailsModel = new FamilyCreateDialogPersonModel(motherId.toLongLong(), this);
-    motherIdMapper->setModel(motherDetailsModel);
-    motherIdMapper->addMapping(form->motherId, FamilyCreateDialogPersonModel::ID, "text");
-    motherIdMapper->setItemDelegate(new FormattedIdentifierDelegate(this, FormattedIdentifierDelegate::PERSON));
-    motherIdMapper->toFirst();
-
-    motherNameMapper->setModel(motherDetailsModel);
-    motherNameMapper->addMapping(form->motherName, FamilyCreateDialogPersonModel::DISPLAY_NAME, "text");
-    motherNameMapper->toFirst();
-
-    // TODO: replace by just querying
-    // auto* birthEvent = new PersonDetailViewBirthModel(motherId.toLongLong(), this);
-    // motherBirthMapper->setModel(birthEvent);
-    // motherBirthMapper->addMapping(form->motherBirth, PersonDetailViewBirthModel::DATE, "text");
-    // motherBirthMapper->toFirst();
-
-    setParentRelationIfPossible();
-}
-
-void FamilyCreateDialog::setFather(const QVariant& fatherId) {
-    if (!fatherId.isValid()) {
-        return;
-    }
-    form->fatherRelation->setEnabled(true);
-    data.fatherId = fatherId;
-
-    auto* fatherDetailsModel = new FamilyCreateDialogPersonModel(fatherId.toLongLong(), this);
-    fatherIdMapper->setModel(fatherDetailsModel);
-    fatherIdMapper->addMapping(form->fatherId, FamilyCreateDialogPersonModel::ID, "text");
-    fatherIdMapper->setItemDelegate(new FormattedIdentifierDelegate(this, FormattedIdentifierDelegate::PERSON));
-    fatherIdMapper->toFirst();
-
-    fatherNameMapper->setModel(fatherDetailsModel);
-    fatherNameMapper->addMapping(form->fatherName, FamilyCreateDialogPersonModel::DISPLAY_NAME, "text");
-    fatherNameMapper->toFirst();
-
-    // TODO: replace by just querying
-    // auto* birthEvent = new PersonDetailViewBirthModel(fatherId.toLongLong(), this);
-    // fatherBirthMapper->setModel(birthEvent);
-    // fatherBirthMapper->addMapping(form->fatherBirth, PersonDetailViewBirthModel::DATE, "text");
-    // fatherBirthMapper->toFirst();
-
-    setParentRelationIfPossible();
-}
-
-void FamilyCreateDialog::setParentRelationIfPossible() const {
-    form->parentRelationRole->setEnabled(data.motherId.isValid() && data.fatherId.isValid());
 }

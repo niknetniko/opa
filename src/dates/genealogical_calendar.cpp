@@ -11,6 +11,11 @@
 
 #include <QDate>
 
+int GenealogicalCalendar::NewYear::calendarYear(const int writtenYear, const int month, const int day) const {
+    // Days before the new-year day belong to the next year counted from 1 January.
+    return std::pair(month, day) < std::pair(this->month, this->day) ? writtenYear + 1 : writtenYear;
+}
+
 const GenealogicalCalendar& GenealogicalCalendar::get(const System system) {
     static const QtCalendarWrapper gregorian(QCalendar::System::Gregorian);
     static const QtCalendarWrapper julian(QCalendar::System::Julian);
@@ -25,11 +30,6 @@ const GenealogicalCalendar& GenealogicalCalendar::get(const System system) {
             return french;
     }
     Q_UNREACHABLE();
-}
-
-int GenealogicalCalendar::NewYear::calendarYear(const int writtenYear, const int month, const int day) const {
-    // Days before the new-year day belong to the next year counted from 1 January.
-    return std::pair(month, day) < std::pair(this->month, this->day) ? writtenYear + 1 : writtenYear;
 }
 
 QDate GenealogicalCalendar::dateFromParts(int year, int month, int day, std::optional<NewYear> newYear) const {

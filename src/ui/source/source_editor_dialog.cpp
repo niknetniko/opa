@@ -104,6 +104,19 @@ SourceEditorDialog::SourceEditorDialog(std::optional<IntegerPrimaryKey> sourceId
     );
 }
 
+QVariant SourceEditorDialog::showDialogForNewSource(QWidget* parent) {
+    auto* dialog = new SourceEditorDialog(std::nullopt, parent);
+    if (dialog->exec() != Accepted || !dialog->sourceId) {
+        return {};
+    }
+    return QVariant::fromValue(*dialog->sourceId);
+}
+
+void SourceEditorDialog::showDialogForExistingSource(IntegerPrimaryKey sourceId, QWidget* parent) {
+    auto* dialog = new SourceEditorDialog(sourceId, parent);
+    dialog->show();
+}
+
 void SourceEditorDialog::accept() {
     const SourceRepository repo;
 
@@ -127,19 +140,6 @@ void SourceEditorDialog::accept() {
     }
 
     QDialog::accept();
-}
-
-QVariant SourceEditorDialog::showDialogForNewSource(QWidget* parent) {
-    auto* dialog = new SourceEditorDialog(std::nullopt, parent);
-    if (dialog->exec() != Accepted || !dialog->sourceId) {
-        return {};
-    }
-    return QVariant::fromValue(*dialog->sourceId);
-}
-
-void SourceEditorDialog::showDialogForExistingSource(IntegerPrimaryKey sourceId, QWidget* parent) {
-    auto* dialog = new SourceEditorDialog(sourceId, parent);
-    dialog->show();
 }
 
 void SourceEditorDialog::editNoteWithEditor() {
@@ -226,6 +226,29 @@ void SourceEditorDialog::onExtractClicked() {
         .onFailed(this, [this](const std::exception& e) { onAiFailed(QString::fromStdString(e.what())); });
 }
 
+void SourceEditorDialog::onUseSuggestedParent() {
+    if (!parentSuggestionMatches.isEmpty()) {
+        parentId = parentSuggestionMatches.first().id;
+        updateParentDisplay();
+    }
+    hideParentSuggestion();
+}
+
+void SourceEditorDialog::onPickDifferentParent() {
+    hideParentSuggestion();
+    selectExistingSourceAsParent();
+}
+
+void SourceEditorDialog::onCreateSuggestedParent() {
+    hideParentSuggestion();
+    auto* dialog = new SourceEditorDialog(std::nullopt, this);
+    dialog->form->sourcetTitleEdit->setText(suggestedParentName);
+    if (dialog->exec() == Accepted && dialog->sourceId.has_value()) {
+        parentId = dialog->sourceId;
+        updateParentDisplay();
+    }
+}
+
 void SourceEditorDialog::onAiResponse(const QString& response) {
     form->extractButton->setEnabled(true);
 
@@ -307,29 +330,6 @@ void SourceEditorDialog::showParentSuggestion() {
 
 void SourceEditorDialog::hideParentSuggestion() {
     form->parentSuggestionFrame->setVisible(false);
-}
-
-void SourceEditorDialog::onUseSuggestedParent() {
-    if (!parentSuggestionMatches.isEmpty()) {
-        parentId = parentSuggestionMatches.first().id;
-        updateParentDisplay();
-    }
-    hideParentSuggestion();
-}
-
-void SourceEditorDialog::onPickDifferentParent() {
-    hideParentSuggestion();
-    selectExistingSourceAsParent();
-}
-
-void SourceEditorDialog::onCreateSuggestedParent() {
-    hideParentSuggestion();
-    auto* dialog = new SourceEditorDialog(std::nullopt, this);
-    dialog->form->sourcetTitleEdit->setText(suggestedParentName);
-    if (dialog->exec() == Accepted && dialog->sourceId.has_value()) {
-        parentId = dialog->sourceId;
-        updateParentDisplay();
-    }
 }
 
 void SourceEditorDialog::clearFieldSuggestions() {

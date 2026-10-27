@@ -57,6 +57,20 @@ NameEditorDialog::NameEditorDialog(IntegerPrimaryKey nameId, bool newRow, QWidge
     connect(form->noteEditButton, &QPushButton::clicked, this, &NameEditorDialog::editNoteWithEditor);
 }
 
+NameEditorDialog::~NameEditorDialog() {
+    delete form;
+}
+
+void NameEditorDialog::showDialogForNewName(IntegerPrimaryKey nameId, QWidget* parent) {
+    auto* editorWindow = new NameEditorDialog(nameId, true, parent);
+    editorWindow->show();
+}
+
+void NameEditorDialog::showDialogForExistingName(IntegerPrimaryKey nameId, QWidget* parent) {
+    auto* editorWindow = new NameEditorDialog(nameId, false, parent);
+    editorWindow->show();
+}
+
 void NameEditorDialog::accept() {
     const NameRepository nameRepo;
     const bool ok = nameRepo.updateName(
@@ -77,6 +91,14 @@ void NameEditorDialog::accept() {
     AbstractEditorDialog::accept();
 }
 
+void NameEditorDialog::editNoteWithEditor() {
+    const auto currentText = form->noteEdit->textOrHtml();
+
+    if (const auto note = NoteEditorDialog::editText(currentText, i18n("Edit note"), this); !note.isEmpty()) {
+        form->noteEdit->setTextOrHtml(note);
+    }
+}
+
 void NameEditorDialog::revert() {
     if (isNewItem) {
         const NameRepository nameRepo;
@@ -86,26 +108,4 @@ void NameEditorDialog::revert() {
         }
         nameId = -1;
     }
-}
-
-void NameEditorDialog::editNoteWithEditor() {
-    const auto currentText = form->noteEdit->textOrHtml();
-
-    if (const auto note = NoteEditorDialog::editText(currentText, i18n("Edit note"), this); !note.isEmpty()) {
-        form->noteEdit->setTextOrHtml(note);
-    }
-}
-
-NameEditorDialog::~NameEditorDialog() {
-    delete form;
-}
-
-void NameEditorDialog::showDialogForNewName(IntegerPrimaryKey nameId, QWidget* parent) {
-    auto* editorWindow = new NameEditorDialog(nameId, true, parent);
-    editorWindow->show();
-}
-
-void NameEditorDialog::showDialogForExistingName(IntegerPrimaryKey nameId, QWidget* parent) {
-    auto* editorWindow = new NameEditorDialog(nameId, false, parent);
-    editorWindow->show();
 }

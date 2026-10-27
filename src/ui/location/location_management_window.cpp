@@ -97,14 +97,6 @@ void LocationManagementWindow::onSelectionChanged(
     deleteAction->setEnabled(hasSelection);
 }
 
-IntegerPrimaryKey LocationManagementWindow::selectedLocationId() const {
-    const auto indexes = treeView->selectionModel()->selectedRows(LocationTreeModel::ID);
-    if (indexes.isEmpty()) {
-        return -1;
-    }
-    return indexes.first().data(Qt::EditRole).value<IntegerPrimaryKey>();
-}
-
 void LocationManagementWindow::addRootLocation() {
     LocationEditorDialog::showDialogForNewLocation(std::nullopt, this);
 }
@@ -162,4 +154,12 @@ void LocationManagementWindow::deleteSelectedLocation() {
     if (result == QMessageBox::Yes && !repo.deleteLocation(id)) {
         QMessageBox::critical(this, i18n("Delete failed"), i18n("Could not delete the location. Please try again."));
     }
+}
+
+IntegerPrimaryKey LocationManagementWindow::selectedLocationId() const {
+    const auto indexes = treeView->selectionModel()->selectedRows(LocationTreeModel::ID);
+    if (indexes.isEmpty()) {
+        return -1;
+    }
+    return indexes.first().data(Qt::EditRole).value<IntegerPrimaryKey>();
 }

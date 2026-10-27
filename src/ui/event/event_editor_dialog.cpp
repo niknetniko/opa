@@ -101,6 +101,107 @@ EventEditorDialog::EventEditorDialog(
     updateWindowTitle();
 }
 
+void EventEditorDialog::showDialogForNewEvent(IntegerPrimaryKey personId, QWidget* parent) {
+    auto* dialog = new EventEditorDialog(personId, parent);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->show();
+}
+
+void EventEditorDialog::showDialogForExistingEvent(
+    IntegerPrimaryKey eventId,
+    const QString& role,
+    IntegerPrimaryKey relationId,
+    IntegerPrimaryKey personId,
+    QWidget* parent
+) {
+    auto* dialog = new EventEditorDialog(eventId, role, relationId, personId, parent);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->show();
+}
+
+void EventEditorDialog::accept() {
+    // Collect values from widgets before the transaction.
+    auto type = form->eventTypeComboBox->currentText();
+
+    auto date = form->eventDateEdit->date().toDatabaseFormat();
+    auto name = form->eventNameEdit->text();
+    auto note = form->noteEdit->textOrHtml();
+    auto role = form->eventRoleComboBox->currentText();
+    auto selectedLocationId = this->selectedLocationId();
+
+    // Only assigned to the dialog once the transaction succeeded, so a retry after a rollback starts over.
+    auto savedEventId = eventId;
+    auto savedRelationId = relationId;
+
+    const auto result = executeInTransaction([&] -> std::optional<bool> {
+        EventRepository repo;
+
+        if (!savedEventId.has_value()) {
+            // New event: create everything.
+            // TODO: allow assigning the new event to a family (family_id) so that marriage and
+            // birth events created here participate in explicit family grouping.
+            // Issue URL: https://github.com/niknetniko/opa/issues/62
+            const auto newEventId = repo.insertFullEvent(type, date, name, note, personId, role, selectedLocationId);
+            if (!newEventId) {
+                return std::nullopt;
+            }
+
+            // Look up the relation id for the just-created relation.
+            const auto relations = repo.findRelationsForEvent(*newEventId);
+            if (relations.isEmpty()) {
+                return std::nullopt;
+            }
+            savedEventId = newEventId;
+            savedRelationId = relations.first().id;
+        } else {
+            // Existing event: update fields.
+            if (!repo.updateEvent(*savedEventId, type, date, name, note, selectedLocationId)) {
+                return std::nullopt;
+            }
+            if (role != this->role && !repo.updateEventRelationRole(*savedRelationId, role)) {
+                return std::nullopt;
+            }
+        }
+
+        const auto citationsSaved =
+            eventCitationsPending.commit(
+                [&](SourceEntity& source) { return repo.addEventCitation(*savedEventId, source.id); },
+                [&](const SourceEntity& source) { return repo.removeEventCitation(*savedEventId, source.id); }
+            ) &&
+            relationCitationsPending.commit(
+                [&](SourceEntity& source) { return repo.addEventRelationCitation(*savedRelationId, source.id); },
+                [&](const SourceEntity& source) {
+                    return repo.removeEventRelationCitation(*savedRelationId, source.id);
+                }
+            );
+        if (!citationsSaved) {
+            return std::nullopt;
+        }
+
+        return true;
+    });
+
+    if (result) {
+        eventId = savedEventId;
+        relationId = savedRelationId;
+        QDialog::accept();
+    } else {
+        qWarning() << "Failed to save event for person" << personId;
+        QMessageBox::critical(this, i18n("Save failed"), i18n("Could not save the event. Please try again."));
+    }
+}
+
+void EventEditorDialog::reject() {
+    QDialog::reject();
+}
+
+void EventEditorDialog::editNoteWithEditor() {
+    const auto currentText = form->noteEdit->textOrHtml();
+    if (const auto note = NoteEditorDialog::editText(currentText, i18n("Edit note"), this); !note.isEmpty()) {
+        form->noteEdit->setTextOrHtml(note);
+    }
+}
+
 void EventEditorDialog::setupUi() {
     form->setupUi(this);
 
@@ -339,105 +440,4 @@ std::optional<IntegerPrimaryKey> EventEditorDialog::selectedLocationId() const {
         return location->id;
     }
     return std::nullopt;
-}
-
-void EventEditorDialog::accept() {
-    // Collect values from widgets before the transaction.
-    auto type = form->eventTypeComboBox->currentText();
-
-    auto date = form->eventDateEdit->date().toDatabaseFormat();
-    auto name = form->eventNameEdit->text();
-    auto note = form->noteEdit->textOrHtml();
-    auto role = form->eventRoleComboBox->currentText();
-    auto selectedLocationId = this->selectedLocationId();
-
-    // Only assigned to the dialog once the transaction succeeded, so a retry after a rollback starts over.
-    auto savedEventId = eventId;
-    auto savedRelationId = relationId;
-
-    const auto result = executeInTransaction([&] -> std::optional<bool> {
-        EventRepository repo;
-
-        if (!savedEventId.has_value()) {
-            // New event: create everything.
-            // TODO: allow assigning the new event to a family (family_id) so that marriage and
-            // birth events created here participate in explicit family grouping.
-            // Issue URL: https://github.com/niknetniko/opa/issues/62
-            const auto newEventId = repo.insertFullEvent(type, date, name, note, personId, role, selectedLocationId);
-            if (!newEventId) {
-                return std::nullopt;
-            }
-
-            // Look up the relation id for the just-created relation.
-            const auto relations = repo.findRelationsForEvent(*newEventId);
-            if (relations.isEmpty()) {
-                return std::nullopt;
-            }
-            savedEventId = newEventId;
-            savedRelationId = relations.first().id;
-        } else {
-            // Existing event: update fields.
-            if (!repo.updateEvent(*savedEventId, type, date, name, note, selectedLocationId)) {
-                return std::nullopt;
-            }
-            if (role != this->role && !repo.updateEventRelationRole(*savedRelationId, role)) {
-                return std::nullopt;
-            }
-        }
-
-        const auto citationsSaved =
-            eventCitationsPending.commit(
-                [&](SourceEntity& source) { return repo.addEventCitation(*savedEventId, source.id); },
-                [&](const SourceEntity& source) { return repo.removeEventCitation(*savedEventId, source.id); }
-            ) &&
-            relationCitationsPending.commit(
-                [&](SourceEntity& source) { return repo.addEventRelationCitation(*savedRelationId, source.id); },
-                [&](const SourceEntity& source) {
-                    return repo.removeEventRelationCitation(*savedRelationId, source.id);
-                }
-            );
-        if (!citationsSaved) {
-            return std::nullopt;
-        }
-
-        return true;
-    });
-
-    if (result) {
-        eventId = savedEventId;
-        relationId = savedRelationId;
-        QDialog::accept();
-    } else {
-        qWarning() << "Failed to save event for person" << personId;
-        QMessageBox::critical(this, i18n("Save failed"), i18n("Could not save the event. Please try again."));
-    }
-}
-
-void EventEditorDialog::reject() {
-    QDialog::reject();
-}
-
-void EventEditorDialog::showDialogForNewEvent(IntegerPrimaryKey personId, QWidget* parent) {
-    auto* dialog = new EventEditorDialog(personId, parent);
-    dialog->setAttribute(Qt::WA_DeleteOnClose);
-    dialog->show();
-}
-
-void EventEditorDialog::showDialogForExistingEvent(
-    IntegerPrimaryKey eventId,
-    const QString& role,
-    IntegerPrimaryKey relationId,
-    IntegerPrimaryKey personId,
-    QWidget* parent
-) {
-    auto* dialog = new EventEditorDialog(eventId, role, relationId, personId, parent);
-    dialog->setAttribute(Qt::WA_DeleteOnClose);
-    dialog->show();
-}
-
-void EventEditorDialog::editNoteWithEditor() {
-    const auto currentText = form->noteEdit->textOrHtml();
-    if (const auto note = NoteEditorDialog::editText(currentText, i18n("Edit note"), this); !note.isEmpty()) {
-        form->noteEdit->setTextOrHtml(note);
-    }
 }

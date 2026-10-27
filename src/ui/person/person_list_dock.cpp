@@ -16,13 +16,6 @@
 #include <QSortFilterProxyModel>
 #include <QVBoxLayout>
 
-PersonListDock::PersonListDock() : DockWidget(QStringLiteral("People"), KDDockWidgets::DockWidgetOption_DeleteOnClose) {
-    auto* tableView = new PersonListWidget(this);
-    setWidget(tableView);
-
-    connect(tableView, &PersonListWidget::handlePersonSelected, this, &PersonListDock::handlePersonSelected);
-}
-
 PersonListWidget::PersonListWidget(QWidget* parent) : QWidget(parent) {
     auto* baseModel = new PersonDisplayModel(this);
 
@@ -76,4 +69,11 @@ void PersonListWidget::handleSelectedNewRow(const QItemSelection& selected) {
     // Get the ID of the person we want.
     const auto personId = getIdFromSelection(selected, tableView->model(), PersonDisplayModel::ID);
     Q_EMIT handlePersonSelected(personId);
+}
+
+PersonListDock::PersonListDock() : DockWidget(QStringLiteral("People"), KDDockWidgets::DockWidgetOption_DeleteOnClose) {
+    auto* tableView = new PersonListWidget(this);
+    setWidget(tableView);
+
+    connect(tableView, &PersonListWidget::handlePersonSelected, this, &PersonListDock::handlePersonSelected);
 }

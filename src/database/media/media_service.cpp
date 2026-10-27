@@ -13,11 +13,6 @@
 
 using namespace Qt::StringLiterals;
 
-MediaService* MediaService::s_instance = nullptr;
-
-MediaService::MediaService(QString mediaRoot) : m_mediaRoot(std::move(mediaRoot)) {
-}
-
 void MediaService::initialize(const QString& databasePath) {
     delete s_instance;
 
@@ -91,3 +86,8 @@ std::optional<QString> MediaService::importFile(const QString& absoluteSourcePat
     // Return path relative to the media root.
     return QDir(m_mediaRoot).relativeFilePath(targetAbsolute);
 }
+
+MediaService::MediaService(QString mediaRoot) : m_mediaRoot(std::move(mediaRoot)) {
+}
+
+MediaService* MediaService::s_instance = nullptr;

@@ -17,6 +17,24 @@
 AbstractEditorDialog::AbstractEditorDialog(bool isNewItem, QWidget* parent) : QDialog(parent), isNewItem(isNewItem) {
 }
 
+void AbstractEditorDialog::accept() {
+    bool mappersAccept = true;
+    for (auto* mapper: std::as_const(this->mappers)) {
+        const bool thisMapperAccepts = mapper->submit();
+        if (!thisMapperAccepts) {
+            qWarning() << "Mapper" << mapper << "rejects changes!";
+            if (auto* sourceModel = findSourceModelOfType<QSqlQueryModel>(mapper->model())) {
+                qDebug() << sourceModel->lastError();
+            }
+        }
+        mappersAccept = mappersAccept && thisMapperAccepts;
+    }
+
+    if (mappersAccept) {
+        QDialog::accept();
+    }
+}
+
 void AbstractEditorDialog::reject() {
     qDebug() << "Rejecting" << (isNewItem ? "new" : "existing") << "item";
 
@@ -53,22 +71,4 @@ void AbstractEditorDialog::revert() {
 void AbstractEditorDialog::addMapper(QDataWidgetMapper* mapper) {
     Q_ASSERT(mapper->model()->rowCount() == 1);
     this->mappers.append(mapper);
-}
-
-void AbstractEditorDialog::accept() {
-    bool mappersAccept = true;
-    for (auto* mapper: std::as_const(this->mappers)) {
-        const bool thisMapperAccepts = mapper->submit();
-        if (!thisMapperAccepts) {
-            qWarning() << "Mapper" << mapper << "rejects changes!";
-            if (auto* sourceModel = findSourceModelOfType<QSqlQueryModel>(mapper->model())) {
-                qDebug() << sourceModel->lastError();
-            }
-        }
-        mappersAccept = mappersAccept && thisMapperAccepts;
-    }
-
-    if (mappersAccept) {
-        QDialog::accept();
-    }
 }

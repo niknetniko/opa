@@ -256,6 +256,12 @@ bool FamilyTreeWindowGraphModel::deleteNode(const NodeId nodeId) {
     return false;
 }
 
+QModelIndexList FamilyTreeWindowGraphModel::findByChildId(NodeId childId) const {
+    // TODO: should we support multiple parents somehow?
+    const auto start = sourceModel_->index(0, FamilyTreeWindowAncestorModel::CHILD_ID);
+    return sourceModel_->match(start, Qt::DisplayRole, childId);
+}
+
 void FamilyTreeWindowGraphModel::calculateNodePositions() const {
     // TODO: use a proper algorithm for this.
     // TODO: do not do a double pass.
@@ -281,10 +287,4 @@ void FamilyTreeWindowGraphModel::calculateNodePositions() const {
             _nodeGeometryData[nodeId].pos.setX(xValue);
         }
     }
-}
-
-QModelIndexList FamilyTreeWindowGraphModel::findByChildId(NodeId childId) const {
-    // TODO: should we support multiple parents somehow?
-    const auto start = sourceModel_->index(0, FamilyTreeWindowAncestorModel::CHILD_ID);
-    return sourceModel_->match(start, Qt::DisplayRole, childId);
 }

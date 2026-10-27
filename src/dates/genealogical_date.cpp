@@ -15,6 +15,45 @@
 
 using namespace Qt::Literals::StringLiterals;
 
+std::expected<GenealogicalDate, QString> GenealogicalDate::create(
+    const DateType type,
+    const std::optional<DatePoint>& start,
+    const std::optional<DatePoint>& end,
+    const QString& text
+) {
+    GenealogicalDate date;
+    date.text_ = text;
+
+    if (!start && !end) {
+        return date;
+    }
+
+    date.dateType_ = type;
+    date.start_ = start;
+    date.end_ = end;
+    if (start) {
+        date.earliest_ = start->earliestDate();
+    }
+    if (end) {
+        date.latest_ = end->latestDate();
+    }
+
+    if (date.earliest_ && date.latest_ && *date.earliest_ > *date.latest_) {
+        return std::unexpected(i18n("The date ends before it starts."));
+    }
+    if (const bool singlePoint = start && end && *start == *end;
+        !singlePoint &&
+        ((start && start->quality() == DatePoint::ABOUT) || (end && end->quality() == DatePoint::ABOUT))) {
+        return std::unexpected(i18n("Only a single date can be approximate."));
+    }
+
+    return date;
+}
+
+bool GenealogicalDate::isNull() const {
+    return !start_ && !end_ && text_.isEmpty();
+}
+
 GenealogicalDate::DateType GenealogicalDate::type() const {
     return this->dateType_;
 }
@@ -49,45 +88,6 @@ std::optional<qint64> GenealogicalDate::sortKey() const {
     }
 
     return this->latest_->toJulianDay();
-}
-
-bool GenealogicalDate::isNull() const {
-    return !start_ && !end_ && text_.isEmpty();
-}
-
-std::expected<GenealogicalDate, QString> GenealogicalDate::create(
-    const DateType type,
-    const std::optional<DatePoint>& start,
-    const std::optional<DatePoint>& end,
-    const QString& text
-) {
-    GenealogicalDate date;
-    date.text_ = text;
-
-    if (!start && !end) {
-        return date;
-    }
-
-    date.dateType_ = type;
-    date.start_ = start;
-    date.end_ = end;
-    if (start) {
-        date.earliest_ = start->earliestDate();
-    }
-    if (end) {
-        date.latest_ = end->latestDate();
-    }
-
-    if (date.earliest_ && date.latest_ && *date.earliest_ > *date.latest_) {
-        return std::unexpected(i18n("The date ends before it starts."));
-    }
-    if (const bool singlePoint = start && end && *start == *end;
-        !singlePoint &&
-        ((start && start->quality() == DatePoint::ABOUT) || (end && end->quality() == DatePoint::ABOUT))) {
-        return std::unexpected(i18n("Only a single date can be approximate."));
-    }
-
-    return date;
 }
 
 namespace {
@@ -151,28 +151,6 @@ std::expected<DatePoint, QString> pointFromJson(const QJsonObject& json) {
 }
 }
 
-QString GenealogicalDate::toDatabaseFormat() const {
-    if (this->isNull()) {
-        return {};
-    }
-
-    QJsonObject object;
-
-    object[u"type"_s] = enumToString(this->dateType_);
-    if (!this->text_.isEmpty()) {
-        object[u"text"_s] = this->text_;
-    }
-
-    if (this->start_) {
-        object[u"start"_s] = pointToJson(*this->start_);
-    }
-    if (this->end_) {
-        object[u"end"_s] = pointToJson(*this->end_);
-    }
-
-    return QString::fromUtf8(QJsonDocument(object).toJson(QJsonDocument::Compact));
-}
-
 GenealogicalDate GenealogicalDate::fromDatabase(const QString& text) {
     if (text.isEmpty()) {
         return {};
@@ -203,6 +181,28 @@ GenealogicalDate GenealogicalDate::fromDatabase(const QString& text) {
     const auto type = isValidEnum<DateType>(typeName) ? enumFromString<DateType>(typeName) : MOMENT;
     auto date = create(type, start, end, storedText);
     return date ? *date : fallback(date.error());
+}
+
+QString GenealogicalDate::toDatabaseFormat() const {
+    if (this->isNull()) {
+        return {};
+    }
+
+    QJsonObject object;
+
+    object[u"type"_s] = enumToString(this->dateType_);
+    if (!this->text_.isEmpty()) {
+        object[u"text"_s] = this->text_;
+    }
+
+    if (this->start_) {
+        object[u"start"_s] = pointToJson(*this->start_);
+    }
+    if (this->end_) {
+        object[u"end"_s] = pointToJson(*this->end_);
+    }
+
+    return QString::fromUtf8(QJsonDocument(object).toJson(QJsonDocument::Compact));
 }
 
 

@@ -58,24 +58,6 @@ MediaTableWidget::MediaTableWidget(QWidget* parent) : QWidget(parent) {
     layout->addWidget(tableView);
 }
 
-void MediaTableWidget::openEditDialog(IntegerPrimaryKey mediaId) {
-    const MediaRepository repo;
-    auto entity = repo.findById(mediaId);
-    if (!entity.has_value()) {
-        return;
-    }
-    MediaEditorDialog dialog(*entity, this);
-    dialog.exec();
-}
-
-void MediaTableWidget::onDoubleClicked(const QModelIndex& index) {
-    if (!index.isValid()) {
-        return;
-    }
-    const auto mediaId = index.siblingAtColumn(MediaListModel::ID).data(Qt::EditRole).value<IntegerPrimaryKey>();
-    openEditDialog(mediaId);
-}
-
 void MediaTableWidget::onContextMenuRequested(const QPoint& pos) {
     const auto index = tableView->indexAt(pos);
     if (!index.isValid()) {
@@ -123,6 +105,24 @@ void MediaTableWidget::onContextMenuRequested(const QPoint& pos) {
     menu.addAction(deleteAction);
 
     menu.exec(tableView->viewport()->mapToGlobal(pos));
+}
+
+void MediaTableWidget::onDoubleClicked(const QModelIndex& index) {
+    if (!index.isValid()) {
+        return;
+    }
+    const auto mediaId = index.siblingAtColumn(MediaListModel::ID).data(Qt::EditRole).value<IntegerPrimaryKey>();
+    openEditDialog(mediaId);
+}
+
+void MediaTableWidget::openEditDialog(IntegerPrimaryKey mediaId) {
+    const MediaRepository repo;
+    auto entity = repo.findById(mediaId);
+    if (!entity.has_value()) {
+        return;
+    }
+    MediaEditorDialog dialog(*entity, this);
+    dialog.exec();
 }
 
 MediaListDock::MediaListDock() : DockWidget(u"Media"_s, KDDockWidgets::DockWidgetOption_DeleteOnClose) {

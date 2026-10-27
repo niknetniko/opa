@@ -151,11 +151,6 @@ std::expected<GenealogicalDate, QString> DateFields::toDate() const {
     Q_UNREACHABLE();
 }
 
-GenealogicalDate textOnlyDate(const QString& text) {
-    // Without points, creating a date cannot fail.
-    return *GenealogicalDate::create(GenealogicalDate::MOMENT, std::nullopt, std::nullopt, text);
-}
-
 DateInput DateInput::read(const QString& text) {
     const auto trimmed = text.trimmed();
     if (trimmed.isEmpty()) {
@@ -191,4 +186,9 @@ QString DateInput::readAsHint() const {
         return {};
     }
     return i18n("Read as: %1", shown);
+}
+
+GenealogicalDate textOnlyDate(const QString& text) {
+    // Without points, creating a date cannot fail.
+    return *GenealogicalDate::create(GenealogicalDate::MOMENT, std::nullopt, std::nullopt, text);
 }

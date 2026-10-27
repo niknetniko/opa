@@ -12,16 +12,16 @@
 
 using namespace Qt::StringLiterals;
 
-QList<EventDisplayEntity> EventRepository::findAllEvents() const {
-    // language=sqlite
-    const auto sql = u"SELECT id, type, date, name FROM events ORDER BY date_sort NULLS LAST"_s;
-    return fetchAll<EventDisplayEntity>(sql);
-}
-
 std::optional<EventEntity> EventRepository::findEventById(IntegerPrimaryKey id) const {
     // language=sqlite
     const auto sql = u"SELECT id, type, date, name, note, location_id FROM events WHERE id = :id"_s;
     return fetchOne<EventEntity>(sql, {{u":id"_s, id}});
+}
+
+QList<EventDisplayEntity> EventRepository::findAllEvents() const {
+    // language=sqlite
+    const auto sql = u"SELECT id, type, date, name FROM events ORDER BY date_sort NULLS LAST"_s;
+    return fetchAll<EventDisplayEntity>(sql);
 }
 
 std::optional<IntegerPrimaryKey> EventRepository::insertEvent(const QString& type) const {
@@ -137,6 +137,49 @@ EventRepository::findPrimaryDeathEventForPerson(const IntegerPrimaryKey personId
     return this->findPrimaryEventForPerson(personId, EventTypes::deathEventsInOrder(), Qt::DescendingOrder);
 }
 
+std::optional<IntegerPrimaryKey>
+EventRepository::insertEventWithRelation(const QString& type, IntegerPrimaryKey personId, const QString& role) const {
+    return executeInTransaction([&] -> std::optional<IntegerPrimaryKey> {
+        auto eventId = insertEvent(type);
+        if (!eventId) {
+            return std::nullopt;
+        }
+
+        if (!insertEventRelation(*eventId, personId, role).has_value()) {
+            return std::nullopt;
+        }
+
+        return eventId;
+    });
+}
+
+std::optional<IntegerPrimaryKey> EventRepository::insertFullEvent(
+    const QString& type,
+    const QString& date,
+    const QString& name,
+    const QString& note,
+    IntegerPrimaryKey personId,
+    const QString& role,
+    std::optional<IntegerPrimaryKey> locationId
+) const {
+    return executeInTransaction([&] -> std::optional<IntegerPrimaryKey> {
+        auto eventId = insertEvent(type);
+        if (!eventId) {
+            return std::nullopt;
+        }
+
+        if (!updateEvent(*eventId, type, date, name, note, locationId)) {
+            return std::nullopt;
+        }
+
+        if (!insertEventRelation(*eventId, personId, role).has_value()) {
+            return std::nullopt;
+        }
+
+        return eventId;
+    });
+}
+
 QList<SourceEntity> EventRepository::findCitationsForEvent(IntegerPrimaryKey eventId) const {
     const auto sql = u"SELECT s.* FROM event_citations ec "
                      u"JOIN sources s ON ec.source_id = s.id "
@@ -222,47 +265,4 @@ std::optional<PersonEventEntity> EventRepository::findPrimaryEventForPerson(
             {u":types"_s, enumsToJsonString(types)},
         }
     );
-}
-
-std::optional<IntegerPrimaryKey>
-EventRepository::insertEventWithRelation(const QString& type, IntegerPrimaryKey personId, const QString& role) const {
-    return executeInTransaction([&] -> std::optional<IntegerPrimaryKey> {
-        auto eventId = insertEvent(type);
-        if (!eventId) {
-            return std::nullopt;
-        }
-
-        if (!insertEventRelation(*eventId, personId, role).has_value()) {
-            return std::nullopt;
-        }
-
-        return eventId;
-    });
-}
-
-std::optional<IntegerPrimaryKey> EventRepository::insertFullEvent(
-    const QString& type,
-    const QString& date,
-    const QString& name,
-    const QString& note,
-    IntegerPrimaryKey personId,
-    const QString& role,
-    std::optional<IntegerPrimaryKey> locationId
-) const {
-    return executeInTransaction([&] -> std::optional<IntegerPrimaryKey> {
-        auto eventId = insertEvent(type);
-        if (!eventId) {
-            return std::nullopt;
-        }
-
-        if (!updateEvent(*eventId, type, date, name, note, locationId)) {
-            return std::nullopt;
-        }
-
-        if (!insertEventRelation(*eventId, personId, role).has_value()) {
-            return std::nullopt;
-        }
-
-        return eventId;
-    });
 }

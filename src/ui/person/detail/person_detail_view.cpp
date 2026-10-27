@@ -68,6 +68,28 @@ PersonDetailView::PersonDetailView(const IntegerPrimaryKey id, QWidget* parent) 
     connectToTable<Schema::EventRelations>(this, [this] { populateDates(); });
 }
 
+bool PersonDetailView::hasId(IntegerPrimaryKey id) const {
+    return getId() == id;
+}
+
+QString PersonDetailView::getDisplayName() const {
+    QString name;
+    if (personData.has_value()) {
+        name =
+            construct_display_name(personData->titles, personData->givenNames, personData->prefix, personData->surname);
+    }
+    const auto personId = format_id(FormattedIdentifierDelegate::PERSON, id);
+    return QStringLiteral("%1 [%2]").arg(name, personId);
+}
+
+IntegerPrimaryKey PersonDetailView::getId() const {
+    return id;
+}
+
+PersonDetailView::~PersonDetailView() {
+    delete ui;
+}
+
 void PersonDetailView::populateName() {
     const auto personId = format_id(FormattedIdentifierDelegate::PERSON, id);
     ui->id->setText(personId);
@@ -107,26 +129,4 @@ void PersonDetailView::populateDates() const {
         ui->deathLabel->setText(deathInformation->symbol);
         ui->death->setText(deathInformation->date);
     }
-}
-
-PersonDetailView::~PersonDetailView() {
-    delete ui;
-}
-
-bool PersonDetailView::hasId(IntegerPrimaryKey id) const {
-    return getId() == id;
-}
-
-QString PersonDetailView::getDisplayName() const {
-    QString name;
-    if (personData.has_value()) {
-        name =
-            construct_display_name(personData->titles, personData->givenNames, personData->prefix, personData->surname);
-    }
-    const auto personId = format_id(FormattedIdentifierDelegate::PERSON, id);
-    return QStringLiteral("%1 [%2]").arg(name, personId);
-}
-
-IntegerPrimaryKey PersonDetailView::getId() const {
-    return id;
 }

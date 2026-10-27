@@ -179,12 +179,12 @@ WHERE child_relation.person_id = :person
 ORDER BY parent_relation.person_id;
 )-");
 
-QList<FamilyOverviewRow> FamilyRepository::findAllFamiliesOverview() const {
-    return fetchAll<FamilyOverviewRow>(FAMILIES_OVERVIEW_SQL, {});
-}
-
 QList<FamilyMemberEntity> FamilyRepository::findFamilyMembersForPerson(IntegerPrimaryKey personId) const {
     return fetchAll<FamilyMemberEntity>(FAMILY_MEMBERS_SQL, {{u":id"_s, personId}});
+}
+
+QList<FamilyOverviewRow> FamilyRepository::findAllFamiliesOverview() const {
+    return fetchAll<FamilyOverviewRow>(FAMILIES_OVERVIEW_SQL, {});
 }
 
 QList<AncestorEntity> FamilyRepository::findAncestorsForPerson(IntegerPrimaryKey personId) const {

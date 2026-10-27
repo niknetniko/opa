@@ -11,6 +11,36 @@
 
 using namespace Qt::Literals::StringLiterals;
 
+QString formatDate(const GenealogicalDate& date, const QLocale& locale) {
+    const auto start = date.start();
+    const auto end = date.end();
+    if (!start && !end) {
+        return date.text();
+    }
+
+    const auto words = DateVocabulary::localized();
+    const auto join = [](const QString& word, const QString& point) { return word + u' ' + point; };
+
+    if (date.type() == GenealogicalDate::RANGE) {
+        if (start && end) {
+            return join(words.from.first(), formatDatePoint(*start, locale)) + u' ' +
+                   join(words.to.first(), formatDatePoint(*end, locale));
+        }
+        return start ? join(words.from.first(), formatDatePoint(*start, locale))
+                     : join(words.to.first(), formatDatePoint(*end, locale));
+    }
+
+    if (start && end) {
+        if (*start == *end) {
+            return formatDatePoint(*start, locale);
+        }
+        return join(words.between.first(), formatDatePoint(*start, locale)) + u' ' +
+               join(words.betweenAnd.first(), formatDatePoint(*end, locale));
+    }
+    return start ? join(words.after.first(), formatDatePoint(*start, locale))
+                 : join(words.before.first(), formatDatePoint(*end, locale));
+}
+
 QString formatDatePoint(const DatePoint& point, const QLocale& locale) {
     const auto words = DateVocabulary::localized();
     const auto& calendar = GenealogicalCalendar::get(point.calendar());
@@ -55,34 +85,4 @@ QString formatDatePoint(const DatePoint& point, const QLocale& locale) {
         );
     }
     return parts.join(u' ');
-}
-
-QString formatDate(const GenealogicalDate& date, const QLocale& locale) {
-    const auto start = date.start();
-    const auto end = date.end();
-    if (!start && !end) {
-        return date.text();
-    }
-
-    const auto words = DateVocabulary::localized();
-    const auto join = [](const QString& word, const QString& point) { return word + u' ' + point; };
-
-    if (date.type() == GenealogicalDate::RANGE) {
-        if (start && end) {
-            return join(words.from.first(), formatDatePoint(*start, locale)) + u' ' +
-                   join(words.to.first(), formatDatePoint(*end, locale));
-        }
-        return start ? join(words.from.first(), formatDatePoint(*start, locale))
-                     : join(words.to.first(), formatDatePoint(*end, locale));
-    }
-
-    if (start && end) {
-        if (*start == *end) {
-            return formatDatePoint(*start, locale);
-        }
-        return join(words.between.first(), formatDatePoint(*start, locale)) + u' ' +
-               join(words.betweenAnd.first(), formatDatePoint(*end, locale));
-    }
-    return start ? join(words.after.first(), formatDatePoint(*start, locale))
-                 : join(words.before.first(), formatDatePoint(*end, locale));
 }

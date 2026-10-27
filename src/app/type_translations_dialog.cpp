@@ -73,19 +73,6 @@ TypeTranslationsDialog::~TypeTranslationsDialog() {
     delete ui;
 }
 
-void TypeTranslationsDialog::reload() {
-    const QSignalBlocker blocker(tableModel);
-    tableModel->removeRows(0, tableModel->rowCount());
-    for (const auto& entry: loadFn()) {
-        auto* localeItem = new QStandardItem(formatLocale(entry.locale));
-        localeItem->setData(entry.locale, LOCALE_CODE_ROLE);
-        localeItem->setData(entry.id, ROW_ID_ROLE);
-        localeItem->setFlags(localeItem->flags() & ~Qt::ItemIsEditable);
-        auto* nameItem = new QStandardItem(entry.name);
-        tableModel->appendRow({localeItem, nameItem});
-    }
-}
-
 void TypeTranslationsDialog::addTranslation() {
     const auto locale = languageButton->current();
     const auto name = ui->nameEdit->text().trimmed();
@@ -150,6 +137,19 @@ void TypeTranslationsDialog::onItemChanged(QStandardItem* item) {
     });
     if (ok) {
         reload();
+    }
+}
+
+void TypeTranslationsDialog::reload() {
+    const QSignalBlocker blocker(tableModel);
+    tableModel->removeRows(0, tableModel->rowCount());
+    for (const auto& entry: loadFn()) {
+        auto* localeItem = new QStandardItem(formatLocale(entry.locale));
+        localeItem->setData(entry.locale, LOCALE_CODE_ROLE);
+        localeItem->setData(entry.id, ROW_ID_ROLE);
+        localeItem->setFlags(localeItem->flags() & ~Qt::ItemIsEditable);
+        auto* nameItem = new QStandardItem(entry.name);
+        tableModel->appendRow({localeItem, nameItem});
     }
 }
 

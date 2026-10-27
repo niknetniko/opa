@@ -76,6 +76,20 @@ LocationEditorDialog::LocationEditorDialog(
 
 LocationEditorDialog::~LocationEditorDialog() = default;
 
+QVariant LocationEditorDialog::showDialogForNewLocation(std::optional<IntegerPrimaryKey> parentId, QWidget* parent) {
+    LocationEditorDialog dialog(std::nullopt, parentId, parent);
+    if (dialog.exec() != Accepted || !dialog.locationId) {
+        return {};
+    }
+    return QVariant::fromValue(*dialog.locationId);
+}
+
+void LocationEditorDialog::showDialogForExistingLocation(IntegerPrimaryKey locationId, QWidget* parent) {
+    auto* dialog = new LocationEditorDialog(locationId, std::nullopt, parent);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->show();
+}
+
 void LocationEditorDialog::accept() {
     const LocationRepository repo;
 
@@ -118,20 +132,6 @@ void LocationEditorDialog::accept() {
     QDialog::accept();
 }
 
-QVariant LocationEditorDialog::showDialogForNewLocation(std::optional<IntegerPrimaryKey> parentId, QWidget* parent) {
-    LocationEditorDialog dialog(std::nullopt, parentId, parent);
-    if (dialog.exec() != Accepted || !dialog.locationId) {
-        return {};
-    }
-    return QVariant::fromValue(*dialog.locationId);
-}
-
-void LocationEditorDialog::showDialogForExistingLocation(IntegerPrimaryKey locationId, QWidget* parent) {
-    auto* dialog = new LocationEditorDialog(locationId, std::nullopt, parent);
-    dialog->setAttribute(Qt::WA_DeleteOnClose);
-    dialog->show();
-}
-
 void LocationEditorDialog::editNoteWithEditor() {
     const auto currentText = form->noteEdit->textOrHtml();
     if (const auto note = NoteEditorDialog::editText(currentText, i18n("Edit note"), this); !note.isEmpty()) {
@@ -153,20 +153,6 @@ void LocationEditorDialog::selectExistingLocationAsParent() {
     }
 }
 
-QString LocationEditorDialog::dateContext(const bool start) const {
-    const auto name = form->nameEdit->text();
-    if (name.isEmpty()) {
-        return start ? i18nc("@title date of a place", "Start Date") : i18nc("@title date of a place", "End Date");
-    }
-    if (locationId.has_value()) {
-        const auto id = format_id(FormattedIdentifierDelegate::LOCATION, *locationId);
-        return start ? i18nc("@title %1 is the place name, %2 its ID", "Start Date of %1 [%2]", name, id)
-                     : i18nc("@title %1 is the place name, %2 its ID", "End Date of %1 [%2]", name, id);
-    }
-    return start ? i18nc("@title %1 is the place name", "Start Date of %1", name)
-                 : i18nc("@title %1 is the place name", "End Date of %1", name);
-}
-
 void LocationEditorDialog::updateParentDisplay() const {
     if (parentId.has_value()) {
         const LocationRepository repo;
@@ -179,4 +165,18 @@ void LocationEditorDialog::updateParentDisplay() const {
     } else {
         form->parentDisplay->setText(i18n("No parent selected"));
     }
+}
+
+QString LocationEditorDialog::dateContext(const bool start) const {
+    const auto name = form->nameEdit->text();
+    if (name.isEmpty()) {
+        return start ? i18nc("@title date of a place", "Start Date") : i18nc("@title date of a place", "End Date");
+    }
+    if (locationId.has_value()) {
+        const auto id = format_id(FormattedIdentifierDelegate::LOCATION, *locationId);
+        return start ? i18nc("@title %1 is the place name, %2 its ID", "Start Date of %1 [%2]", name, id)
+                     : i18nc("@title %1 is the place name, %2 its ID", "End Date of %1 [%2]", name, id);
+    }
+    return start ? i18nc("@title %1 is the place name", "Start Date of %1", name)
+                 : i18nc("@title %1 is the place name", "End Date of %1", name);
 }

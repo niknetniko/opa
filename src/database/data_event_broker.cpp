@@ -42,16 +42,8 @@ void DataEventBroker::flushNotifications() {
     }
 }
 
-BatchGuard::BatchGuard(DataEventBroker& broker) : broker(broker) {
-    broker.pushBatch();
-}
-
-BatchGuard::~BatchGuard() {
-    broker.popBatch();
-}
-
-void BatchGuard::discard() const {
-    broker.discardNotifications();
+void DataEventBroker::discardNotifications() const {
+    pendingNotifications.clear();
 }
 
 bool DataEventBroker::isBatching() const {
@@ -70,6 +62,14 @@ void DataEventBroker::popBatch() {
     Q_ASSERT(batchDepth >= 0);
 }
 
-void DataEventBroker::discardNotifications() const {
-    pendingNotifications.clear();
+BatchGuard::BatchGuard(DataEventBroker& broker) : broker(broker) {
+    broker.pushBatch();
+}
+
+BatchGuard::~BatchGuard() {
+    broker.popBatch();
+}
+
+void BatchGuard::discard() const {
+    broker.discardNotifications();
 }

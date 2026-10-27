@@ -118,6 +118,20 @@ AiSettingsWidget::AiSettingsWidget(QWidget* parent) : QWidget(parent) {
     loadApiKey();
 }
 
+void AiSettingsWidget::saveApiKey() {
+    auto* claudeJob = new QKeychain::WritePasswordJob(KeychainKeys::Service, this);
+    claudeJob->setKey(KeychainKeys::ClaudeApiKey);
+    claudeJob->setTextData(apiKeyEdit->text());
+    claudeJob->setAutoDelete(true);
+    claudeJob->start();
+
+    auto* openAiJob = new QKeychain::WritePasswordJob(KeychainKeys::Service, this);
+    openAiJob->setKey(KeychainKeys::OpenAiCompatibleApiKey);
+    openAiJob->setTextData(openAiKeyEdit->text());
+    openAiJob->setAutoDelete(true);
+    openAiJob->start();
+}
+
 void AiSettingsWidget::onProviderChanged(int index) {
     // Enum order: 0 = None, 1 = Claude, 2 = Local, 3 = OpenAiCompatible
     claudeGroup->setVisible(index == 1);
@@ -144,19 +158,5 @@ void AiSettingsWidget::loadApiKey() {
             openAiKeyEdit->setText(openAiJob->textData());
         }
     });
-    openAiJob->start();
-}
-
-void AiSettingsWidget::saveApiKey() {
-    auto* claudeJob = new QKeychain::WritePasswordJob(KeychainKeys::Service, this);
-    claudeJob->setKey(KeychainKeys::ClaudeApiKey);
-    claudeJob->setTextData(apiKeyEdit->text());
-    claudeJob->setAutoDelete(true);
-    claudeJob->start();
-
-    auto* openAiJob = new QKeychain::WritePasswordJob(KeychainKeys::Service, this);
-    openAiJob->setKey(KeychainKeys::OpenAiCompatibleApiKey);
-    openAiJob->setTextData(openAiKeyEdit->text());
-    openAiJob->setAutoDelete(true);
     openAiJob->start();
 }
