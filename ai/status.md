@@ -6,61 +6,30 @@ Last updated: 2026-10-27
 
 ## Focus
 
-Make the data layer pleasant before adding features. Done: one tree model instead of proxy chains
-(`ObjectTreeModel`, with real parents, keyed groups and both mixed) and one way to load and reload models
-(`loadAndWatch`, see [architecture.md](architecture.md)). Left: keep view state on reload, sortable dates, and the
-last models and views on the old pattern.
+Make the data layer pleasant before adding features.
+To do:  keep view state on reload, sortable dates, and the  last models and views on the old pattern.
 
 After the clean-up: [ui_plan.md](ui_plan.md) (tabbed views, navigation, research questions; what the core is
 missing; what to research first, such as undo/redo). UI style rules: [ui_design.md](ui_design.md). Dates: the
 model, calendars and the date dialog are done; the parser and formatter are placeholders (see below).
 
-2026-10-24: moved most models to `loadAndWatch`; replaced the hand-written tree models of
-the family dock and the person family tab with `ObjectTreeModel`; removed `TreeProxyModel`, the person detail
-birth/death models, `CustomSqlRelationalModel`, `SimpleListManager`, `BuiltinModel`, `SourcesTableModel` and
-`GenealogicalDateProxyModel`; moved the enum helpers to `utils/enum_utils.h` and `model_utils` to `model/`.
-
-2026-10-27 (dates): the date overhaul is done.
-
-- Model: `GenealogicalDate` (`dates/genealogical_date.h`) is a MOMENT or a RANGE with an optional start and end
-  `DatePoint` (`dates/date_point.h`) and optional text (the wording of the source). Each point has year, month and
-  day in its own calendar, a quality (exact, about, estimated, calculated), an optional start of the year and an
-  optional time. Earliest and latest day are computed once; the sort key is the earliest, or the latest when the
-  start is open. Stored as JSON (`toDatabaseFormat`/`fromDatabase`); unreadable stored dates fall back to text.
-- Calendars: `GenealogicalCalendar` (`dates/genealogical_calendar.h`) for Gregorian and Julian (through
-  `QCalendar`) and French Republican (years I–XIV, formula from Gramps).
-- UI: `DateFields` (`dates/date_fields.h`) is the form model with seven kinds (Single, Before, After, Between, From,
-  To, FromTo); the dialog edits every part of the model (kind, per point quality, day, month, year, calendar, start of
-  the year and time, plus "As written"), in one `QGridLayout`. `GenealogicalDateEdit` and `HintLabel` in
-  `src/widgets/`, `YearSpinBox` for Roman French Republican years. The dialog's strings go through `ki18n_wrap_ui`.
-- Placeholder `parseDate()` (`dates/date_parser.h`, text to `DateFields`) and `formatDate()`
-  (`dates/date_formatter.h`), with the words shared in `dates/date_vocabulary.h`. Changing how dates are read or
-  written only needs these two; the plan for the real parser is in the comment of `date_parser.h`.
-- Tests: calendars, points, dates (`genealogical_calendar_test`, `date_point_test`, `genealogical_date`) and the
-  form, parser and formatter round trips (`date_fields_test`). Checked with offscreen screenshots; not yet tried by
-  hand in the running app.
-- Known gap: a typed impossible day (30 February) shows the right error, but the day box shows the clamped day.
-
 ## Next
 
-1. Finish the tooling change: fix the `[[nodiscard]]` call sites (`person_create_dialog.cpp:81,112` ignore
-   `updatePerson`/`deletePerson` results; tests: wrap setup calls in `QVERIFY`, e.g. `event_repository_test.cpp:115-116`),
-   build, run tests.
-2. `KViewStateMaintainer` on list/tree views, so selection, expansion and scroll survive a reload. Until then trees
+1. `KViewStateMaintainer` on list/tree views, so selection, expansion and scroll survive a reload. Until then trees
    collapse after every reload (`expandAll()`/`expandToDepth()` only run in the constructor): person event tab,
    family dock, sources dock, locations window.
-3. Extractors per role in `BaseObjectModel` columns. `setColumn` keeps registering the `DisplayRole` extractor;
+2. Extractors per role in `BaseObjectModel` columns. `setColumn` keeps registering the `DisplayRole` extractor;
    add e.g. `setRole(column, role, extractor or field)`. Fallbacks: `EditRole` → `DisplayRole`; a custom sort role →
    `EditRole` → `DisplayRole`; other roles return nothing. Main use: sort dates by `date_sort` instead of the
    localized text (sorting by date is alphabetical in every view with `setSortingEnabled(true)`); set the proxies'
    `sortRole`. Also allows tooltips, `DecorationRole` icons, and formatted IDs in the model instead of
    `FormattedIdentifierDelegate`. `ObjectTreeModel` group rows bypass the extractors, so give groups a sort value too.
-4. Use `itemAt()`/`groupAt()` in views instead of reading hidden ID columns. Left: `media_list_dock.cpp:75,85`,
+3. Use `itemAt()`/`groupAt()` in views instead of reading hidden ID columns. Left: `media_list_dock.cpp:75,85`,
    `location_management_window.cpp:101`, `source_list_dock.cpp:70,82`, `person_family_tab.cpp:115,125`,
    `person_list_dock.cpp:77`.
-5. Remove the old pattern (below).
-6. Import: people, families, events.
-7. The real date parser and formatter, replacing the placeholders (plan in `dates/date_parser.h`): more languages,
+4. Remove the old pattern (below).
+5. Import: people, families, events.
+6. The real date parser and formatter, replacing the placeholders (plan in `dates/date_parser.h`): more languages,
    the words and tests of Gramps, maybe GEDCOM import through the same parser.
 
 ## Migrations
