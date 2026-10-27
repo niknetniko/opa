@@ -78,7 +78,10 @@ PersonCreateDialog::~PersonCreateDialog() {
 void PersonCreateDialog::accept() {
     // Save the sex field via the repository.
     const PersonRepository personRepo;
-    personRepo.updatePerson(newPersonId, form->sexComboBox->currentText(), false);
+    if (!personRepo.updatePerson(newPersonId, form->sexComboBox->currentText(), false)) {
+        qWarning() << "PersonCreateDialog: could not save sex" << newPersonId;
+        return;
+    }
 
     const int selectedOrigin = form->origin->currentIndex();
     const QString origin = originsModel->index(selectedOrigin).data().toString();
@@ -109,7 +112,9 @@ void PersonCreateDialog::reject() {
 void PersonCreateDialog::revert() {
     // Delete the person (CASCADE removes the name too).
     const PersonRepository personRepo;
-    personRepo.deletePerson(newPersonId);
+    if (!personRepo.deletePerson(newPersonId)) {
+        qWarning() << "PersonCreateDialog: could not delete person" << newPersonId;
+    }
     newPersonId = -1;
     newNameId = -1;
 }
