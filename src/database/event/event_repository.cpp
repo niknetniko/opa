@@ -3,6 +3,7 @@
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
+// ReSharper disable CppMemberFunctionMayBeStatic
 #include "event_repository.h"
 
 #include "database/data_event_broker.h"
