@@ -54,8 +54,8 @@ private Q_SLOTS:
     void testFindNamesForPerson() {
         auto personId = insertPerson();
         NameRepository repo;
-        repo.insertName(personId, 1);
-        repo.insertName(personId, 2);
+        QVERIFY(repo.insertName(personId, 1));
+        QVERIFY(repo.insertName(personId, 2));
 
         auto names = repo.findNamesForPerson(personId);
         QCOMPARE(names.size(), 2);
@@ -67,8 +67,8 @@ private Q_SLOTS:
         auto person1 = insertPerson();
         auto person2 = insertPerson();
         NameRepository repo;
-        repo.insertName(person1, 1);
-        repo.insertName(person2, 1);
+        QVERIFY(repo.insertName(person1, 1));
+        QVERIFY(repo.insertName(person2, 1));
 
         auto names = repo.findNamesForPerson(person1);
         QCOMPARE(names.size(), 1);
@@ -132,7 +132,7 @@ private Q_SLOTS:
         NameRepository repo;
         auto nameId = repo.insertName(personId, 1);
         QVERIFY(nameId.has_value());
-        repo.updateName(*nameId, QString(), u"Alice"_s, QString(), u"Smith"_s, QString(), u"Inherited"_s);
+        QVERIFY(repo.updateName(*nameId, QString(), u"Alice"_s, QString(), u"Smith"_s, QString(), u"Inherited"_s));
 
         auto result = repo.findById(*nameId);
         QVERIFY(result.has_value());

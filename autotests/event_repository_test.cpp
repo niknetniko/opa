@@ -112,8 +112,8 @@ private Q_SLOTS:
         QVERIFY(eventId1.has_value());
         QVERIFY(eventId2.has_value());
 
-        repo.insertEventRelation(*eventId1, personId, u"Primary"_s);
-        repo.insertEventRelation(*eventId2, personId, u"Primary"_s);
+        QVERIFY(repo.insertEventRelation(*eventId1, personId, u"Primary"_s));
+        QVERIFY(repo.insertEventRelation(*eventId2, personId, u"Primary"_s));
 
         auto relations = repo.findRelationsForPerson(personId);
         QCOMPARE(relations.size(), 2);

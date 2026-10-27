@@ -255,7 +255,7 @@ private Q_SLOTS:
 
         auto result = executeInTransaction([&]() -> std::optional<IntegerPrimaryKey> {
             EventRepository repo;
-            repo.insertEvent(u"Birth"_s);
+            VERIFY_OR_THROW(repo.insertEvent(u"Birth"_s).has_value());
             // Signal abort — transaction will be rolled back.
             return std::nullopt;
         });
@@ -437,7 +437,7 @@ private Q_SLOTS:
         try {
             executeInTransaction([&]() -> std::optional<IntegerPrimaryKey> {
                 EventRepository repo;
-                repo.insertEvent(u"Birth"_s);
+                VERIFY_OR_THROW(repo.insertEvent(u"Birth"_s).has_value());
                 throw std::runtime_error("test failure");
             });
         } catch (const std::runtime_error&) {

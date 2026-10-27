@@ -47,8 +47,8 @@ private Q_SLOTS:
 
     void testFindPeopleReturnsAll() {
         PersonRepository repo;
-        repo.insertPerson(u"Male"_s);
-        repo.insertPerson(u"Female"_s);
+        QVERIFY(repo.insertPerson(u"Male"_s));
+        QVERIFY(repo.insertPerson(u"Female"_s));
 
         auto people = repo.findPeople();
         QCOMPARE(people.size(), 2);
@@ -56,9 +56,9 @@ private Q_SLOTS:
 
     void testFindPeopleBySex() {
         PersonRepository repo;
-        repo.insertPerson(u"Male"_s);
-        repo.insertPerson(u"Female"_s);
-        repo.insertPerson(u"Male"_s);
+        QVERIFY(repo.insertPerson(u"Male"_s));
+        QVERIFY(repo.insertPerson(u"Female"_s));
+        QVERIFY(repo.insertPerson(u"Male"_s));
 
         PersonCriteria criteria;
         criteria.sex = u"Male"_s;
@@ -71,8 +71,8 @@ private Q_SLOTS:
 
     void testFindPeopleRootOnly() {
         PersonRepository repo;
-        repo.insertPerson(u"Male"_s, true);
-        repo.insertPerson(u"Female"_s, false);
+        QVERIFY(repo.insertPerson(u"Male"_s, true));
+        QVERIFY(repo.insertPerson(u"Female"_s, false));
 
         PersonCriteria criteria;
         criteria.rootOnly = true;

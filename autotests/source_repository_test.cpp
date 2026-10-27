@@ -47,8 +47,8 @@ private Q_SLOTS:
 
     void testFindAll() {
         SourceRepository repo;
-        repo.insert(u"Source A"_s, u"Book"_s, QString(), QString(), 3, QString(), std::nullopt);
-        repo.insert(u"Source B"_s, u"Article"_s, QString(), QString(), 4, QString(), std::nullopt);
+        QVERIFY(repo.insert(u"Source A"_s, u"Book"_s, QString(), QString(), 3, QString(), std::nullopt));
+        QVERIFY(repo.insert(u"Source B"_s, u"Article"_s, QString(), QString(), 4, QString(), std::nullopt));
 
         auto sources = repo.findAll();
         QCOMPARE(sources.size(), 2);
