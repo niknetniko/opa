@@ -20,7 +20,7 @@ ecm_add_tests(
   family_list_dock_model_test.cpp
   source_repository_test.cpp
   location_repository_test.cpp
-  pending_list_model_test.cpp
+  pending_list_test.cpp
   object_table_model_test.cpp
   object_tree_model_test.cpp
   person_event_tab_model_test.cpp

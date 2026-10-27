@@ -7,7 +7,7 @@
 
 #include "database/schema.h"
 #include "database/source/source_entities.h"
-#include "utils/pending_list_model.h"
+#include "utils/pending_list.h"
 
 #include <QDialog>
 #include <optional>
@@ -72,6 +72,6 @@ private:
     CitationListWidget* eventRelationCitationsWidget {};
     CitationListWidget* eventCitationsWidget {};
 
-    PendingListModel<SourceEntity> eventCitationsPending;
-    PendingListModel<SourceEntity> relationCitationsPending;
+    PendingList<SourceEntity> eventCitationsPending;
+    PendingList<SourceEntity> relationCitationsPending;
 };

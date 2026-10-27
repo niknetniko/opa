@@ -35,20 +35,31 @@
 
 using namespace Qt::StringLiterals;
 
+namespace {
+
+bool addSource(PendingList<SourceEntity>& sources, IntegerPrimaryKey sourceId) {
+    if (sources.findKey([sourceId](const SourceEntity& source) { return source.id == sourceId; })) {
+        return false;
+    }
+    const auto source = SourceRepository().findById(sourceId);
+    if (!source) {
+        return false;
+    }
+    sources.add(*source);
+    return true;
+}
+
+bool removeSource(PendingList<SourceEntity>& sources, IntegerPrimaryKey sourceId) {
+    const auto key = sources.findKey([sourceId](const SourceEntity& source) { return source.id == sourceId; });
+    return key && sources.remove(*key);
+}
+
+}
+
 EventEditorDialog::EventEditorDialog(IntegerPrimaryKey personId, QWidget* parent) :
     QDialog(parent),
     form(new Ui::EventEditorForm),
-    personId(personId),
-    eventCitationsPending(
-        {},
-        [](const SourceEntity& e) { return e.id; },
-        [](IntegerPrimaryKey id) { return SourceRepository().findById(id); }
-    ),
-    relationCitationsPending(
-        {},
-        [](const SourceEntity& e) { return e.id; },
-        [](IntegerPrimaryKey id) { return SourceRepository().findById(id); }
-    ) {
+    personId(personId) {
     setupUi();
     updateWindowTitle();
 }
@@ -66,16 +77,8 @@ EventEditorDialog::EventEditorDialog(
     personId(personId),
     role(role),
     relationId(relationId),
-    eventCitationsPending(
-        EventRepository().findCitationsForEvent(eventId),
-        [](const SourceEntity& e) { return e.id; },
-        [](IntegerPrimaryKey id) { return SourceRepository().findById(id); }
-    ),
-    relationCitationsPending(
-        EventRepository().findCitationsForEventRelation(relationId),
-        [](const SourceEntity& e) { return e.id; },
-        [](IntegerPrimaryKey id) { return SourceRepository().findById(id); }
-    ) {
+    eventCitationsPending(EventRepository().findCitationsForEvent(eventId)),
+    relationCitationsPending(EventRepository().findCitationsForEventRelation(relationId)) {
     setupUi();
 
     // Load the event data and pre-fill the form.
@@ -156,8 +159,8 @@ void EventEditorDialog::setupUi() {
             updateTabTitles();
             return relationCitationsPending.items();
         },
-        [this](IntegerPrimaryKey sourceId) { return relationCitationsPending.add(sourceId); },
-        [this](IntegerPrimaryKey sourceId) { return relationCitationsPending.remove(sourceId); },
+        [this](IntegerPrimaryKey sourceId) { return addSource(relationCitationsPending, sourceId); },
+        [this](IntegerPrimaryKey sourceId) { return removeSource(relationCitationsPending, sourceId); },
         sourcesTab
     );
     sourcesLayout->addWidget(eventRelationCitationsWidget);
@@ -169,8 +172,8 @@ void EventEditorDialog::setupUi() {
             updateTabTitles();
             return eventCitationsPending.items();
         },
-        [this](IntegerPrimaryKey sourceId) { return eventCitationsPending.add(sourceId); },
-        [this](IntegerPrimaryKey sourceId) { return eventCitationsPending.remove(sourceId); },
+        [this](IntegerPrimaryKey sourceId) { return addSource(eventCitationsPending, sourceId); },
+        [this](IntegerPrimaryKey sourceId) { return removeSource(eventCitationsPending, sourceId); },
         sourcesTab
     );
     sourcesLayout->addWidget(eventCitationsWidget);
@@ -348,62 +351,61 @@ void EventEditorDialog::accept() {
     auto role = form->eventRoleComboBox->currentText();
     auto selectedLocationId = this->selectedLocationId();
 
+    // Only assigned to the dialog once the transaction succeeded, so a retry after a rollback starts over.
+    auto savedEventId = eventId;
+    auto savedRelationId = relationId;
+
     const auto result = executeInTransaction([&] -> std::optional<bool> {
         EventRepository repo;
 
-        if (!eventId.has_value()) {
+        if (!savedEventId.has_value()) {
             // New event: create everything.
             // TODO: allow assigning the new event to a family (family_id) so that marriage and
             // birth events created here participate in explicit family grouping.
             // Issue URL: https://github.com/niknetniko/opa/issues/62
-            auto newEventId = repo.insertFullEvent(type, date, name, note, personId, role, selectedLocationId);
+            const auto newEventId = repo.insertFullEvent(type, date, name, note, personId, role, selectedLocationId);
             if (!newEventId) {
                 return std::nullopt;
             }
 
-            auto createdEventId = *newEventId;
-            eventId = createdEventId;
-
             // Look up the relation id for the just-created relation.
-            auto relations = repo.findRelationsForEvent(createdEventId);
+            const auto relations = repo.findRelationsForEvent(*newEventId);
             if (relations.isEmpty()) {
                 return std::nullopt;
             }
-            relationId = relations.first().id;
-
-            // Commit pending citations using the newly created relationId.
-            eventCitationsPending.commit(
-                [&](IntegerPrimaryKey sourceId) { return repo.addEventCitation(createdEventId, sourceId); },
-                [&](IntegerPrimaryKey sourceId) { return repo.removeEventCitation(createdEventId, sourceId); }
-            );
-            relationCitationsPending.commit(
-                [&](IntegerPrimaryKey sourceId) { return repo.addEventRelationCitation(*relationId, sourceId); },
-                [&](IntegerPrimaryKey sourceId) { return repo.removeEventRelationCitation(*relationId, sourceId); }
-            );
+            savedEventId = newEventId;
+            savedRelationId = relations.first().id;
         } else {
             // Existing event: update fields.
-            if (!repo.updateEvent(*eventId, type, date, name, note, selectedLocationId)) {
+            if (!repo.updateEvent(*savedEventId, type, date, name, note, selectedLocationId)) {
                 return std::nullopt;
             }
-            if (role != this->role && !repo.updateEventRelationRole(*relationId, role)) {
+            if (role != this->role && !repo.updateEventRelationRole(*savedRelationId, role)) {
                 return std::nullopt;
             }
+        }
 
-            // Commit pending citation changes.
+        const auto citationsSaved =
             eventCitationsPending.commit(
-                [&](IntegerPrimaryKey sourceId) { return repo.addEventCitation(*eventId, sourceId); },
-                [&](IntegerPrimaryKey sourceId) { return repo.removeEventCitation(*eventId, sourceId); }
-            );
+                [&](SourceEntity& source) { return repo.addEventCitation(*savedEventId, source.id); },
+                [&](const SourceEntity& source) { return repo.removeEventCitation(*savedEventId, source.id); }
+            ) &&
             relationCitationsPending.commit(
-                [&](IntegerPrimaryKey sourceId) { return repo.addEventRelationCitation(*relationId, sourceId); },
-                [&](IntegerPrimaryKey sourceId) { return repo.removeEventRelationCitation(*relationId, sourceId); }
+                [&](SourceEntity& source) { return repo.addEventRelationCitation(*savedRelationId, source.id); },
+                [&](const SourceEntity& source) {
+                    return repo.removeEventRelationCitation(*savedRelationId, source.id);
+                }
             );
+        if (!citationsSaved) {
+            return std::nullopt;
         }
 
         return true;
     });
 
     if (result) {
+        eventId = savedEventId;
+        relationId = savedRelationId;
         QDialog::accept();
     } else {
         qWarning() << "Failed to save event for person" << personId;

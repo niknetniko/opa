@@ -169,7 +169,7 @@ add_library(
   ui/media/media_list_dock.cpp
   ui/source/citation_list_widget.h
   ui/source/citation_list_widget.cpp
-  utils/pending_list_model.h
+  utils/pending_list.h
   widgets/rich_text_plain_delegate.cpp
   widgets/rich_text_plain_delegate.h
   database/query_helper.h
