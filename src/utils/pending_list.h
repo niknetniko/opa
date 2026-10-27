@@ -114,9 +114,7 @@ public:
      * Whether commit() has anything to save.
      */
     [[nodiscard]] bool hasChanges() const {
-        return std::ranges::any_of(rows, [](const Row& row) {
-            return row.removed || row.changed || !row.original;
-        });
+        return std::ranges::any_of(rows, [](const Row& row) { return row.removed || row.changed || !row.original; });
     }
 
     /**

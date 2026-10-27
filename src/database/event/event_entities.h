@@ -87,3 +87,24 @@ struct EventRelationEntity {
         };
     }
 };
+
+
+struct EventParticipantEntity : EventRelationEntity {
+    QString titles;
+    QString givenNames;
+    QString prefix;
+    QString surname;
+
+    static EventParticipantEntity fromSql(const QSqlQuery& query) {
+        EventParticipantEntity e;
+
+        static_cast<EventRelationEntity&>(e) = EventRelationEntity::fromSql(query);
+
+        e.titles = query.value(u"titles"_s).toString();
+        e.givenNames = query.value(u"given_names"_s).toString();
+        e.prefix = query.value(u"prefix"_s).toString();
+        e.surname = query.value(u"surname"_s).toString();
+
+        return e;
+    }
+};

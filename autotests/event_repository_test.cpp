@@ -13,7 +13,6 @@
 #include "test_utils.h"
 
 #include <QSqlDatabase>
-#include <QSqlQuery>
 #include <QTest>
 
 using namespace Qt::Literals::StringLiterals;
@@ -23,6 +22,16 @@ class TestEventRepository : public QObject {
 
     IntegerPrimaryKey insertPerson() {
         return insertQuery(u"INSERT INTO people (root, sex) VALUES (false, 'Unknown')"_s);
+    }
+
+    IntegerPrimaryKey
+    insertName(const IntegerPrimaryKey personId, const int sort, const QString& givenNames, const QString& surname) {
+        return insertQuery(
+            u"INSERT INTO names (person_id, sort, titles, given_names, prefix, surname) "
+            u"VALUES (%1, %2, 'Dr.', '%3', 'van', '%4')"_s.arg(personId)
+                .arg(sort)
+                .arg(givenNames, surname)
+        );
     }
 
 private Q_SLOTS:
@@ -141,6 +150,98 @@ private Q_SLOTS:
 
         auto relations = repo.findRelationsForEvent(*eventId);
         QVERIFY(relations.isEmpty());
+    }
+
+    void testFindRelationsForEventIncludesPrimaryName() {
+        auto personId = insertPerson();
+        // Inserted out of order: the name with the lowest sort is the primary one, not the first inserted.
+        insertName(personId, 2, u"Johnny"_s, u"Dalen"_s);
+        insertName(personId, 1, u"Jan"_s, u"Dam"_s);
+
+        EventRepository repo;
+        auto eventId = repo.insertEvent(u"Birth"_s);
+        QVERIFY(eventId.has_value());
+        QVERIFY(repo.insertEventRelation(*eventId, personId, u"Primary"_s));
+
+        auto relations = repo.findRelationsForEvent(*eventId);
+        QCOMPARE(relations.size(), 1);
+        QCOMPARE(relations.first().titles, u"Dr."_s);
+        QCOMPARE(relations.first().givenNames, u"Jan"_s);
+        QCOMPARE(relations.first().prefix, u"van"_s);
+        QCOMPARE(relations.first().surname, u"Dam"_s);
+    }
+
+    void testFindRelationsForEventIncludesPeopleWithoutName() {
+        auto personId = insertPerson();
+
+        EventRepository repo;
+        auto eventId = repo.insertEvent(u"Birth"_s);
+        QVERIFY(eventId.has_value());
+        QVERIFY(repo.insertEventRelation(*eventId, personId, u"Primary"_s));
+
+        auto relations = repo.findRelationsForEvent(*eventId);
+        QCOMPARE(relations.size(), 1);
+        QCOMPARE(relations.first().personId, personId);
+        QVERIFY(relations.first().givenNames.isEmpty());
+        QVERIFY(relations.first().surname.isEmpty());
+    }
+
+    void testFindRelationsForEventInOrderOfAdding() {
+        auto child = insertPerson();
+        auto father = insertPerson();
+        auto mother = insertPerson();
+        insertName(child, 1, u"Jan"_s, u"Peeters"_s);
+        insertName(father, 1, u"Pieter"_s, u"Peeters"_s);
+        insertName(mother, 1, u"Maria"_s, u"De Smet"_s);
+
+        EventRepository repo;
+        auto eventId = repo.insertEvent(u"Birth"_s);
+        QVERIFY(eventId.has_value());
+        QVERIFY(repo.insertEventRelation(*eventId, child, u"Primary"_s));
+        QVERIFY(repo.insertEventRelation(*eventId, mother, u"Mother"_s));
+        QVERIFY(repo.insertEventRelation(*eventId, father, u"Father"_s));
+
+        auto relations = repo.findRelationsForEvent(*eventId);
+        QCOMPARE(relations.size(), 3);
+        QCOMPARE(relations[0].givenNames, u"Jan"_s);
+        QCOMPARE(relations[1].givenNames, u"Maria"_s);
+        QCOMPARE(relations[1].role, u"Mother"_s);
+        QCOMPARE(relations[2].givenNames, u"Pieter"_s);
+        QCOMPARE(relations[2].role, u"Father"_s);
+    }
+
+    void testFindRelationsForEventOnlyThatEvent() {
+        auto personId = insertPerson();
+        auto otherId = insertPerson();
+
+        EventRepository repo;
+        auto eventId = repo.insertEvent(u"Birth"_s);
+        auto otherEventId = repo.insertEvent(u"Death"_s);
+        QVERIFY(eventId.has_value());
+        QVERIFY(otherEventId.has_value());
+        QVERIFY(repo.insertEventRelation(*eventId, personId, u"Primary"_s));
+        QVERIFY(repo.insertEventRelation(*otherEventId, otherId, u"Primary"_s));
+
+        auto relations = repo.findRelationsForEvent(*eventId);
+        QCOMPARE(relations.size(), 1);
+        QCOMPARE(relations.first().personId, personId);
+    }
+
+    void testFindRelationsForEventSamePersonInTwoRoles() {
+        auto personId = insertPerson();
+        insertName(personId, 1, u"Karel"_s, u"Bauwens"_s);
+
+        EventRepository repo;
+        auto eventId = repo.insertEvent(u"Baptism"_s);
+        QVERIFY(eventId.has_value());
+        QVERIFY(repo.insertEventRelation(*eventId, personId, u"Witness"_s));
+        QVERIFY(repo.insertEventRelation(*eventId, personId, u"Godparent"_s));
+
+        auto relations = repo.findRelationsForEvent(*eventId);
+        QCOMPARE(relations.size(), 2);
+        QCOMPARE(relations[0].role, u"Witness"_s);
+        QCOMPARE(relations[1].role, u"Godparent"_s);
+        QCOMPARE(relations[1].givenNames, u"Karel"_s);
     }
 
     void testUpdateEventRelationRole() {

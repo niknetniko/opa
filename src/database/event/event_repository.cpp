@@ -68,10 +68,15 @@ bool EventRepository::deleteEvent(IntegerPrimaryKey id) const {
     return QueryHelper::executeAndNotify<Schema::Events>(id, sql, {{u":id"_s, id}});
 }
 
-QList<EventRelationEntity> EventRepository::findRelationsForEvent(IntegerPrimaryKey eventId) const {
+QList<EventParticipantEntity> EventRepository::findRelationsForEvent(IntegerPrimaryKey eventId) const {
     // language=sqlite
-    const auto sql = u"SELECT id, event_id, person_id, role FROM event_relations WHERE event_id = :event_id"_s;
-    return fetchAll<EventRelationEntity>(sql, {{u":event_id"_s, eventId}});
+    const auto sql = u"SELECT er.id, er.event_id, er.person_id, er.role, n.titles, n.given_names, n.prefix, n.surname "
+                     u"FROM event_relations er "
+                     u"LEFT JOIN names n ON er.person_id = n.person_id "
+                     u"AND n.sort = (SELECT MIN(n2.sort) FROM names n2 WHERE n2.person_id = er.person_id)"
+                     u"WHERE er.event_id = :event_id "
+                     u"ORDER BY er.id"_s;
+    return fetchAll<EventParticipantEntity>(sql, {{u":event_id"_s, eventId}});
 }
 
 QList<EventRelationEntity> EventRepository::findRelationsForPerson(IntegerPrimaryKey personId) const {

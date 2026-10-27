@@ -33,7 +33,7 @@ public:
 
     [[nodiscard]] bool deleteEvent(IntegerPrimaryKey id) const;
 
-    [[nodiscard]] QList<EventRelationEntity> findRelationsForEvent(IntegerPrimaryKey eventId) const;
+    [[nodiscard]] QList<EventParticipantEntity> findRelationsForEvent(IntegerPrimaryKey eventId) const;
 
     [[nodiscard]] QList<EventRelationEntity> findRelationsForPerson(IntegerPrimaryKey personId) const;
 
