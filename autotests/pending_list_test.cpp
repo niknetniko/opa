@@ -19,6 +19,10 @@ struct Item {
     QString name;
 };
 
+auto rename(const QString& name) {
+    return [name](Item& item) { item.name = name; };
+}
+
 QStringList names(const QList<Item>& items) {
     QStringList result;
     for (const auto& item: items) {
@@ -64,14 +68,23 @@ private Q_SLOTS:
         const PendingList<Item> list;
         QVERIFY(list.items().isEmpty());
         QVERIFY(list.keys().isEmpty());
-        QVERIFY(!list.hasChanges());
     }
 
     void initialItemsReturnedUnchanged() {
         const PendingList<Item> list({{1, u"A"_s}, {2, u"B"_s}, {3, u"C"_s}});
         QCOMPARE(names(list.items()), (QStringList {u"A"_s, u"B"_s, u"C"_s}));
         QCOMPARE(list.keys().size(), 3);
-        QVERIFY(!list.hasChanges());
+    }
+
+    void sizeCountsCurrentRecords() {
+        PendingList<Item> list({{1, u"A"_s}, {2, u"B"_s}});
+        QCOMPARE(list.size(), 2);
+
+        list.add({std::nullopt, u"C"_s});
+        QCOMPARE(list.size(), 3);
+
+        QVERIFY(list.remove(list.keys().first()));
+        QCOMPARE(list.size(), 2);
     }
 
     void keysAreUnique() {
@@ -89,7 +102,6 @@ private Q_SLOTS:
 
         QCOMPARE(names(list.items()), (QStringList {u"A"_s, u"B"_s}));
         QCOMPARE(list.keys().last(), key);
-        QVERIFY(list.hasChanges());
     }
 
     void addKeepsOrderOfAdding() {
@@ -110,7 +122,7 @@ private Q_SLOTS:
     void findReturnsCurrentRecord() {
         PendingList<Item> list({{1, u"A"_s}});
         const auto key = list.keys().first();
-        QVERIFY(list.update(key, {1, u"A2"_s}));
+        QVERIFY(list.edit(key, rename(u"A2"_s)));
 
         const auto* item = list.find(key);
         QVERIFY(item != nullptr);
@@ -139,32 +151,35 @@ private Q_SLOTS:
         QVERIFY(!list.findKey([](const Item& item) { return item.id == 1; }));
     }
 
-    // ── update() ──
+    // ── edit() ──
 
-    void updateInitialMarksChanged() {
+    void editInitialMarksChanged() {
         PendingList<Item> list({{1, u"A"_s}});
-        QVERIFY(list.update(list.keys().first(), {1, u"A2"_s}));
+        QVERIFY(list.edit(list.keys().first(), rename(u"A2"_s)));
         QCOMPARE(names(list.items()), QStringList {u"A2"_s});
-        QVERIFY(list.hasChanges());
+
+        CommitLog log;
+        QVERIFY(log.commit(list));
+        QCOMPARE(log.calls, QStringList {u"update A2"_s});
     }
 
-    void updateAddedKeepsItAnInsert() {
+    void editAddedKeepsItAnInsert() {
         PendingList<Item> list;
         const auto key = list.add({std::nullopt, u"A"_s});
-        QVERIFY(list.update(key, {std::nullopt, u"A2"_s}));
+        QVERIFY(list.edit(key, rename(u"A2"_s)));
 
         CommitLog log;
         QVERIFY(log.commit(list));
         QCOMPARE(log.calls, QStringList {u"insert A2"_s});
     }
 
-    void updateUnknownOrRemovedKeyFails() {
+    void editUnknownOrRemovedKeyFails() {
         PendingList<Item> list({{1, u"A"_s}});
-        QVERIFY(!list.update(999, {}));
+        QVERIFY(!list.edit(999, rename(u"X"_s)));
 
         const auto key = list.keys().first();
         QVERIFY(list.remove(key));
-        QVERIFY(!list.update(key, {1, u"A2"_s}));
+        QVERIFY(!list.edit(key, rename(u"A2"_s)));
     }
 
     // ── remove() ──
@@ -174,7 +189,6 @@ private Q_SLOTS:
         QVERIFY(list.remove(list.keys().first()));
         QCOMPARE(names(list.items()), QStringList {u"B"_s});
         QCOMPARE(list.keys().size(), 1);
-        QVERIFY(list.hasChanges());
     }
 
     void removeAddedDropsIt() {
@@ -182,7 +196,10 @@ private Q_SLOTS:
         const auto key = list.add({std::nullopt, u"A"_s});
         QVERIFY(list.remove(key));
         QVERIFY(list.items().isEmpty());
-        QVERIFY(!list.hasChanges());
+
+        CommitLog log;
+        QVERIFY(log.commit(list));
+        QVERIFY(log.calls.isEmpty());
     }
 
     void removeTwiceFails() {
@@ -201,7 +218,7 @@ private Q_SLOTS:
     void removeChangedInitialRemovesOriginal() {
         PendingList<Item> list({{1, u"A"_s}});
         const auto key = list.keys().first();
-        QVERIFY(list.update(key, {1, u"A2"_s}));
+        QVERIFY(list.edit(key, rename(u"A2"_s)));
         QVERIFY(list.remove(key));
 
         CommitLog log;
@@ -222,7 +239,7 @@ private Q_SLOTS:
         PendingList<Item> list({{1, u"A"_s}, {2, u"B"_s}});
         const auto keys = list.keys();
         list.add({std::nullopt, u"C"_s});
-        QVERIFY(list.update(keys[1], {2, u"B2"_s}));
+        QVERIFY(list.edit(keys[1], rename(u"B2"_s)));
         QVERIFY(list.remove(keys[0]));
 
         CommitLog log;
@@ -274,7 +291,6 @@ private Q_SLOTS:
         log.calls.clear();
         QVERIFY(log.commit(list));
         QCOMPARE(log.calls, QStringList {u"insert A"_s});
-        QVERIFY(list.hasChanges());
     }
 
     void commitWithoutUpdateFunction() {

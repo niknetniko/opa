@@ -103,6 +103,11 @@ MediaListWidget::MediaListWidget(LoadFn load, AttachFn attach, DetachFn detach, 
 void MediaListWidget::reload() {
     model->setItems(loadFn());
     updateButtons();
+    Q_EMIT reloaded();
+}
+
+qsizetype MediaListWidget::count() const {
+    return model->rowCount();
 }
 
 void MediaListWidget::onAddFile() {

@@ -33,6 +33,11 @@ public:
 
     void reload();
 
+    [[nodiscard]] qsizetype count() const;
+
+Q_SIGNALS:
+    void reloaded();
+
 private:
     LoadFn loadFn;
     AttachFn attachFn;

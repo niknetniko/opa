@@ -100,7 +100,11 @@ const QHash<Values, KLazyLocalizedString> nameOriginToString {
     {Values::RecognizedParent, kli18n("Recognized parent")},
 };
 
-const auto toDisplayString = [](const QString& databaseValue) {
+const auto toDisplayString = [](const QString& databaseValue) -> QString {
+    // Roles typed by the user are not one of the known values.
+    if (!isValidEnum<Values>(databaseValue)) {
+        return databaseValue;
+    }
     return genericToDisplayString<Values>(databaseValue, nameOriginToString);
 };
 

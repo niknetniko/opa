@@ -5,10 +5,13 @@
  */
 #include "citation_list_widget.h"
 
+#include "database/source/source_repository.h"
 #include "source_chooser.h"
 #include "source_editor_dialog.h"
+#include "widgets/formatted_identifier_delegate.h"
 
 #include <KLocalizedString>
+#include <QHBoxLayout>
 #include <QHeaderView>
 #include <QPushButton>
 #include <QTableView>
@@ -22,44 +25,53 @@ CitationListWidget::CitationListWidget(LoadFn load, AddFn add, RemoveFn remove, 
     addFn(std::move(add)),
     removeFn(std::move(remove)) {
 
-    auto* layout = new QVBoxLayout(this);
+    auto* layout = new QHBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
 
     model = new ObjectTableModel<SourceEntity>(this);
-    model->addColumn(i18n("ID"), &SourceEntity::id);
-    model->addColumn(i18n("Title"), &SourceEntity::title);
-    model->addColumn(i18n("Type"), &SourceEntity::type);
-    model->addColumn(i18n("Confidence"), &SourceEntity::confidence);
+    model->addColumn(i18nc("@title:column", "Title"), &SourceEntity::title);
+    model->addColumn(i18nc("@title:column", "Type"), &SourceEntity::type);
+    model->addColumn(i18nc("@title:column", "Confidence"), &SourceEntity::confidence);
+    model->addColumn(i18nc("@title:column", "ID"), [](const SourceEntity& source) {
+        return format_id(FormattedIdentifierDelegate::SOURCE, source.id);
+    });
 
     tableView = new QTableView(this);
     tableView->setModel(model);
     tableView->setSelectionBehavior(QAbstractItemView::SelectRows);
     tableView->setSelectionMode(QAbstractItemView::SingleSelection);
-    tableView->horizontalHeader()->setStretchLastSection(true);
+    tableView->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    tableView->setAlternatingRowColors(true);
     tableView->verticalHeader()->hide();
-    tableView->setColumnHidden(0, true);
-    layout->addWidget(tableView);
+    tableView->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
+    for (int column = 1; column < model->columnCount(); ++column) {
+        tableView->horizontalHeader()->setSectionResizeMode(column, QHeaderView::ResizeToContents);
+    }
+    layout->addWidget(tableView, 1);
 
-    auto* buttonLayout = new QHBoxLayout;
-    addNewButton = new QPushButton(i18n("Add new source"), this);
-    linkExistingButton = new QPushButton(i18n("Link existing source"), this);
-    removeButton = new QPushButton(i18n("Remove"), this);
-    removeButton->setEnabled(false);
+    citeButton = new QPushButton(QIcon::fromTheme(u"list-add"_s), i18nc("@action:button", "Cite Source…"), this);
+    newButton = new QPushButton(QIcon::fromTheme(u"document-new"_s), i18nc("@action:button", "New Source…"), this);
+    openButton = new QPushButton(QIcon::fromTheme(u"document-open"_s), i18nc("@action:button", "Open Source"), this);
+    removeButton = new QPushButton(QIcon::fromTheme(u"list-remove"_s), i18nc("@action:button", "Remove"), this);
 
-    buttonLayout->addWidget(addNewButton);
-    buttonLayout->addWidget(linkExistingButton);
-    buttonLayout->addStretch();
+    auto* buttonLayout = new QVBoxLayout;
+    buttonLayout->addWidget(citeButton);
+    buttonLayout->addWidget(newButton);
+    buttonLayout->addWidget(openButton);
     buttonLayout->addWidget(removeButton);
+    buttonLayout->addStretch();
     layout->addLayout(buttonLayout);
 
-    connect(addNewButton, &QPushButton::clicked, this, &CitationListWidget::onAddNew);
-    connect(linkExistingButton, &QPushButton::clicked, this, &CitationListWidget::onLinkExisting);
+    connect(citeButton, &QPushButton::clicked, this, &CitationListWidget::onCite);
+    connect(newButton, &QPushButton::clicked, this, &CitationListWidget::onNew);
+    connect(openButton, &QPushButton::clicked, this, &CitationListWidget::onOpen);
+    connect(tableView, &QAbstractItemView::doubleClicked, this, &CitationListWidget::onOpen);
     connect(removeButton, &QPushButton::clicked, this, &CitationListWidget::onRemove);
     connect(
         tableView->selectionModel(),
         &QItemSelectionModel::selectionChanged,
         this,
-        &CitationListWidget::updateRemoveButton
+        &CitationListWidget::updateButtons
     );
 
     reload();
@@ -67,39 +79,71 @@ CitationListWidget::CitationListWidget(LoadFn load, AddFn add, RemoveFn remove, 
 
 void CitationListWidget::reload() {
     model->setItems(loadFn());
-    updateRemoveButton();
+    updateButtons();
+    Q_EMIT reloaded();
 }
 
-void CitationListWidget::onAddNew() {
-    const auto result = SourceEditorDialog::showDialogForNewSource(this);
-    if (result.isValid()) {
-        const auto sourceId = result.toLongLong();
-        Q_UNUSED(addFn(sourceId));
+qsizetype CitationListWidget::count() const {
+    return model->rowCount();
+}
+
+void CitationListWidget::onCite() {
+    if (const auto sourceId = SourceChooser::selectSource(this); sourceId.isValid()) {
+        addFn(sourceId.toLongLong());
         reload();
     }
 }
 
-void CitationListWidget::onLinkExisting() {
-    const auto result = SourceChooser::selectSource(this);
-    if (result.isValid()) {
-        const auto sourceId = result.toLongLong();
-        Q_UNUSED(addFn(sourceId));
+void CitationListWidget::onNew() {
+    if (const auto sourceId = SourceEditorDialog::showDialogForNewSource(this); sourceId.isValid()) {
+        addFn(sourceId.toLongLong());
         reload();
+    }
+}
+
+void CitationListWidget::onOpen() {
+    if (const auto* source = selectedSource(); source) {
+        SourceEditorDialog::showDialogForExistingSource(source->id, this);
     }
 }
 
 void CitationListWidget::onRemove() {
-    const auto indexes = tableView->selectionModel()->selectedRows();
-    if (indexes.isEmpty()) {
-        return;
+    if (const auto* source = selectedSource(); source) {
+        removeFn(source->id);
+        reload();
     }
-
-    const auto row = indexes.constFirst().row();
-    const auto sourceId = model->getItems().at(row).id;
-    Q_UNUSED(removeFn(sourceId));
-    reload();
 }
 
-void CitationListWidget::updateRemoveButton() const {
-    removeButton->setEnabled(tableView->selectionModel()->hasSelection());
+void CitationListWidget::updateButtons() const {
+    const auto selected = selectedSource() != nullptr;
+    openButton->setEnabled(selected);
+    removeButton->setEnabled(selected);
+}
+
+const SourceEntity* CitationListWidget::selectedSource() const {
+    const auto indexes = tableView->selectionModel()->selectedRows();
+    return indexes.isEmpty() ? nullptr : model->itemAt(indexes.constFirst());
+}
+
+namespace {
+
+auto isSource(IntegerPrimaryKey sourceId) {
+    return [sourceId](const SourceEntity& source) { return source.id == sourceId; };
+}
+
+}
+
+void addPendingCitation(PendingList<SourceEntity>& citations, IntegerPrimaryKey sourceId) {
+    if (citations.findKey(isSource(sourceId))) {
+        return;
+    }
+    if (const auto source = SourceRepository().findById(sourceId); source) {
+        citations.add(*source);
+    }
+}
+
+void removePendingCitation(PendingList<SourceEntity>& citations, IntegerPrimaryKey sourceId) {
+    if (const auto key = citations.findKey(isSource(sourceId)); key) {
+        citations.remove(*key);
+    }
 }

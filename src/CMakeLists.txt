@@ -110,6 +110,10 @@ add_library(
   ui/location/location_management_window.cpp
   ui/event/event_editor_dialog.h
   ui/event/event_editor_dialog.cpp
+  ui/event/event_participants_widget.h
+  ui/event/event_participants_widget.cpp
+  ui/person/person_label.h
+  ui/person/person_label.cpp
   ui/location/location_editor_dialog.h
   ui/location/location_editor_dialog.cpp
   ui/location/location_editor_dialog.ui

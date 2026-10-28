@@ -114,14 +114,32 @@
        <item row="5" column="1">
         <layout class="QVBoxLayout" name="roleLayout">
          <item>
-          <widget class="KComboBox" name="eventRoleComboBox"/>
-         </item>
-         <item>
-          <widget class="HintLabel" name="othersHintLabel">
-           <property name="wordWrap">
+          <widget class="KComboBox" name="eventRoleComboBox">
+           <property name="editable">
             <bool>true</bool>
            </property>
           </widget>
+         </item>
+         <item>
+          <layout class="QHBoxLayout" name="othersLayout">
+           <item>
+            <widget class="QLabel" name="othersLabel">
+             <property name="textFormat">
+              <enum>Qt::TextFormat::RichText</enum>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="KContextualHelpButton" name="othersHelpButton"/>
+           </item>
+           <item>
+            <spacer name="othersSpacer">
+             <property name="orientation">
+              <enum>Qt::Orientation::Horizontal</enum>
+             </property>
+            </spacer>
+           </item>
+          </layout>
          </item>
         </layout>
        </item>
@@ -190,6 +208,11 @@
    <class>KComboBox</class>
    <extends>QComboBox</extends>
    <header>KComboBox</header>
+  </customwidget>
+  <customwidget>
+   <class>KContextualHelpButton</class>
+   <extends>QToolButton</extends>
+   <header>KContextualHelpButton</header>
   </customwidget>
   <customwidget>
    <class>KRichTextEdit</class>

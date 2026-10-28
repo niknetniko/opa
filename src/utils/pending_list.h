@@ -25,7 +25,9 @@ class PendingList {
 public:
     using Key = qsizetype;
 
-    explicit PendingList(QList<T> initial = {}) {
+    PendingList() = default;
+
+    explicit PendingList(QList<T> initial) {
         for (auto& item: initial) {
             rows.append({.key = nextKey++, .current = item, .original = std::move(item)});
         }
@@ -34,6 +36,10 @@ public:
     /**
      * The current records: the loaded ones in their order, then the added ones. Removed records are left out.
      */
+    [[nodiscard]] qsizetype size() const {
+        return std::ranges::count_if(rows, [](const Row& row) { return !row.removed; });
+    }
+
     [[nodiscard]] QList<T> items() const {
         QList<T> result;
         for (const auto& row: rows) {
@@ -70,7 +76,7 @@ public:
         return std::nullopt;
     }
 
-    [[nodiscard]] const T* find(const Key key) const {
+    [[nodiscard]] const T* find(Key key) const {
         const auto* row = findRow(key);
         return row ? &row->current : nullptr;
     }
@@ -81,14 +87,15 @@ public:
     }
 
     /**
-     * Replaces the record of a row. Returns false if there is no such row.
+     * Changes the record of a row in place. Returns false if there is no such row.
      */
-    bool update(const Key key, T item) {
+    template<typename Change>
+    bool edit(Key key, Change change) {
         auto* row = findRow(key);
         if (!row) {
             return false;
         }
-        row->current = std::move(item);
+        change(row->current);
         row->changed = row->original.has_value();
         return true;
     }
@@ -108,13 +115,6 @@ public:
             rows.removeIf([key](const Row& r) { return r.key == key; });
         }
         return true;
-    }
-
-    /**
-     * Whether commit() has anything to save.
-     */
-    [[nodiscard]] bool hasChanges() const {
-        return std::ranges::any_of(rows, [](const Row& row) { return row.removed || row.changed || !row.original; });
     }
 
     /**
@@ -172,14 +172,10 @@ private:
         bool removed = false;
     };
 
-    [[nodiscard]] Row* findRow(Key key) {
-        auto it = std::ranges::find_if(rows, [key](const Row& row) { return row.key == key && !row.removed; });
-        return it == rows.end() ? nullptr : &*it;
-    }
-
-    [[nodiscard]] const Row* findRow(Key key) const {
-        auto it = std::ranges::find_if(rows, [key](const Row& row) { return row.key == key && !row.removed; });
-        return it == rows.end() ? nullptr : &*it;
+    template<typename Self>
+    [[nodiscard]] auto* findRow(this Self& self, Key key) {
+        auto it = std::ranges::find_if(self.rows, [key](const Row& row) { return row.key == key && !row.removed; });
+        return it == self.rows.end() ? nullptr : &*it;
     }
 
     QList<Row> rows;

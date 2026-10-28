@@ -14,6 +14,8 @@
 
 class CitationListWidget;
 class EventEditorDialogLocationPathsModel;
+class EventParticipantsWidget;
+class MediaListWidget;
 
 namespace Ui {
 class EventEditorForm;
@@ -43,15 +45,19 @@ public:
 
 public Q_SLOTS:
     void accept() override;
-    void reject() override;
 
     void editNoteWithEditor();
 
 private:
     void setupUi();
+    void setupGeneralTab();
+    void setupParticipantsTab();
+    void setupSourcesTab();
+    void setupMediaTab();
+
     void updateWindowTitle();
     void updateTabTitles();
-    void showOthersInvolved();
+    void updateOthersLink();
     void selectLocation(IntegerPrimaryKey locationId);
     [[nodiscard]] std::optional<IntegerPrimaryKey> selectedLocationId() const;
 
@@ -62,16 +68,13 @@ private:
     std::optional<IntegerPrimaryKey> relationId;
     QString personName;
 
-    int sourcesTabIndex = -1;
-    int mediaTabIndex = -1;
-    qsizetype eventMediaCount = 0;
-    qsizetype relationMediaCount = 0;
+    PendingList<SourceEntity> eventCitationsPending;
 
     EventEditorDialogLocationPathsModel* locationsModel {};
-
-    CitationListWidget* eventRelationCitationsWidget {};
+    EventParticipantsWidget* participantsWidget {};
+    QWidget* sourcesTab {};
     CitationListWidget* eventCitationsWidget {};
-
-    PendingList<SourceEntity> eventCitationsPending;
-    PendingList<SourceEntity> relationCitationsPending;
+    QWidget* mediaTab {};
+    MediaListWidget* eventMediaWidget {};
+    MediaListWidget* relationMediaWidget {};
 };
