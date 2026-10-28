@@ -6,19 +6,16 @@
 #include "source_editor_dialog.h"
 
 #include "ai/ai_service.h"
-#include "database/media/media_repository.h"
 #include "database/source/source_repository.h"
 #include "model/model_utils.h"
 #include "opaSettings.h"
 #include "source.h"
 #include "source_chooser.h"
 #include "source_editor_dialog_types_model.h"
-#include "ui/media/media_list_widget.h"
 #include "ui/note/note_editor_dialog.h"
 #include "ui_source_editor_dialog.h"
 #include "widgets/formatted_identifier_delegate.h"
 
-#include <KCollapsibleGroupBox>
 #include <KLocalizedString>
 #include <QFormLayout>
 #include <QHBoxLayout>
@@ -74,21 +71,6 @@ SourceEditorDialog::SourceEditorDialog(std::optional<IntegerPrimaryKey> sourceId
         }
     } else {
         this->setWindowTitle(i18n("Add new source"));
-    }
-
-    if (sourceId.has_value()) {
-        const auto id = *sourceId;
-        auto* mediaGroup = new KCollapsibleGroupBox(this);
-        mediaGroup->setTitle(i18n("Attached files"));
-        auto* mediaLayout = new QVBoxLayout(mediaGroup);
-        auto* mediaWidget = new MediaListWidget(
-            [id] { return MediaRepository().findForSource(id); },
-            [id](IntegerPrimaryKey mediaId) { return MediaRepository().attachToSource(id, mediaId); },
-            [id](IntegerPrimaryKey mediaId) { return MediaRepository().detachFromSource(id, mediaId); },
-            mediaGroup
-        );
-        mediaLayout->addWidget(mediaWidget);
-        qobject_cast<QVBoxLayout*>(this->layout())->addWidget(mediaGroup);
     }
 
     connect(form->extractButton, &QPushButton::clicked, this, &SourceEditorDialog::onExtractClicked);

@@ -98,7 +98,6 @@ private Q_SLOTS:
 
     void showPeopleList();
     void showSourcesList();
-    void showMediaList();
     void showFamiliesList();
 
     void importData();
@@ -122,7 +121,6 @@ private:
     QAction* addNewSourceAction_ = nullptr;
     QAction* showPeopleListAction_ = nullptr;
     QAction* showSourcesListAction_ = nullptr;
-    QAction* showMediaListAction_ = nullptr;
     QAction* showFamiliesListAction_ = nullptr;
 
     QAction* importAction_ = nullptr;

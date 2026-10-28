@@ -24,7 +24,7 @@ model, calendars and the date dialog are done; the parser and formatter are plac
    localized text (sorting by date is alphabetical in every view with `setSortingEnabled(true)`); set the proxies'
    `sortRole`. Also allows tooltips, `DecorationRole` icons, and formatted IDs in the model instead of
    `FormattedIdentifierDelegate`. `ObjectTreeModel` group rows bypass the extractors, so give groups a sort value too.
-3. Use `itemAt()`/`groupAt()` in views instead of reading hidden ID columns. Left: `media_list_dock.cpp:75,85`,
+3. Use `itemAt()`/`groupAt()` in views instead of reading hidden ID columns. Left:
    `location_management_window.cpp:101`, `source_list_dock.cpp:70,82`, `person_family_tab.cpp:115,125`,
    `person_list_dock.cpp:77`.
 4. Remove the old pattern (below).
@@ -46,8 +46,11 @@ model, calendars and the date dialog are done; the parser and formatter are plac
 - [ ] `ui/source/source.h` only holds the `Confidence` enum now; move it to `database/source/` (e.g.
   `source_confidence.h`) next to the other value helpers.
 - [ ] `utils/read_only_proxy_model.*`: no users left in `src/` (only its test); delete with the test.
-- [ ] Media (`media_list_widget`, its `loadFn` and manual reloads; also `citation_list_widget`): old and partly
-  generated; rethink as a whole instead of migrating piece by piece.
+- [ ] Media: the old code (repository, `MediaService`, all UI, the `mediaDirectory` setting) is deleted; only the
+  schema and the Gramps import into it remain. Rebuild from scratch: first decide the model (what `path` is
+  relative to, media folder per tree, data on links such as order/region/citations, family and citation links, one
+  generic link table or one per entity, what happens to files on delete), then one slice for persons, then the rest.
+  `citation_list_widget` has the same `loadFn`/manual-reload pattern.
 
 **Layering** (rules in [architecture.md](architecture.md))
 

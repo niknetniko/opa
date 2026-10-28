@@ -9,7 +9,6 @@
 #include "database/event/event_repository.h"
 #include "database/event/event_roles.h"
 #include "database/event/event_types.h"
-#include "database/media/media_repository.h"
 #include "database/name/names.h"
 #include "database/person/person_repository.h"
 #include "dates/genealogical_date.h"
@@ -19,7 +18,6 @@
 #include "event_roles_model.h"
 #include "ui/date/genealogical_date_edit.h"
 #include "ui/location/location_editor_dialog.h"
-#include "ui/media/media_list_widget.h"
 #include "ui/note/note_editor_dialog.h"
 #include "ui/person/person_label.h"
 #include "ui/source/citation_list_widget.h"
@@ -162,10 +160,6 @@ void EventEditorDialog::setupUi() {
     setupGeneralTab();
     setupParticipantsTab();
     setupSourcesTab();
-    // Media is saved immediately instead of on OK, so it needs an event that exists.
-    if (eventId) {
-        setupMediaTab();
-    }
 
     updateOthersLink();
     updateTabTitles();
@@ -270,35 +264,6 @@ void EventEditorDialog::setupSourcesTab() {
     form->tabWidget->addTab(sourcesTab, QString());
 }
 
-void EventEditorDialog::setupMediaTab() {
-    mediaTab = new QWidget;
-    const auto event = *eventId;
-    const auto relation = *relationId;
-
-    eventMediaWidget = new MediaListWidget(
-        [event] { return MediaRepository().findForEvent(event); },
-        [event](IntegerPrimaryKey mediaId) { return MediaRepository().attachToEvent(event, mediaId); },
-        [event](IntegerPrimaryKey mediaId) { return MediaRepository().detachFromEvent(event, mediaId); },
-        mediaTab
-    );
-    relationMediaWidget = new MediaListWidget(
-        [relation] { return MediaRepository().findForEventRelation(relation); },
-        [relation](IntegerPrimaryKey mediaId) { return MediaRepository().attachToEventRelation(relation, mediaId); },
-        [relation](IntegerPrimaryKey mediaId) { return MediaRepository().detachFromEventRelation(relation, mediaId); },
-        mediaTab
-    );
-    connect(eventMediaWidget, &MediaListWidget::reloaded, this, &EventEditorDialog::updateTabTitles);
-    connect(relationMediaWidget, &MediaListWidget::reloaded, this, &EventEditorDialog::updateTabTitles);
-
-    auto* layout = new QVBoxLayout(mediaTab);
-    layout->addWidget(new QLabel(i18n("Event media"), mediaTab));
-    layout->addWidget(eventMediaWidget);
-    layout->addWidget(new QLabel(i18n("Participation media"), mediaTab));
-    layout->addWidget(relationMediaWidget);
-    layout->addStretch();
-    form->tabWidget->addTab(mediaTab, QString());
-}
-
 void EventEditorDialog::updateWindowTitle() {
     if (!eventId) {
         setWindowTitle(
@@ -327,16 +292,6 @@ void EventEditorDialog::updateTabTitles() {
         tabs->indexOf(sourcesTab),
         i18nc("@title:tab %1 is the number of sources", "Sources (%1)", eventCitationsWidget->count())
     );
-    if (mediaTab) {
-        tabs->setTabText(
-            tabs->indexOf(mediaTab),
-            i18nc(
-                "@title:tab %1 is the number of media items",
-                "Media (%1)",
-                eventMediaWidget->count() + relationMediaWidget->count()
-            )
-        );
-    }
 }
 
 void EventEditorDialog::updateOthersLink() {

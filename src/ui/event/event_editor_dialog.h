@@ -15,7 +15,6 @@
 class CitationListWidget;
 class EventEditorDialogLocationPathsModel;
 class EventParticipantsWidget;
-class MediaListWidget;
 
 namespace Ui {
 class EventEditorForm;
@@ -53,7 +52,6 @@ private:
     void setupGeneralTab();
     void setupParticipantsTab();
     void setupSourcesTab();
-    void setupMediaTab();
 
     void updateWindowTitle();
     void updateTabTitles();
@@ -74,7 +72,4 @@ private:
     EventParticipantsWidget* participantsWidget {};
     QWidget* sourcesTab {};
     CitationListWidget* eventCitationsWidget {};
-    QWidget* mediaTab {};
-    MediaListWidget* eventMediaWidget {};
-    MediaListWidget* relationMediaWidget {};
 };

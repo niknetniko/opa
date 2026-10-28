@@ -45,13 +45,6 @@ add_library(
   ui/family/family_list_dock_model.cpp
   ui/family/family_list_dock.h
   ui/family/family_list_dock.cpp
-  database/media/media_entities.h
-  ui/media/media_list_model.h
-  ui/media/media_list_model.cpp
-  database/media/media_repository.h
-  database/media/media_repository.cpp
-  database/media/media_service.h
-  database/media/media_service.cpp
   database/source/source_entities.h
   database/source/source_repository.h
   database/source/source_repository.cpp
@@ -136,8 +129,6 @@ add_library(
   ui/note/note_editor_dialog.cpp
   ui/person/detail/person_family_tab.cpp
   ui/person/detail/person_family_tab.h
-  ui/person/detail/person_media_tab.h
-  ui/person/detail/person_media_tab.cpp
   model/model_utils.cpp
   model/model_utils.h
   utils/enum_utils.h
@@ -162,15 +153,7 @@ add_library(
   ui/source/source_chooser.cpp
   ui/source/source_chooser.h
   ui/location/location_chooser.cpp
-  ui/media/media_chooser.h
-  ui/media/media_chooser.cpp
   ui/location/location_chooser.h
-  ui/media/media_list_widget.h
-  ui/media/media_list_widget.cpp
-  ui/media/media_editor_dialog.h
-  ui/media/media_editor_dialog.cpp
-  ui/media/media_list_dock.h
-  ui/media/media_list_dock.cpp
   ui/source/citation_list_widget.h
   ui/source/citation_list_widget.cpp
   utils/pending_list.h

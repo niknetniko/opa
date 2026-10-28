@@ -7,13 +7,11 @@
 
 #include "ai_settings_widget.h"
 #include "database/database.h"
-#include "database/media/media_service.h"
 #include "database/name/names.h"
 #include "import/import_wizard.h"
 #include "person_placeholder_widget.h"
 #include "ui/family/family_list_dock.h"
 #include "ui/location/location_management_window.h"
-#include "ui/media/media_list_dock.h"
 #include "ui/person/detail/person_detail_view.h"
 #include "ui/person/person_create_dialog.h"
 #include "ui/person/person_list_dock.h"
@@ -94,11 +92,6 @@ MainWindow::MainWindow() {
     showSourcesListAction_->setIcon(QIcon::fromTheme(QStringLiteral("view-calendar-list")));
     connect(showSourcesListAction_, &QAction::triggered, this, &MainWindow::showSourcesList);
 
-    showMediaListAction_ = new QAction(this);
-    showMediaListAction_->setText(i18n("Show media list"));
-    showMediaListAction_->setIcon(QIcon::fromTheme(QStringLiteral("folder-images")));
-    connect(showMediaListAction_, &QAction::triggered, this, &MainWindow::showMediaList);
-
     showFamiliesListAction_ = new QAction(this);
     showFamiliesListAction_->setText(i18n("Show families list"));
     showFamiliesListAction_->setIcon(QIcon::fromTheme(QStringLiteral("view-group")));
@@ -116,7 +109,6 @@ MainWindow::MainWindow() {
     actionCollection->addAction(QStringLiteral("source_add_new"), addNewSourceAction_);
     actionCollection->addAction(QStringLiteral("show_people_list"), showPeopleListAction_);
     actionCollection->addAction(QStringLiteral("show_sources_list"), showSourcesListAction_);
-    actionCollection->addAction(QStringLiteral("show_media_list"), showMediaListAction_);
     actionCollection->addAction(QStringLiteral("show_families_list"), showFamiliesListAction_);
     actionCollection->addAction(QStringLiteral("import_data"), importAction_);
 
@@ -180,7 +172,6 @@ void MainWindow::openUrl(const QUrl& url) {
 }
 
 void MainWindow::closeFile() {
-    MediaService::reset();
     closeDatabase();
     currentFile.clear();
     this->showWelcomeScreen();
@@ -380,25 +371,6 @@ void MainWindow::showSourcesList() {
     syncActions();
 }
 
-void MainWindow::showMediaList() {
-    auto dockWidgets = findChildren<MediaListDock*>();
-    if (!dockWidgets.empty()) {
-        auto* dock = dockWidgets.first();
-        if (dock->isFloating()) {
-            dock->raise();
-            dock->activateWindow();
-        }
-        dock->setAsCurrentTab();
-        return;
-    }
-
-    auto* container = getMainDockHost();
-    auto* mediaListDock = new MediaListDock;
-    container->addDockWidget(mediaListDock, KDDockWidgets::Location_OnRight);
-
-    syncActions();
-}
-
 void MainWindow::showFamiliesList() {
     auto dockWidgets = findChildren<FamilyListDock*>();
     if (!dockWidgets.empty()) {
@@ -451,7 +423,6 @@ void MainWindow::loadFile(const QString& filename, bool isNew) {
     currentFile = filename;
     recentFilesAction_->addUrl(QUrl::fromLocalFile(filename));
     openDatabase(filename, isNew);
-    MediaService::initialize(filename);
 
     // Configure the docks with the proper options.
     KDDockWidgets::Config::self().setFlags(
@@ -488,7 +459,6 @@ void MainWindow::syncActions() {
         addNewSourceAction_,
         showPeopleListAction_,
         showSourcesListAction_,
-        showMediaListAction_,
         showFamiliesListAction_,
         importAction_,
     };
