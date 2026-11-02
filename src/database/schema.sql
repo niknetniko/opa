@@ -93,35 +93,24 @@ CREATE TABLE sources (
   parent_id INTEGER REFERENCES sources (id) ON DELETE SET NULL
 );
 
+CREATE TABLE citations (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  source_id INTEGER NOT NULL REFERENCES sources (id) ON DELETE CASCADE,
+  event_id INTEGER NULL REFERENCES events (id) ON DELETE CASCADE,
+  event_relation_id INTEGER NULL REFERENCES event_relations (id) ON DELETE CASCADE,
+  name_id INTEGER NULL REFERENCES names (id) ON DELETE CASCADE,
+  person_id INTEGER NULL REFERENCES people (id) ON DELETE CASCADE,
+  media_id INTEGER NULL REFERENCES media (id) ON DELETE CASCADE,
+  CHECK (
+    (event_id IS NOT NULL) + (event_relation_id IS NOT NULL) + (name_id IS NOT NULL) + (person_id IS NOT NULL) + (media_id IS NOT NULL) = 1
+  )
+);
+
 CREATE TABLE source_external_ids (
   source_id INTEGER NOT NULL REFERENCES sources (id) ON DELETE CASCADE,
   type TEXT NOT NULL,
   external_id TEXT NOT NULL,
   PRIMARY KEY (source_id, external_id)
-);
-
-CREATE TABLE event_citations (
-  event_id INTEGER NOT NULL REFERENCES events (id) ON DELETE CASCADE,
-  source_id INTEGER NOT NULL REFERENCES sources (id) ON DELETE CASCADE,
-  PRIMARY KEY (event_id, source_id)
-);
-
-CREATE TABLE event_relation_citations (
-  event_relation_id INTEGER NOT NULL REFERENCES event_relations (id) ON DELETE CASCADE,
-  source_id INTEGER NOT NULL REFERENCES sources (id) ON DELETE CASCADE,
-  PRIMARY KEY (event_relation_id, source_id)
-);
-
-CREATE TABLE name_citations (
-  name_id INTEGER NOT NULL REFERENCES names (id) ON DELETE CASCADE,
-  source_id INTEGER NOT NULL REFERENCES sources (id) ON DELETE CASCADE,
-  PRIMARY KEY (name_id, source_id)
-);
-
-CREATE TABLE person_citations (
-  person_id INTEGER NOT NULL REFERENCES people (id) ON DELETE CASCADE,
-  source_id INTEGER NOT NULL REFERENCES sources (id) ON DELETE CASCADE,
-  PRIMARY KEY (person_id, source_id)
 );
 
 CREATE TABLE media (
@@ -161,12 +150,6 @@ CREATE TABLE event_relation_media (
   event_relation_id INTEGER NOT NULL REFERENCES event_relations (id) ON DELETE CASCADE,
   media_id INTEGER NOT NULL REFERENCES media (id) ON DELETE CASCADE,
   PRIMARY KEY (event_relation_id, media_id)
-);
-
-CREATE TABLE source_media (
-  source_id INTEGER NOT NULL REFERENCES sources (id) ON DELETE CASCADE,
-  media_id INTEGER NOT NULL REFERENCES media (id) ON DELETE CASCADE,
-  PRIMARY KEY (source_id, media_id)
 );
 
 CREATE TABLE location_media (
