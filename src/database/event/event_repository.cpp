@@ -182,43 +182,45 @@ std::optional<IntegerPrimaryKey> EventRepository::insertFullEvent(
 }
 
 QList<SourceEntity> EventRepository::findCitationsForEvent(IntegerPrimaryKey eventId) const {
-    const auto sql = u"SELECT s.* FROM event_citations ec "
-                     u"JOIN sources s ON ec.source_id = s.id "
-                     u"WHERE ec.event_id = :event_id "
+    const auto sql = u"SELECT s.* FROM citations c "
+                     u"JOIN sources s ON c.source_id = s.id "
+                     u"WHERE c.event_id = :event_id "
                      u"ORDER BY s.title ASC"_s;
     return fetchAll<SourceEntity>(sql, {{u":event_id"_s, eventId}});
 }
 
 bool EventRepository::addEventCitation(IntegerPrimaryKey eventId, IntegerPrimaryKey sourceId) const {
-    const auto sql = u"INSERT INTO event_citations (event_id, source_id) VALUES (:event_id, :source_id)"_s;
+    const auto sql = u"INSERT INTO citations (event_id, source_id) VALUES (:event_id, :source_id)"_s;
     const QVariantMap bindings = {{u":event_id"_s, eventId}, {u":source_id"_s, sourceId}};
     const bool ok = QueryHelper::execute(sql, bindings);
     if (ok) {
-        DataEventBroker::instance().notifyChanged<Schema::EventCitations>(eventId);
+        // TODO: pass citation type
+        DataEventBroker::instance().notifyChanged<Schema::Citations>(std::nullopt);
     }
     return ok;
 }
 
 bool EventRepository::removeEventCitation(IntegerPrimaryKey eventId, IntegerPrimaryKey sourceId) const {
-    const auto sql = u"DELETE FROM event_citations WHERE event_id = :event_id AND source_id = :source_id"_s;
+    const auto sql = u"DELETE FROM citations WHERE event_id = :event_id AND source_id = :source_id"_s;
     const QVariantMap bindings = {{u":event_id"_s, eventId}, {u":source_id"_s, sourceId}};
     const bool ok = QueryHelper::execute(sql, bindings);
     if (ok) {
-        DataEventBroker::instance().notifyChanged<Schema::EventCitations>(eventId);
+        // TODO: pass citation type
+        DataEventBroker::instance().notifyChanged<Schema::Citations>(std::nullopt);
     }
     return ok;
 }
 
 QList<SourceEntity> EventRepository::findCitationsForEventRelation(IntegerPrimaryKey relationId) const {
-    const auto sql = u"SELECT s.* FROM event_relation_citations erc "
-                     u"JOIN sources s ON erc.source_id = s.id "
-                     u"WHERE erc.event_relation_id = :relation_id "
+    const auto sql = u"SELECT s.* FROM citations c "
+                     u"JOIN sources s ON c.source_id = s.id "
+                     u"WHERE c.event_relation_id = :relation_id "
                      u"ORDER BY s.title ASC"_s;
     return fetchAll<SourceEntity>(sql, {{u":relation_id"_s, relationId}});
 }
 
 bool EventRepository::addEventRelationCitation(IntegerPrimaryKey relationId, IntegerPrimaryKey sourceId) const {
-    const auto sql = u"INSERT INTO event_relation_citations (event_relation_id, source_id) "
+    const auto sql = u"INSERT INTO citations (event_relation_id, source_id) "
                      u"VALUES (:relation_id, :source_id)"_s;
     const QVariantMap bindings = {
         {u":relation_id"_s, relationId},
@@ -226,13 +228,14 @@ bool EventRepository::addEventRelationCitation(IntegerPrimaryKey relationId, Int
     };
     const bool ok = QueryHelper::execute(sql, bindings);
     if (ok) {
-        DataEventBroker::instance().notifyChanged<Schema::EventRelationCitations>(relationId);
+        // TODO: pass citation type
+        DataEventBroker::instance().notifyChanged<Schema::Citations>(std::nullopt);
     }
     return ok;
 }
 
 bool EventRepository::removeEventRelationCitation(IntegerPrimaryKey relationId, IntegerPrimaryKey sourceId) const {
-    const auto sql = u"DELETE FROM event_relation_citations "
+    const auto sql = u"DELETE FROM citations "
                      u"WHERE event_relation_id = :relation_id AND source_id = :source_id"_s;
     const QVariantMap bindings = {
         {u":relation_id"_s, relationId},
@@ -240,7 +243,8 @@ bool EventRepository::removeEventRelationCitation(IntegerPrimaryKey relationId, 
     };
     const bool ok = QueryHelper::execute(sql, bindings);
     if (ok) {
-        DataEventBroker::instance().notifyChanged<Schema::EventRelationCitations>(relationId);
+        // TODO: pass citation type
+        DataEventBroker::instance().notifyChanged<Schema::Citations>(std::nullopt);
     }
     return ok;
 }

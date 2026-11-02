@@ -43,25 +43,10 @@ struct Sources : TableTag {
 };
 inline constexpr auto SourcesTable = Sources::table;
 
-struct EventCitations : TableTag {
-    static constexpr auto table = QLatin1String("event_citations");
+struct Citations : TableTag {
+    static constexpr auto table = QLatin1String("citations");
 };
-inline constexpr auto EventCitationsTable = EventCitations::table;
-
-struct EventRelationCitations : TableTag {
-    static constexpr auto table = QLatin1String("event_relation_citations");
-};
-inline constexpr auto EventRelationCitationsTable = EventRelationCitations::table;
-
-struct NameCitations : TableTag {
-    static constexpr auto table = QLatin1String("name_citations");
-};
-inline constexpr auto NameCitationsTable = NameCitations::table;
-
-struct PersonCitations : TableTag {
-    static constexpr auto table = QLatin1String("person_citations");
-};
-inline constexpr auto PersonCitationsTable = PersonCitations::table;
+inline constexpr auto CitationsTable = Citations::table;
 
 struct Locations : TableTag {
     static constexpr auto table = QLatin1String("locations");
