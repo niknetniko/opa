@@ -103,7 +103,12 @@ CREATE TABLE citations (
   media_id INTEGER NULL REFERENCES media (id) ON DELETE CASCADE,
   CHECK (
     (event_id IS NOT NULL) + (event_relation_id IS NOT NULL) + (name_id IS NOT NULL) + (person_id IS NOT NULL) + (media_id IS NOT NULL) = 1
-  )
+  ),
+  UNIQUE (event_id, source_id),
+  UNIQUE (event_relation_id, source_id),
+  UNIQUE (name_id, source_id),
+  UNIQUE (person_id, source_id),
+  UNIQUE (media_id, source_id)
 );
 
 CREATE TABLE source_external_ids (
