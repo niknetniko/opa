@@ -450,3 +450,33 @@ VALUES
     'Mother''s maiden name listed as Emily Green',
     19
   );
+
+INSERT INTO
+  citations (source_id, event_id)
+VALUES
+  (4, 1),
+  (5, 1),
+  (19, 2),
+  (13, 15),
+  (14, 15);
+
+INSERT INTO
+  citations (source_id, event_relation_id)
+VALUES
+  (6, 10),
+  (7, 11),
+  (20, 12),
+  (21, 13);
+
+INSERT INTO
+  citations (source_id, name_id)
+VALUES
+  (4, 1),
+  (19, 2),
+  (13, 8);
+
+INSERT INTO
+  citations (source_id, person_id)
+VALUES
+  (11, 1),
+  (12, 2);
