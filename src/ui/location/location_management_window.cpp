@@ -8,6 +8,7 @@
 #include "database/location/location_repository.h"
 #include "location_editor_dialog.h"
 #include "location_tree_model.h"
+#include "model/object_view_state_saver.h"
 #include "widgets/formatted_identifier_delegate.h"
 
 #include <KLocalizedString>
@@ -51,6 +52,7 @@ LocationManagementWindow::LocationManagementWindow(QWidget* parent) : QMainWindo
     );
     treeView->setUniformRowHeights(true);
     treeView->expandToDepth(1);
+    new ObjectViewStateMaintainer(treeView);
 
     connect(
         treeView->selectionModel(),

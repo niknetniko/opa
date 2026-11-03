@@ -63,9 +63,8 @@ inline IntegerPrimaryKey selectQuery(const QString& query) {
 /**
  * Collect the data for the role in the first column of every row, depth first.
  */
-inline QStringList collectFirstColumnData(
-    const QAbstractItemModel& model, const int role, const QModelIndex& parent = {}
-) {
+inline QStringList
+collectFirstColumnData(const QAbstractItemModel& model, const int role, const QModelIndex& parent = {}) {
     QStringList result;
     for (int row = 0; row < model.rowCount(parent); ++row) {
         const auto index = model.index(row, 0, parent);

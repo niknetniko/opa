@@ -256,8 +256,10 @@ private Q_SLOTS:
             for (int j = 0; j < model.rowCount(parent); ++j) {
                 const auto eventId = model.index(j, FamilyListDockModel::EVENT_ID, parent).data().toLongLong();
                 const auto personId = model.index(j, FamilyListDockModel::PERSON_ID, parent).data().toLongLong();
-                QCOMPARE(model.index(j, 0, parent).data(IDENTIFIER_ROLE).toString(),
-                         u"i:%1:%2"_s.arg(eventId).arg(personId));
+                QCOMPARE(
+                    model.index(j, 0, parent).data(IDENTIFIER_ROLE).toString(),
+                    u"i:%1:%2"_s.arg(eventId).arg(personId)
+                );
             }
         }
     }

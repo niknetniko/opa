@@ -7,6 +7,7 @@
 
 #include "family_list_dock_model.h"
 #include "model/model_utils.h"
+#include "model/object_view_state_saver.h"
 #include "widgets/formatted_identifier_delegate.h"
 
 #include <KLocalizedString>
@@ -46,6 +47,7 @@ FamilyListWidget::FamilyListWidget(QWidget* parent) : QWidget(parent) {
     );
     treeView->setUniformRowHeights(true);
     treeView->expandToDepth(1);
+    stateMaintainer = new ObjectViewStateMaintainer(treeView);
 
     auto* layout = new QVBoxLayout(this);
     layout->addWidget(searchBox);
@@ -60,7 +62,8 @@ FamilyListWidget::FamilyListWidget(QWidget* parent) : QWidget(parent) {
 }
 
 void FamilyListWidget::handleSelectedNewRow(const QItemSelection& selected) {
-    if (selected.empty()) {
+    // Restoring the selection after a reload is not a new selection.
+    if (selected.empty() || stateMaintainer->isRestoring()) {
         return;
     }
 

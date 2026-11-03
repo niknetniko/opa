@@ -29,9 +29,7 @@ FamilyListDockModel::FamilyListDockModel(QObject* parent) :
     this->setColumn(ROLE, i18n("Role"), &FamilyOverviewRow::role);
     this->setColumn(PERSON_ID, i18n("Person ID"), &FamilyOverviewRow::personId);
     this->setColumn(EVENT_ID, i18n("Event ID"), &FamilyOverviewRow::eventId);
-    this->setKeyExtractor([](const FamilyOverviewRow& row) {
-        return u"%1:%2"_s.arg(row.eventId).arg(row.personId);
-    });
+    this->setKeyExtractor([](const FamilyOverviewRow& row) { return u"%1:%2"_s.arg(row.eventId).arg(row.personId); });
 
     this->loadAndWatch<Schema::Families, Schema::Events, Schema::EventRelations, Schema::Names>(
         &FamilyRepository::findAllFamiliesOverview

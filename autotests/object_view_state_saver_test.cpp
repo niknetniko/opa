@@ -6,8 +6,9 @@
 
 // ReSharper disable CppMemberFunctionMayBeStatic
 // ReSharper disable CppUseInternalLinkage
-#include "model/object_tree_model.h"
 #include "model/object_view_state_saver.h"
+
+#include "model/object_tree_model.h"
 
 #include <KConfig>
 #include <KConfigGroup>
@@ -184,6 +185,111 @@ private Q_SLOTS:
         QVERIFY(view.isExpanded(findByName(models.proxy, u"Loose"_s)));
         QVERIFY(!view.isExpanded(findByName(models.proxy, u"Grandchild"_s)));
         QCOMPARE(view.currentIndex().siblingAtColumn(NAME), findByName(models.proxy, u"Grandchild"_s));
+    }
+
+    // ── Maintainer ──
+
+    /**
+     * The state is restored right after the reset, not later, so views can rely on it.
+     */
+    void maintainerKeepsStateOverReload() {
+        ProxiedModel models(items());
+        QTreeView view;
+        view.setModel(&models.proxy);
+        const ObjectViewStateMaintainer maintainer(&view);
+        view.expand(findByName(models.proxy, u"Partner"_s));
+        view.expand(findByName(models.proxy, u"Child"_s));
+        view.expand(findByName(models.proxy, u"Loose"_s));
+        view.setCurrentIndex(findByName(models.proxy, u"Grandchild"_s));
+
+        auto reversed = items();
+        std::ranges::reverse(reversed);
+        models.model.setItems(reversed);
+
+        QVERIFY(view.isExpanded(findByName(models.proxy, u"Partner"_s)));
+        QVERIFY(view.isExpanded(findByName(models.proxy, u"Child"_s)));
+        QVERIFY(view.isExpanded(findByName(models.proxy, u"Loose"_s)));
+        QVERIFY(!view.isExpanded(findByName(models.proxy, u"Other"_s)));
+        QCOMPARE(view.currentIndex().siblingAtColumn(NAME), findByName(models.proxy, u"Grandchild"_s));
+        const auto selected = view.selectionModel()->selectedRows();
+        QCOMPARE(selected.size(), 1);
+        QCOMPARE(selected.first(), findByName(models.proxy, u"Grandchild"_s));
+    }
+
+    void maintainerKeepsStateOverSeveralReloads() {
+        ProxiedModel models(items());
+        QTreeView view;
+        view.setModel(&models.proxy);
+        const ObjectViewStateMaintainer maintainer(&view);
+        view.expand(findByName(models.proxy, u"Loose"_s));
+
+        models.model.setItems(items());
+        models.model.setItems(items());
+        QVERIFY(view.isExpanded(findByName(models.proxy, u"Loose"_s)));
+
+        view.collapse(findByName(models.proxy, u"Loose"_s));
+        models.model.setItems(items());
+        QVERIFY(!view.isExpanded(findByName(models.proxy, u"Loose"_s)));
+    }
+
+    void maintainerDropsRemovedItems() {
+        ProxiedModel models(items());
+        QTreeView view;
+        view.setModel(&models.proxy);
+        const ObjectViewStateMaintainer maintainer(&view);
+        view.setCurrentIndex(findByName(models.proxy, u"Other"_s));
+
+        auto withoutOther = items();
+        withoutOther.removeLast();
+        models.model.setItems(withoutOther);
+        QVERIFY(view.selectionModel()->selectedRows().isEmpty());
+    }
+
+    void maintainerIsRestoringOnlyDuringRestore() {
+        ProxiedModel models(items());
+        QTreeView view;
+        view.setModel(&models.proxy);
+        const ObjectViewStateMaintainer maintainer(&view);
+        view.setCurrentIndex(findByName(models.proxy, u"Child"_s));
+
+        QList<bool> restoringOnChange;
+        connect(view.selectionModel(), &QItemSelectionModel::selectionChanged, this, [&] {
+            restoringOnChange.append(maintainer.isRestoring());
+        });
+
+        // Restoring the selection and the current item can both change the selection.
+        models.model.setItems(items());
+        QVERIFY(!restoringOnChange.isEmpty());
+        QVERIFY(!restoringOnChange.contains(false));
+        QVERIFY(!maintainer.isRestoring());
+
+        restoringOnChange.clear();
+        view.setCurrentIndex(findByName(models.proxy, u"Other"_s));
+        QCOMPARE(restoringOnChange, QList {false});
+    }
+
+    /**
+     * Two views each keep their own state.
+     */
+    void maintainersDoNotShareState() {
+        ProxiedModel firstModels(items());
+        QTreeView first;
+        first.setModel(&firstModels.proxy);
+        const ObjectViewStateMaintainer firstMaintainer(&first);
+
+        ProxiedModel secondModels(items());
+        QTreeView second;
+        second.setModel(&secondModels.proxy);
+        const ObjectViewStateMaintainer secondMaintainer(&second);
+
+        first.expand(findByName(firstModels.proxy, u"Loose"_s));
+
+        // Like a reload of a table both models watch.
+        firstModels.model.setItems(items());
+        secondModels.model.setItems(items());
+
+        QVERIFY(first.isExpanded(findByName(firstModels.proxy, u"Loose"_s)));
+        QVERIFY(!second.isExpanded(findByName(secondModels.proxy, u"Loose"_s)));
     }
 };
 

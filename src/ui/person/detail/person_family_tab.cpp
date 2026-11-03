@@ -7,6 +7,7 @@
 #include "person_family_tab.h"
 
 #include "app/main_window.h"
+#include "model/object_view_state_saver.h"
 #include "person_family_tab_members_model.h"
 #include "person_family_tab_parents_model.h"
 #include "ui/family/family_create_dialog.h"
@@ -35,6 +36,7 @@ PersonFamilyTab::PersonFamilyTab(IntegerPrimaryKey person, QWidget* parent) : QW
     partnerAndDescendantTreeView->setModel(familyModel);
     partnerAndDescendantTreeView->setUniformRowHeights(true);
     partnerAndDescendantTreeView->expandAll();
+    new ObjectViewStateMaintainer(partnerAndDescendantTreeView);
     partnerAndDescendantTreeView->setItemDelegateForColumn(
         PersonFamilyTabMembersModel::PERSON_ID,
         new FormattedIdentifierDelegate(this, FormattedIdentifierDelegate::PERSON)

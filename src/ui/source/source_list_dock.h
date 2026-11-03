@@ -13,6 +13,7 @@
 #include <QWidget>
 
 
+class ObjectViewStateMaintainer;
 class QItemSelection;
 /**
  * Show a filterable list of people.
@@ -41,6 +42,7 @@ private Q_SLOTS:
 
 private:
     QTreeView* treeView;
+    ObjectViewStateMaintainer* stateMaintainer;
 };
 
 /**

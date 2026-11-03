@@ -6,6 +6,7 @@
 #include "source_list_dock.h"
 
 #include "database/source/source_repository.h"
+#include "model/object_view_state_saver.h"
 #include "source_editor_dialog.h"
 #include "source_tree_model.h"
 #include "widgets/formatted_identifier_delegate.h"
@@ -48,6 +49,7 @@ SourceTreeWidget::SourceTreeWidget(QWidget* parent) : QWidget(parent) {
     treeView->setItemDelegateForColumn(SourceTreeModel::NOTE, new RichTextPlainDelegate(treeView));
     treeView->setUniformRowHeights(true);
     treeView->expandToDepth(1);
+    stateMaintainer = new ObjectViewStateMaintainer(treeView);
     treeView->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(treeView, &QTreeView::customContextMenuRequested, this, &SourceTreeWidget::onContextMenuRequested);
 
@@ -64,7 +66,8 @@ SourceTreeWidget::SourceTreeWidget(QWidget* parent) : QWidget(parent) {
 }
 
 void SourceTreeWidget::handleSelectedNewRow(const QItemSelection& selected) {
-    if (selected.empty()) {
+    // Restoring the selection after a reload is not a new selection.
+    if (selected.empty() || stateMaintainer->isRestoring()) {
         return;
     }
     const auto personId = getIdFromSelection(selected, treeView->model(), SourceTreeModel::ID);

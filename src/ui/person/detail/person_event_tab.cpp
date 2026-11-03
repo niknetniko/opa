@@ -7,6 +7,7 @@
 
 #include "database/event/event_repository.h"
 #include "model/object_tree_model.h"
+#include "model/object_view_state_saver.h"
 #include "person_event_tab_model.h"
 #include "ui/event/event_chooser.h"
 #include "ui/event/event_editor_dialog.h"
@@ -32,6 +33,7 @@ PersonEventTab::PersonEventTab(const IntegerPrimaryKey person, QWidget* parent) 
     // Change resizes.
     treeView->header()->setSortIndicatorClearable(false);
     treeView->expandAll();
+    new ObjectViewStateMaintainer(treeView);
 
     // Handle a naming being selected.
     connect(treeView->selectionModel(), &QItemSelectionModel::selectionChanged, this, &PersonEventTab::onEventSelected);

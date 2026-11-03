@@ -11,6 +11,7 @@
 #include <QTreeView>
 #include <QWidget>
 
+class ObjectViewStateMaintainer;
 class QItemSelection;
 
 class FamilyListWidget : public QWidget {
@@ -30,6 +31,7 @@ Q_SIGNALS:
 
 private:
     QTreeView* treeView;
+    ObjectViewStateMaintainer* stateMaintainer;
 };
 
 class FamilyListDock : public KDDockWidgets::QtWidgets::DockWidget {
