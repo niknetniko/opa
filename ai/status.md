@@ -21,12 +21,9 @@ model, calendars and the date dialog are done; the parser and formatter are plac
    localized text (sorting by date is alphabetical in every view with `setSortingEnabled(true)`); set the proxies'
    `sortRole`. Also allows tooltips, `DecorationRole` icons, and formatted IDs in the model instead of
    `FormattedIdentifierDelegate`. `ObjectTreeModel` group rows bypass the extractors, so give groups a sort value too.
-2. Use `itemAt()`/`groupAt()` in views instead of reading hidden ID columns. Left:
-   `location_management_window.cpp:101`, `source_list_dock.cpp:70,82`, `person_family_tab.cpp:115,125`,
-   `person_list_dock.cpp:77`.
-3. Remove the old pattern (below).
-4. Import: people, families, events.
-5. The real date parser and formatter, replacing the placeholders (plan in `dates/date_parser.h`): more languages,
+2. Remove the old pattern (below).
+3. Import: people, families, events.
+4. The real date parser and formatter, replacing the placeholders (plan in `dates/date_parser.h`): more languages,
    the words and tests of Gramps, maybe GEDCOM import through the same parser.
 
 ## Migrations
@@ -54,10 +51,6 @@ model, calendars and the date dialog are done; the parser and formatter are plac
 
 **Layering** (rules in [architecture.md](architecture.md))
 
-- [x] `database` ↔ `utils` cycle: enum helpers moved to `utils/enum_utils.h`; `database/` no longer includes
-  `model/` or `utils/model_utils.h`.
-- [ ] `utils/`, `model/` and `widgets/` include `database/schema.h` for `IntegerPrimaryKey`; move it to a header
-  without dependencies.
 - [ ] `model/distinct_string_model.cpp` builds SQL (`SELECT DISTINCT`); give it a repository loader.
 
 ## Known issues
