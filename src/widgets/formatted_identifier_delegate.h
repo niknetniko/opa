@@ -5,12 +5,7 @@
  */
 #pragma once
 
-#include "database/schema.h"
-
 #include <QStyledItemDelegate>
-
-
-class QItemSelection;
 
 QString format_id(const QString& pattern, const QVariant& id);
 
@@ -32,5 +27,3 @@ public:
 private:
     QString pattern;
 };
-
-IntegerPrimaryKey getIdFromSelection(const QItemSelection& selected, const QAbstractItemModel* model, int column);

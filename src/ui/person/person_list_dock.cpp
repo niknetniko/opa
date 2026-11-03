@@ -6,6 +6,7 @@
 
 #include "person_list_dock.h"
 
+#include "model/model_utils.h"
 #include "person_display_model.h"
 #include "widgets/formatted_identifier_delegate.h"
 
@@ -62,13 +63,12 @@ PersonListWidget::PersonListWidget(QWidget* parent) : QWidget(parent) {
 }
 
 void PersonListWidget::handleSelectedNewRow(const QItemSelection& selected) {
-    if (selected.empty()) {
+    const auto* person = itemFromIndex<PersonDisplayModel>(selected.indexes().value(0));
+    if (!person) {
         return;
     }
 
-    // Get the ID of the person we want.
-    const auto personId = getIdFromSelection(selected, tableView->model(), PersonDisplayModel::ID);
-    Q_EMIT handlePersonSelected(personId);
+    Q_EMIT handlePersonSelected(person->id);
 }
 
 PersonListDock::PersonListDock() : DockWidget(QStringLiteral("People"), KDDockWidgets::DockWidgetOption_DeleteOnClose) {
