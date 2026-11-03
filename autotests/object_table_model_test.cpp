@@ -529,6 +529,73 @@ private Q_SLOTS:
 
     // Columns must be defined before items are set; this is enforced with a Q_ASSERT, which QTest cannot check.
 
+    // ── Identifier role ──
+
+    void identifierRoleDefaultsToId() {
+        TestModel model;
+        model.setItems(threeItems());
+
+        for (int row = 0; row < 3; ++row) {
+            QCOMPARE(model.index(row, 0).data(IDENTIFIER_ROLE).toLongLong(), threeItems()[row].id);
+        }
+    }
+
+    void identifierRoleOnlyInFirstColumn() {
+        TestModel model;
+        model.setItems(threeItems());
+        QVERIFY(!model.index(0, NAME).data(IDENTIFIER_ROLE).isValid());
+        QVERIFY(!model.index(0, AGE).data(IDENTIFIER_ROLE).isValid());
+    }
+
+    void identifierRoleWithoutExtractorInFirstColumn() {
+        ObjectTableModel<Item> model;
+        model.setColumn(1, u"Name"_s, &Item::name);
+        model.setItems(threeItems());
+
+        QVERIFY(!model.index(1, 0).data().isValid());
+        QCOMPARE(model.index(1, 0).data(IDENTIFIER_ROLE).toLongLong(), 2);
+    }
+
+    void identifierRoleIsEmptyWithoutId() {
+        struct NoId {
+            QString name;
+        };
+        ObjectTableModel<NoId> model;
+        model.addColumn(u"Name"_s, &NoId::name);
+        model.setItems({{.name = u"Alice"_s}});
+
+        QCOMPARE(model.index(0, 0).data().toString(), u"Alice"_s);
+        QVERIFY(!model.index(0, 0).data(IDENTIFIER_ROLE).isValid());
+    }
+
+    void setKeyExtractorReplacesDefault() {
+        TestModel model;
+        model.setKeyExtractor([](const Item& item) { return item.name; });
+        model.setItems(threeItems());
+        QCOMPARE(model.index(1, 0).data(IDENTIFIER_ROLE).toString(), u"Bob"_s);
+    }
+
+    void setKeyExtractorWithoutId() {
+        struct NoId {
+            QString name;
+        };
+        ObjectTableModel<NoId> model;
+        model.addColumn(u"Name"_s, &NoId::name);
+        model.setKeyExtractor([](const NoId& item) { return item.name; });
+        model.setItems({{.name = u"Alice"_s}});
+        QCOMPARE(model.index(0, 0).data(IDENTIFIER_ROLE).toString(), u"Alice"_s);
+    }
+
+    void identifierRoleInvalidAndStaleIndex() {
+        TestModel model;
+        model.setItems(threeItems());
+        const auto stale = model.index(2, 0);
+        model.setItems({threeItems().first()});
+
+        QVERIFY(!model.data(QModelIndex(), IDENTIFIER_ROLE).isValid());
+        QVERIFY(!model.data(stale, IDENTIFIER_ROLE).isValid());
+    }
+
     // ── Qt model contract ──
 
     void modelTesterOnLifecycle() {

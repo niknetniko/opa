@@ -216,7 +216,9 @@ add_library(
   dates/french_republican_calendar.cpp
   dates/french_republican_calendar.h
   dates/date_point.cpp
-  dates/date_point.h)
+  dates/date_point.h
+  model/object_view_state_saver.h
+  model/object_view_state_saver.cpp)
 
 target_compile_features(opa-lib PUBLIC cxx_std_23)
 

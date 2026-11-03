@@ -39,6 +39,9 @@ PersonFamilyTabMembersModel::PersonFamilyTabMembersModel(const IntegerPrimaryKey
         return construct_display_name(e.titles, e.givenNames, e.prefix, e.surname);
     });
     this->setColumn(EVENT_ID, i18n("Event ID"), &FamilyMemberEntity::eventId);
+    this->setKeyExtractor([](const FamilyMemberEntity& e) {
+        return u"%1:%2"_s.arg(e.eventId).arg(e.personId);
+    });
 
     this->loadAndWatch<Schema::People, Schema::Names, Schema::Families, Schema::Events, Schema::EventRelations>(
         [personId] { return FamilyRepository().findFamilyMembersForPerson(personId); }

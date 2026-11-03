@@ -208,12 +208,24 @@ public:
             return {};
         }
 
+        using namespace Qt::StringLiterals;
+
+        // Prefix the keys, so groups and items cannot collide.
         if (const auto* group = std::get_if<Group>(&node->content)) {
             if (role == Qt::DisplayRole && index.column() == 0) {
                 return group->name;
             }
 
+            if (role == IDENTIFIER_ROLE && index.column() == 0) {
+                return QString(u"g:"_s + group->key.toString());
+            }
+
             return {};
+        }
+
+        if (role == IDENTIFIER_ROLE) {
+            const auto key = BaseObjectModel<T, QAbstractItemModel>::data(index, role);
+            return key.isValid() ? QVariant(u"i:"_s + key.toString()) : QVariant {};
         }
 
         return BaseObjectModel<T, QAbstractItemModel>::data(index, role);

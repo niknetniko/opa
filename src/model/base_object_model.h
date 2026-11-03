@@ -13,6 +13,10 @@
 #include <functional>
 #include <optional>
 
+/**
+ * Role for a unique identifier for the row, within this model.
+ */
+const int IDENTIFIER_ROLE = Qt::UserRole + 1;
 
 /**
  * Base class for shared logic between Qt models that work on a "dataclass", meaning T.
@@ -24,6 +28,7 @@ template<typename T, typename QtModel>
 class BaseObjectModel : public QtModel {
 public:
     using Extractor = std::function<QVariant(const T&)>;
+    using KeyExtractor = std::function<QVariant(const T&)>;
     using Setter = std::function<bool(T&, const QVariant&)>;
 
     struct ColumnDef {
@@ -33,6 +38,17 @@ public:
     };
 
     explicit BaseObjectModel(QObject* parent = nullptr) : QtModel(parent) {
+        if constexpr (requires(const T& item) { item.id; }) {
+            keyExtractor = [](const T& item) { return QVariant::fromValue(item.id); };
+        }
+    }
+
+    /**
+     * Set the extractor for the unique key of an item, returned for IDENTIFIER_ROLE.
+     * By default, the `id` field is used if T has one.
+     */
+    void setKeyExtractor(KeyExtractor extractor) {
+        keyExtractor = std::move(extractor);
     }
 
     void addColumn(const QString& header, Extractor extractor) {
@@ -54,8 +70,8 @@ public:
         this->setColumn(index, header, field, nullptr);
     }
 
-    void setColumn(int index, const QString& header, Extractor extractor, Setter setter) {
-        this->putColumn(index, {header, std::move(extractor), std::move(setter)});
+    void setColumn(const int index, const QString& header, Extractor extractor, Setter setter) {
+        this->putColumn(index, {.header = header, .extractor = std::move(extractor), .setter = std::move(setter)});
     }
 
     template<typename FieldType>
@@ -75,7 +91,7 @@ public:
     }
 
     [[nodiscard]] QVariant
-    headerData(int section, Qt::Orientation orientation, int role = Qt::DisplayRole) const override {
+    headerData(int section, const Qt::Orientation orientation, const int role = Qt::DisplayRole) const override {
         if (role != Qt::DisplayRole || orientation != Qt::Horizontal || section < 0 || section >= columns.size()) {
             return {};
         }
@@ -83,20 +99,32 @@ public:
         return columns[section].header;
     }
 
-    [[nodiscard]] virtual QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override {
-        if (role != Qt::DisplayRole && role != Qt::EditRole) {
+    [[nodiscard]] virtual QVariant data(const QModelIndex& index, const int role = Qt::DisplayRole) const override {
+        if (role != Qt::DisplayRole && role != Qt::EditRole && role != IDENTIFIER_ROLE) {
             return {};
         }
 
         const auto itemIndex = this->itemIndex(index);
-        if (!itemIndex || index.column() >= columns.size() || !columns[index.column()].extractor) {
+        if (!itemIndex) {
+            return {};
+        }
+
+        if (role == IDENTIFIER_ROLE) {
+            if (index.column() == 0 && keyExtractor) {
+                return keyExtractor(items[*itemIndex]);
+            }
+
+            return {};
+        }
+
+        if (index.column() >= columns.size() || !columns[index.column()].extractor) {
             return {};
         }
 
         return columns[index.column()].extractor(items[*itemIndex]);
     }
 
-    bool setData(const QModelIndex& index, const QVariant& value, int role = Qt::EditRole) override {
+    bool setData(const QModelIndex& index, const QVariant& value, const int role = Qt::EditRole) override {
         if (role != Qt::EditRole) {
             return false;
         }
@@ -179,6 +207,7 @@ public:
 protected:
     QList<T> items;
     QList<ColumnDef> columns;
+    KeyExtractor keyExtractor;
 
     [[nodiscard]] virtual std::optional<qsizetype> itemIndex(const QModelIndex& index) const = 0;
 

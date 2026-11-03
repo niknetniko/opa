@@ -1129,6 +1129,72 @@ private Q_SLOTS:
         QCOMPARE(model.index(0, 1, group).data().toString(), u"Alice"_s);
     }
 
+    // ── Identifier role ──
+
+    void identifierRoleOfGroupsAndItems() {
+        TestModel model(byGroup());
+        model.setItems(groupedABA());
+
+        const auto groupA = model.index(0, 0);
+        const auto groupB = model.index(1, 0);
+        QCOMPARE(groupA.data(IDENTIFIER_ROLE).toString(), u"g:A"_s);
+        QCOMPARE(groupB.data(IDENTIFIER_ROLE).toString(), u"g:B"_s);
+        QCOMPARE(model.index(0, 0, groupA).data(IDENTIFIER_ROLE).toString(), u"i:1"_s);
+        QCOMPARE(model.index(1, 0, groupA).data(IDENTIFIER_ROLE).toString(), u"i:3"_s);
+        QCOMPARE(model.index(0, 0, groupB).data(IDENTIFIER_ROLE).toString(), u"i:2"_s);
+    }
+
+    void identifierRoleOnlyInFirstColumn() {
+        TestModel model(byGroup());
+        model.setItems(groupedABA());
+
+        const auto group = model.index(0, 0);
+        QVERIFY(!group.siblingAtColumn(ID).data(IDENTIFIER_ROLE).isValid());
+        QVERIFY(!model.index(0, ID, group).data(IDENTIFIER_ROLE).isValid());
+    }
+
+    void identifierRoleOfNestedItems() {
+        TestModel model(byParent());
+        model.setItems(family());
+
+        QCOMPARE(findByName(model, u"Root"_s).siblingAtColumn(0).data(IDENTIFIER_ROLE).toString(), u"i:1"_s);
+        QCOMPARE(findByName(model, u"Grandchild"_s).siblingAtColumn(0).data(IDENTIFIER_ROLE).toString(), u"i:4"_s);
+    }
+
+    /**
+     * A group and an item with the same key get different identifiers.
+     */
+    void identifierRoleOfGroupAndItemDoNotCollide() {
+        TestModel model(byId(), byParentOrGroup());
+        model.setItems({
+            {.id = 1, .name = u"Item"_s},
+            {.id = 2, .name = u"Grouped"_s, .group = u"1"_s},
+        });
+
+        QSet<QString> identifiers;
+        for (int row = 0; row < model.rowCount(); ++row) {
+            identifiers.insert(model.index(row, 0).data(IDENTIFIER_ROLE).toString());
+        }
+        QCOMPARE(identifiers, (QSet<QString> {u"i:1"_s, u"g:1"_s}));
+    }
+
+    void identifierRoleWithKeyExtractor() {
+        TestModel model(byGroup());
+        model.setKeyExtractor([](const Item& item) { return item.name; });
+        model.setItems(groupedABA());
+        QCOMPARE(model.index(0, 0, model.index(0, 0)).data(IDENTIFIER_ROLE).toString(), u"i:Alice"_s);
+    }
+
+    void identifierRoleIsEmptyWithoutKey() {
+        TestModel model(byGroup());
+        model.setKeyExtractor(nullptr);
+        model.setItems(groupedABA());
+
+        const auto group = model.index(0, 0);
+        QCOMPARE(group.data(IDENTIFIER_ROLE).toString(), u"g:A"_s);
+        QVERIFY(!model.index(0, 0, group).data(IDENTIFIER_ROLE).isValid());
+    }
+
     // ── setItems ──
 
     void setItemsReplacesTree() {

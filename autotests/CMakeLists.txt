@@ -23,6 +23,7 @@ ecm_add_tests(
   pending_list_test.cpp
   object_table_model_test.cpp
   object_tree_model_test.cpp
+  object_view_state_saver_test.cpp
   person_event_tab_model_test.cpp
   transaction_batching_test.cpp
   openai_compatible_service_test.cpp

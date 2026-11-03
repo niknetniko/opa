@@ -7,6 +7,7 @@
 
 #include "database/schema.h"
 
+#include <QAbstractItemModel>
 #include <QSqlError>
 #include <QSqlQuery>
 #include <QTest>
@@ -57,4 +58,19 @@ inline IntegerPrimaryKey selectQuery(const QString& query) {
     auto theValue = query_.value(0);
     VERIFY_OR_THROW(theValue.isValid());
     return theValue.toInt();
+}
+
+/**
+ * Collect the data for the role in the first column of every row, depth first.
+ */
+inline QStringList collectFirstColumnData(
+    const QAbstractItemModel& model, const int role, const QModelIndex& parent = {}
+) {
+    QStringList result;
+    for (int row = 0; row < model.rowCount(parent); ++row) {
+        const auto index = model.index(row, 0, parent);
+        result.append(index.data(role).toString());
+        result.append(collectFirstColumnData(model, role, index));
+    }
+    return result;
 }

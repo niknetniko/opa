@@ -241,6 +241,33 @@ private Q_SLOTS:
         QVERIFY(flags.testFlag(Qt::ItemIsSelectable));
         QVERIFY(flags.testFlag(Qt::ItemIsEnabled));
     }
+
+    void testFamilyIdentifierIsFamilyId() {
+        FamilyListDockModel model;
+        for (int i = 0; i < model.rowCount(); ++i) {
+            QCOMPARE(model.index(i, 0).data(IDENTIFIER_ROLE).toString(), u"g:%1"_s.arg(familyIdAt(model, i)));
+        }
+    }
+
+    void testChildIdentifierIsEventAndPerson() {
+        FamilyListDockModel model;
+        for (int i = 0; i < model.rowCount(); ++i) {
+            const auto parent = model.index(i, 0);
+            for (int j = 0; j < model.rowCount(parent); ++j) {
+                const auto eventId = model.index(j, FamilyListDockModel::EVENT_ID, parent).data().toLongLong();
+                const auto personId = model.index(j, FamilyListDockModel::PERSON_ID, parent).data().toLongLong();
+                QCOMPARE(model.index(j, 0, parent).data(IDENTIFIER_ROLE).toString(),
+                         u"i:%1:%2"_s.arg(eventId).arg(personId));
+            }
+        }
+    }
+
+    void testIdentifiersAreUnique() {
+        FamilyListDockModel model;
+        const auto identifiers = collectFirstColumnData(model, IDENTIFIER_ROLE);
+        QVERIFY(!identifiers.contains(QString()));
+        QCOMPARE(QSet(identifiers.begin(), identifiers.end()).size(), identifiers.size());
+    }
 };
 
 QTEST_MAIN(TestFamilyListDockModel)
