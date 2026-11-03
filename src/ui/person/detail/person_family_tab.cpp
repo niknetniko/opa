@@ -7,6 +7,7 @@
 #include "person_family_tab.h"
 
 #include "app/main_window.h"
+#include "model/model_utils.h"
 #include "model/object_view_state_saver.h"
 #include "person_family_tab_members_model.h"
 #include "person_family_tab_parents_model.h"
@@ -21,7 +22,7 @@
 #include <QVBoxLayout>
 
 
-PersonFamilyTab::PersonFamilyTab(IntegerPrimaryKey person, QWidget* parent) : QWidget(parent) {
+PersonFamilyTab::PersonFamilyTab(const IntegerPrimaryKey person, QWidget* parent) : QWidget(parent) {
     personId = person;
 
     auto* familyModel = new PersonFamilyTabMembersModel(personId, this);
@@ -109,23 +110,21 @@ void PersonFamilyTab::onShowPedigreeChart() const {
 }
 
 void PersonFamilyTab::onParentClicked(const QModelIndex& index) const {
-    if (!index.isValid()) {
+    const auto* parent = itemFromIndex<PersonFamilyTabParentsModel>(index);
+    if (!parent) {
         return;
     }
-    Q_ASSERT(index.model() == parentsTreeView->model());
-    const auto personId =
-        index.model()->index(index.row(), PersonFamilyTabParentsModel::PERSON_ID, index.parent()).data();
-    openOrSelectPerson(personId.toLongLong());
+
+    openOrSelectPerson(parent->personId);
 }
 
 void PersonFamilyTab::onPartnerOrChildClicked(const QModelIndex& index) const {
-    if (!index.isValid()) {
+    const auto* familyMember = itemFromIndex<PersonFamilyTabMembersModel>(index);
+    if (!familyMember) {
         return;
     }
-    Q_ASSERT(index.model() == partnerAndDescendantTreeView->model());
-    const auto personId =
-        index.model()->index(index.row(), PersonFamilyTabMembersModel::PERSON_ID, index.parent()).data();
-    openOrSelectPerson(personId.toLongLong());
+
+    openOrSelectPerson(familyMember->personId);
 }
 
 void PersonFamilyTab::onAddParent() {

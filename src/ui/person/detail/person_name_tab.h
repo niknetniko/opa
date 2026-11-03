@@ -10,6 +10,7 @@
 #include <QWidget>
 
 
+class PersonNameTabModel;
 class QAction;
 class QTreeView;
 class QItemSelection;
@@ -72,7 +73,7 @@ private:
     QAction* downAction;
 
     QTreeView* treeView;
-    QAbstractItemModel* baseModel;
+    PersonNameTabModel* baseModel;
 
     /**
      * Move a name from one row to another row.

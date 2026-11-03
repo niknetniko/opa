@@ -6,6 +6,7 @@
 #include "source_list_dock.h"
 
 #include "database/source/source_repository.h"
+#include "model/model_utils.h"
 #include "model/object_view_state_saver.h"
 #include "source_editor_dialog.h"
 #include "source_tree_model.h"
@@ -70,19 +71,21 @@ void SourceTreeWidget::handleSelectedNewRow(const QItemSelection& selected) {
     if (selected.empty() || stateMaintainer->isRestoring()) {
         return;
     }
-    const auto personId = getIdFromSelection(selected, treeView->model(), SourceTreeModel::ID);
-    Q_EMIT handleSourceSelected(personId);
+
+    if (const auto* source = itemFromIndex<SourceTreeModel>(selected.indexes().value(0))) {
+        Q_EMIT handleSourceSelected(source->id);
+    }
 }
 
 using namespace Qt::StringLiterals;
 
 void SourceTreeWidget::onContextMenuRequested(const QPoint& pos) {
-    const auto index = treeView->indexAt(pos);
-    if (!index.isValid()) {
+    const auto* source = itemFromIndex<SourceTreeModel>(treeView->indexAt(pos));
+    if (!source) {
         return;
     }
 
-    const auto sourceId = index.siblingAtColumn(SourceTreeModel::ID).data(Qt::EditRole).value<IntegerPrimaryKey>();
+    const auto sourceId = source->id;
 
     QMenu menu(treeView);
 

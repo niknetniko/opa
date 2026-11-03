@@ -7,6 +7,7 @@
 
 #include "database/name/name_repository.h"
 #include "database/name/names.h"
+#include "model/model_utils.h"
 #include "person_name_tab_model.h"
 #include "ui/name/name_editor_dialog.h"
 #include "widgets/builtin_text_translating_delegate.h"
@@ -154,34 +155,23 @@ void PersonNameTab::onAddNewName() {
 }
 
 void PersonNameTab::onEditSelectedName() {
-    const auto* selection = treeView->selectionModel();
-    if (!selection->hasSelection()) {
+    const auto* name = itemFromIndex<PersonNameTabModel>(treeView->selectionModel()->selectedIndexes().value(0));
+    if (!name) {
         return;
     }
 
-    Q_ASSERT(selection->selectedRows().size() == 1);
-    const auto selectedIndex = selection->selectedIndexes().first();
-    auto* model = selectedIndex.model();
-
-    const auto idToEdit = model->index(selectedIndex.row(), PersonNameTabModel::ID).data().toLongLong();
-
-    NameEditorDialog::showDialogForExistingName(idToEdit, this);
+    NameEditorDialog::showDialogForExistingName(name->id, this);
 }
 
 void PersonNameTab::onRemoveSelectedName() const {
-    const auto* selection = treeView->selectionModel();
-    if (!selection->hasSelection()) {
+    const auto* name = itemFromIndex<PersonNameTabModel>(treeView->selectionModel()->selectedIndexes().value(0));
+    if (!name) {
         return;
     }
 
-    Q_ASSERT(selection->selectedRows().size() == 1);
-
-    const auto selectedIndex = selection->selectedRows().first();
-    const auto nameId = treeView->model()->index(selectedIndex.row(), PersonNameTabModel::ID).data().toLongLong();
-
     const NameRepository nameRepo;
-    if (!nameRepo.deleteName(nameId)) {
-        qWarning() << "Could not remove name" << nameId;
+    if (!nameRepo.deleteName(name->id)) {
+        qWarning() << "Could not remove name" << name->id;
     }
 }
 
@@ -209,26 +199,24 @@ void PersonNameTab::onMoveSelectedNameUp() const {
     moveSelectedNameToPosition(selectRow, newRow);
 }
 
-void PersonNameTab::moveSelectedNameToPosition(int sourceRow, int destinationRow) const {
-    const auto* model = treeView->model();
+void PersonNameTab::moveSelectedNameToPosition(const int sourceRow, const int destinationRow) const {
+    Q_ASSERT(sourceRow >= 0 && sourceRow < this->baseModel->rowCount());
+    Q_ASSERT(destinationRow >= 0 && destinationRow < this->baseModel->rowCount());
 
-    Q_ASSERT(sourceRow >= 0 && sourceRow < model->rowCount());
-    Q_ASSERT(destinationRow >= 0 && destinationRow < model->rowCount());
-
-    QVector<int> sortValues(model->rowCount());
+    QVector<int> sortValues(this->baseModel->rowCount());
     std::ranges::iota(sortValues, 1);
     std::swap(sortValues[sourceRow], sortValues[destinationRow]);
 
     const NameRepository nameRepo;
-    for (int row = 0; row < model->rowCount(); ++row) {
-        const auto nameId = model->index(row, PersonNameTabModel::ID).data().toLongLong();
+    for (int row = 0; row < this->baseModel->rowCount(); ++row) {
+        const auto nameId = this->baseModel->itemAt(this->baseModel->index(row, 0))->id;
         if (!nameRepo.updateNameSort(nameId, sortValues[row])) {
             qWarning() << "Could not update sort for name" << nameId;
         }
     }
 
     treeView->selectionModel()->select(
-        model->index(destinationRow, 0),
+        this->baseModel->index(destinationRow, 0),
         QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows
     );
 }

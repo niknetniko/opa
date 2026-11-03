@@ -8,6 +8,7 @@
 #include "database/location/location_repository.h"
 #include "location_editor_dialog.h"
 #include "location_tree_model.h"
+#include "model/model_utils.h"
 #include "model/object_view_state_saver.h"
 #include "widgets/formatted_identifier_delegate.h"
 
@@ -159,9 +160,10 @@ void LocationManagementWindow::deleteSelectedLocation() {
 }
 
 IntegerPrimaryKey LocationManagementWindow::selectedLocationId() const {
-    const auto indexes = treeView->selectionModel()->selectedRows(LocationTreeModel::ID);
-    if (indexes.isEmpty()) {
-        return -1;
+    const auto indexes = treeView->selectionModel()->selectedRows();
+    if (const auto* location = itemFromIndex<LocationTreeModel>(indexes.value(0))) {
+        return location->id;
     }
-    return indexes.first().data(Qt::EditRole).value<IntegerPrimaryKey>();
+
+    return -1;
 }

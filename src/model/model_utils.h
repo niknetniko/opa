@@ -121,3 +121,18 @@ void debugPrintModel(const QAbstractItemModel* model, const QModelIndex& parent 
  * Return true if a variant is "practically" invalid, meaning it is null, invalid or the empty string.
  */
 bool isInvalid(const QVariant& variant);
+
+/**
+ * Get the item from an index. This will go through the proxy models to get
+ * the object of the original. So it only works with object models.
+ */
+template<typename Model>
+auto itemFromIndex(const QModelIndex& index) -> decltype(std::declval<const Model&>().itemAt(index)) {
+    const auto source = mapToSourceModel(index);
+
+    if (const auto* model = qobject_cast<const Model*>(source.model())) {
+        return model->itemAt(source);
+    }
+
+    return nullptr;
+}
