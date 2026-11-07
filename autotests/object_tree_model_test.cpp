@@ -461,6 +461,19 @@ private Q_SLOTS:
         QVERIFY(!model.index(1, AGE, groupA).data(Qt::ToolTipRole).isValid());
     }
 
+    void groupedItemRoleExtractors() {
+        TestModel model(byGroup());
+        model.setExtractorFor(NAME, SortRole, &Item::age);
+        model.setExtractorFor(NAME, Qt::ToolTipRole, &Item::id);
+        model.setItems(groupedABA());
+        const auto carol = model.index(1, NAME, model.index(0, 0));
+
+        QCOMPARE(carol.data().toString(), u"Carol"_s);
+        QCOMPARE(carol.data(SortRole).toInt(), 50);
+        QCOMPARE(carol.data(Qt::ToolTipRole).toLongLong(), 3LL);
+        QCOMPARE(carol.siblingAtColumn(ID).data(SortRole).toLongLong(), 3LL);
+    }
+
     void groupedItemAt() {
         TestModel model(byGroup());
         model.setItems(groupedABA());

@@ -141,6 +141,8 @@ private Q_SLOTS:
         QCOMPARE(model.columnCount(), 3);
         QVERIFY(!model.index(0, 0).data().isValid());
         QVERIFY(!model.index(0, 1).data().isValid());
+        QVERIFY(!model.index(0, 0).data(Qt::EditRole).isValid());
+        QVERIFY(!model.index(0, 0).data(SortRole).isValid());
         QVERIFY(model.headerData(0, Qt::Horizontal).toString().isEmpty());
         QVERIFY(!model.setData(model.index(0, 0), 5));
         QVERIFY(!model.flags(model.index(0, 0)).testFlag(Qt::ItemIsEditable));
@@ -240,6 +242,92 @@ private Q_SLOTS:
         QVERIFY(!index.data(Qt::ToolTipRole).isValid());
         QVERIFY(!index.data(Qt::TextAlignmentRole).isValid());
         QVERIFY(!index.data(Qt::UserRole).isValid());
+        QCOMPARE(index.data(SortRole).toString(), u"Alice"_s);
+    }
+
+    // ── Role extractors ──
+
+    void sortRoleFallsBackToDisplayRole() {
+        TestModel model;
+        model.setItems(threeItems());
+        QCOMPARE(model.index(1, NAME).data(SortRole).toString(), u"Bob"_s);
+        QCOMPARE(model.index(1, AGE).data(SortRole).toInt(), 40);
+    }
+
+    void sortRoleExtractor() {
+        TestModel model;
+        model.setExtractorFor(NAME, SortRole, [](const Item& item) -> QVariant { return item.name.size(); });
+        model.setItems(threeItems());
+
+        QCOMPARE(model.index(2, NAME).data(SortRole).toInt(), 5);
+        QCOMPARE(model.index(2, NAME).data(Qt::DisplayRole).toString(), u"Carol"_s);
+        QCOMPARE(model.index(2, NAME).data(Qt::EditRole).toString(), u"Carol"_s);
+    }
+
+    void sortRoleExtractorFromMemberPointer() {
+        TestModel model;
+        model.setExtractorFor(NAME, SortRole, &Item::age);
+        model.setItems(threeItems());
+        QCOMPARE(model.index(0, NAME).data(SortRole).toInt(), 30);
+    }
+
+    void editRoleExtractor() {
+        TestModel model;
+        model.setExtractorFor(NAME, Qt::EditRole, [](const Item& item) -> QVariant { return item.name.toLower(); });
+        model.setItems(threeItems());
+
+        QCOMPARE(model.index(0, NAME).data(Qt::EditRole).toString(), u"alice"_s);
+        QCOMPARE(model.index(0, NAME).data(Qt::DisplayRole).toString(), u"Alice"_s);
+    }
+
+    void displayRoleExtractorReplacesColumnExtractor() {
+        TestModel model;
+        model.setExtractorFor(NAME, Qt::DisplayRole, [](const Item& item) -> QVariant { return item.name.toUpper(); });
+        model.setItems(threeItems());
+
+        QCOMPARE(model.index(0, NAME).data(Qt::DisplayRole).toString(), u"ALICE"_s);
+        QCOMPARE(model.index(0, NAME).data(SortRole).toString(), u"ALICE"_s);
+    }
+
+    void otherRoleOnlyWithExtractor() {
+        TestModel model;
+        model.setExtractorFor(NAME, Qt::ToolTipRole, &Item::note);
+        model.setItems(threeItems());
+
+        QCOMPARE(model.index(0, NAME).data(Qt::ToolTipRole).toString(), u"First"_s);
+        QVERIFY(model.index(1, NAME).data(Qt::ToolTipRole).isNull());
+        QVERIFY(!model.index(0, NAME).data(Qt::StatusTipRole).isValid());
+        QVERIFY(!model.index(0, AGE).data(Qt::ToolTipRole).isValid());
+    }
+
+    void setColumnClearsRoleExtractors() {
+        ObjectTableModel<Item> model;
+        model.setColumn(0, u"Name"_s, &Item::name);
+        model.setExtractorFor(0, SortRole, &Item::age);
+        model.setExtractorFor(0, Qt::ToolTipRole, &Item::note);
+        model.setColumn(0, u"Id"_s, &Item::id);
+        model.setItems(threeItems());
+
+        QCOMPARE(model.index(0, 0).data(SortRole).toLongLong(), 1LL);
+        QVERIFY(!model.index(0, 0).data(Qt::ToolTipRole).isValid());
+    }
+
+    void roleExtractorOnSparseColumn() {
+        ObjectTableModel<Item> model;
+        model.setColumn(2, u"Age"_s, &Item::age);
+        model.setExtractorFor(0, SortRole, &Item::id);
+        model.setItems(threeItems());
+
+        QCOMPARE(model.index(1, 0).data(SortRole).toLongLong(), 2LL);
+        QVERIFY(!model.index(1, 0).data(Qt::DisplayRole).isValid());
+        QVERIFY(!model.index(1, 0).data(Qt::EditRole).isValid());
+    }
+
+    void roleExtractorDoesNotAffectIdentifierRole() {
+        TestModel model;
+        model.setExtractorFor(ID, IdentifierRole, &Item::name);
+        model.setItems(threeItems());
+        QCOMPARE(model.index(0, ID).data(IdentifierRole).toLongLong(), 1LL);
     }
 
     void dataInvalidIndex() {

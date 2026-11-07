@@ -39,7 +39,7 @@ public:
 
     struct ColumnDef {
         QString header;
-        Extractor extractor;
+        QMap<int, Extractor> extractors;
         Setter setter;
     };
 
@@ -59,7 +59,7 @@ public:
 
     void addColumn(const QString& header, Extractor extractor) {
         Q_ASSERT(items.isEmpty());
-        columns.append({header, std::move(extractor), nullptr});
+        columns.append({header, {{Qt::DisplayRole, std::move(extractor)}}, nullptr});
     }
 
     template<typename FieldType>
@@ -77,12 +77,27 @@ public:
     }
 
     void setColumn(const int index, const QString& header, Extractor extractor, Setter setter) {
-        this->putColumn(index, {.header = header, .extractor = std::move(extractor), .setter = std::move(setter)});
+        this->putColumn(
+            index,
+            {.header = header, .extractors = {{Qt::DisplayRole, std::move(extractor)}}, .setter = std::move(setter)}
+        );
     }
 
     template<typename FieldType>
     void setColumn(int index, const QString& header, FieldType T::* field, Setter setter) {
         this->setColumn(index, header, [field](const T& item) { return toVariant(item.*field); }, std::move(setter));
+    }
+
+    void setExtractorFor(int index, int role, Extractor extractor) {
+        Q_ASSERT(items.isEmpty());
+        Q_ASSERT(index >= 0 && index < columns.size());
+
+        columns[index].extractors[role] = std::move(extractor);
+    }
+
+    template<typename FieldType>
+    void setExtractorFor(int index, int role, FieldType T::* field) {
+        this->setExtractorFor(index, role, [field](const T& item) { return toVariant(item.*field); });
     }
 
     [[nodiscard]] const QList<T>& getItems() const {
@@ -106,10 +121,6 @@ public:
     }
 
     [[nodiscard]] virtual QVariant data(const QModelIndex& index, const int role = Qt::DisplayRole) const override {
-        if (role != Qt::DisplayRole && role != Qt::EditRole && role != IdentifierRole) {
-            return {};
-        }
-
         const auto itemIndex = this->itemIndex(index);
         if (!itemIndex) {
             return {};
@@ -117,17 +128,28 @@ public:
 
         if (role == IdentifierRole) {
             if (index.column() == 0 && keyExtractor) {
-                return keyExtractor(items[*itemIndex]);
+                return keyExtractor(this->items[*itemIndex]);
             }
 
             return {};
         }
 
-        if (index.column() >= columns.size() || !columns[index.column()].extractor) {
+        if (index.column() >= this->columns.size()) {
             return {};
         }
 
-        return columns[index.column()].extractor(items[*itemIndex]);
+        const auto& extractors = this->columns[index.column()].extractors;
+        auto extractor = extractors.value(role);
+
+        if (!extractor && (role == Qt::EditRole || role == SortRole)) {
+            extractor = extractors.value(Qt::DisplayRole);
+        }
+
+        if (!extractor) {
+            return {};
+        }
+
+        return extractor(this->items[*itemIndex]);
     }
 
     bool setData(const QModelIndex& index, const QVariant& value, const int role = Qt::EditRole) override {
