@@ -7,6 +7,7 @@
 
 #include "database/query_utils.h"
 #include "database/schema.h"
+#include "dates/genealogical_date.h"
 
 #include <QSqlQuery>
 #include <QString>
@@ -36,7 +37,7 @@ struct FamilyMemberEntity {
      */
     std::optional<IntegerPrimaryKey> parentFamilyId;
     IntegerPrimaryKey eventId = -1;
-    QString date;
+    GenealogicalDate date;
     QString titles;
     QString givenNames;
     QString prefix;
@@ -50,7 +51,7 @@ struct FamilyMemberEntity {
         e.familyId = validOrOptional<IntegerPrimaryKey>(query.value(u"family_id"_s));
         e.parentFamilyId = validOrOptional<IntegerPrimaryKey>(query.value(u"parent_family_id"_s));
         e.eventId = query.value(u"event_id"_s).toLongLong();
-        e.date = query.value(u"event_date"_s).toString();
+        e.date = GenealogicalDate::fromDatabase(query.value(u"event_date"_s).toString());
         e.titles = query.value(u"titles"_s).toString();
         e.givenNames = query.value(u"given_names"_s).toString();
         e.prefix = query.value(u"prefix"_s).toString();
@@ -64,7 +65,7 @@ struct FamilyOverviewRow {
     QString familyDisplayName;
     IntegerPrimaryKey eventId = -1;
     QString eventType;
-    QString eventDate;
+    GenealogicalDate eventDate;
     IntegerPrimaryKey personId = -1;
     QString role;
     QString titles;
@@ -78,7 +79,7 @@ struct FamilyOverviewRow {
         e.familyDisplayName = query.value(u"family_display_name"_s).toString();
         e.eventId = query.value(u"event_id"_s).toLongLong();
         e.eventType = query.value(u"event_type"_s).toString();
-        e.eventDate = query.value(u"event_date"_s).toString();
+        e.eventDate = GenealogicalDate::fromDatabase(query.value(u"event_date"_s).toString());
         e.personId = query.value(u"person_id"_s).toLongLong();
         e.role = query.value(u"role"_s).toString();
         e.titles = query.value(u"titles"_s).toString();

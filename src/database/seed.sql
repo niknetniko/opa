@@ -34,13 +34,12 @@ VALUES
   (9, 9, 1, '', 'Ebenezer', '', 'No name', '');
 
 INSERT INTO
-  events (id, type, date, date_sort, name, note)
+  events (id, type, date, name, note)
 VALUES
   (
     1,
     'Birth',
     '{"end":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"start":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"type":"MOMENT","earliest":2451160,"latest":2451160}',
-    2451160,
     'Birth of John',
     ''
   ),
@@ -48,7 +47,6 @@ VALUES
     2,
     'Birth',
     '{"end":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"start":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"type":"MOMENT","earliest":2451160,"latest":2451160}',
-    2451160,
     'Birth of Jane',
     ''
   ),
@@ -56,7 +54,6 @@ VALUES
     6,
     'Birth',
     '{"end":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"start":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"type":"MOMENT","earliest":2451160,"latest":2451160}',
-    2451160,
     'Birth of Michael',
     ''
   ),
@@ -64,7 +61,6 @@ VALUES
     7,
     'Birth',
     '{"end":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"start":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"type":"MOMENT","earliest":2451160,"latest":2451160}',
-    2451160,
     'Birth of Emily',
     ''
   ),
@@ -72,7 +68,6 @@ VALUES
     8,
     'Birth',
     '{"end":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"start":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"type":"MOMENT","earliest":2451160,"latest":2451160}',
-    2451160,
     'Birth of William',
     ''
   ),
@@ -80,7 +75,6 @@ VALUES
     9,
     'Birth',
     '{"end":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"start":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"type":"MOMENT","earliest":2451160,"latest":2451160}',
-    2451160,
     'Birth of Elizabeth',
     ''
   ),
@@ -88,7 +82,6 @@ VALUES
     10,
     'Birth',
     '{"end":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"start":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"type":"MOMENT","earliest":2451160,"latest":2451160}',
-    2451160,
     'Birth of George',
     ''
   ),
@@ -96,7 +89,6 @@ VALUES
     11,
     'Birth',
     '{"end":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"start":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"type":"MOMENT","earliest":2451160,"latest":2451160}',
-    2451160,
     'Birth of Mary',
     ''
   ),
@@ -104,7 +96,6 @@ VALUES
     16,
     'Birth',
     '{"end":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"start":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"type":"MOMENT","earliest":2451160,"latest":2451160}',
-    2451160,
     'Birth of Ebenezer',
     ''
   );
@@ -137,13 +128,12 @@ VALUES
   (10, 9, 'Father');
 
 INSERT INTO
-  events (id, type, date, date_sort, name, note)
+  events (id, type, date, name, note)
 VALUES
   (
     3,
     'Marriage',
     '{"end":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"start":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"type":"MOMENT","earliest":2451160,"latest":2451160}',
-    2451160,
     'Marriage of Michael and Emily',
     ''
   ),
@@ -151,7 +141,6 @@ VALUES
     4,
     'Marriage',
     '{"end":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"start":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"type":"MOMENT","earliest":2451160,"latest":2451160}',
-    2451160,
     'Marriage of William and Elizabeth',
     ''
   ),
@@ -159,7 +148,6 @@ VALUES
     5,
     'Marriage',
     '{"end":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"start":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"type":"MOMENT","earliest":2451160,"latest":2451160}',
-    2451160,
     'Marriage of George and Mary',
     ''
   );
@@ -175,13 +163,12 @@ VALUES
   (5, 8, 'Partner');
 
 INSERT INTO
-  events (id, type, date, date_sort, name, note)
+  events (id, type, date, name, note)
 VALUES
   (
     12,
     'Death',
     '{"end":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"start":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"type":"MOMENT","earliest":2451160,"latest":2451160}',
-    2451160,
     'Death of William',
     ''
   ),
@@ -189,7 +176,6 @@ VALUES
     13,
     'Death',
     '{"end":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"start":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"type":"MOMENT","earliest":2451160,"latest":2451160}',
-    2451160,
     'Death of Elizabeth',
     ''
   ),
@@ -197,7 +183,6 @@ VALUES
     14,
     'Death',
     '{"end":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"start":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"type":"MOMENT","earliest":2451160,"latest":2451160}',
-    2451160,
     'Death of George',
     ''
   ),
@@ -205,7 +190,6 @@ VALUES
     15,
     'Death',
     '{"end":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"start":{"calendar":"GREGORIAN","day":12,"month":12,"quality":"EXACT","year":1998},"type":"MOMENT","earliest":2451160,"latest":2451160}',
-    2451160,
     'Death of Mary',
     ''
   );

@@ -13,9 +13,9 @@
 
 
 template<typename T>
-auto localizedDate(QString T::* field) {
+auto localizedDate(GenealogicalDate T::* field) {
     return [field](const T& item) -> QVariant {
-        const auto text = formatDate(GenealogicalDate::fromDatabase(item.*field));
+        const auto text = formatDate(item.*field);
         return text.isEmpty() ? QVariant() : QVariant(text);
     };
 }

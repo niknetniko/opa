@@ -19,7 +19,7 @@ std::optional<LifeEventDescription> constructBirthInformation(const std::optiona
         return std::nullopt;
     }
 
-    const auto date = formatDate(GenealogicalDate::fromDatabase(event->date));
+    const auto date = formatDate(event->date);
     const auto type = enumFromString<EventTypes::Values>(event->type);
 
     QString symbol = {};
@@ -49,7 +49,7 @@ std::optional<LifeEventDescription> constructDeathInformation(
     QDate deathDay;
 
     if (deathEvent) {
-        const auto deathDate = GenealogicalDate::fromDatabase(deathEvent->date);
+        const auto deathDate = deathEvent->date;
         const auto deathSortKey = deathDate.sortKey();
         if (!deathSortKey) {
             const auto text = deathDate.isNull() ? i18n("unknown date") : formatDate(deathDate);
@@ -79,7 +79,7 @@ std::optional<LifeEventDescription> constructDeathInformation(
         }
 
         // Without a birth day that can be sorted, there is no age.
-        const auto birthSortKey = GenealogicalDate::fromDatabase(birthEvent->date).sortKey();
+        const auto birthSortKey = birthEvent->date.sortKey();
         if (!birthSortKey) {
             return LifeEventDescription {.symbol = symbol, .date = string};
         }
