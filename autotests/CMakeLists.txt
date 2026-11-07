@@ -26,6 +26,7 @@ ecm_add_tests(
   person_event_tab_model_test.cpp
   person_event_tab_test.cpp
   person_name_tab_model_test.cpp
+  list_sidebar_test.cpp
   enum_utils_test.cpp
   transaction_batching_test.cpp
   openai_compatible_service_test.cpp

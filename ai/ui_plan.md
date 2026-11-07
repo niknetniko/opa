@@ -11,8 +11,12 @@ Keep the tabbed KDDockWidgets layout, but every view is a kind of tab, and any t
 Person, Tree, Family group, Place, Network, Research question, Source, later Record entry.
 
 - A tab has a subject (a person, place, question) and a view on it.
-- A sidebar (KDDockWidgets side bar) opens a list or view quickly: people, families, events, places, sources, media,
-  bookmarks, saved searches, open research questions.
+- A sidebar opens a list or view quickly: people, families, events, places, sources, media, bookmarks, saved
+  searches, open research questions. Started: `ListSidebar` (`app/list_sidebar.h`), a `KMultiTabBar` as in Kate, with
+  people, families and sources. A button opens its list as a new tab or brings the open tab to the front; it is not a
+  toggle and shows no state (highlighting the list you are in, as Dolphin's Places does, is possible later). Each
+  button has the same action in the Go menu; View → Show Sidebar hides the strip. Not the KDDockWidgets side bar: that only holds docks that exist, and the
+  buttons here must stay after a list is closed. Add a button when a list exists.
 - Saved layouts and default layouts ("Research": question left, person right, tree below). Open tabs come back after
   a restart.
 
@@ -110,7 +114,7 @@ Primary/Partner). That is clean in theory; we'll see how far it goes. Either way
   Inverse operations, or snapshots of affected rows? How it combines with `executeInTransaction` and
   `DataEventBroker`, and with multi-step dialogs (pending lists).
 - How far relationships derived from events go (cases above), and what a family is in that model.
-- KDDockWidgets: side bar, `LayoutSaver` with a dock factory, preview tabs, restoring tabs after a restart.
+- KDDockWidgets: `LayoutSaver` with a dock factory, preview tabs, restoring tabs after a restart.
 - `KCommandBar` with a dynamic list (people as results, not only actions).
 - Tree layout: an algorithm for an hourglass around a focus person (several partners, pedigree collapse); QtNodes or
   custom.

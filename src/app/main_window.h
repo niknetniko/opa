@@ -14,8 +14,11 @@
 #include <QPointer>
 
 
+class KDDockPlaceholderWidget;
 class KRecentFilesAction;
+class KToggleAction;
 class KXMLGUIClient;
+class ListSidebar;
 namespace Ui {
 class Settings;
 }
@@ -110,10 +113,6 @@ private Q_SLOTS:
 
     void onOpenNewSourceEditor();
 
-    void showPeopleList();
-    void showSourcesList();
-    void showFamiliesList();
-
     void importData();
 
 private:
@@ -136,6 +135,7 @@ private:
     QAction* showPeopleListAction_ = nullptr;
     QAction* showSourcesListAction_ = nullptr;
     QAction* showFamiliesListAction_ = nullptr;
+    KToggleAction* showSidebarAction_ = nullptr;
 
     QAction* importAction_ = nullptr;
 
@@ -154,6 +154,12 @@ private:
     void setActiveTabClient(KXMLGUIClient* client);
 
     QPointer<PersonDock> activePersonDock;
+
+    /**
+     * The buttons for the lists, next to the docks. Only while a file is open.
+     */
+    QPointer<ListSidebar> listSidebar;
+    QPointer<KDDockPlaceholderWidget> dockPlaceholder;
 
     void loadFile(const QString& filename, bool isNew = false);
 

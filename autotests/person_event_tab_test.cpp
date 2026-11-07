@@ -12,10 +12,12 @@
 #include "ui/person/detail/person_event_tab_model.h"
 
 #include <KActionCollection>
+#include <KLocalizedString>
 #include <KXMLGUIFactory>
 #include <KXmlGuiWindow>
 #include <QDomDocument>
 #include <QMenu>
+#include <QMenuBar>
 #include <QSqlDatabase>
 #include <QTest>
 #include <QToolButton>
@@ -55,6 +57,11 @@ class TestPersonEventTab : public QObject {
     }
 
 private Q_SLOTS:
+    void initTestCase() {
+        // The test compares menu titles.
+        KLocalizedString::setLanguages({u"en_US"_s});
+    }
+
     void init() {
         QVERIFY(QSqlDatabase::isDriverAvailable(u"QSQLITE"_s));
         openDatabase(u":memory:"_s, false);
@@ -129,6 +136,27 @@ private Q_SLOTS:
         factory->removeClient(&tab);
         QVERIFY(!factory->clients().contains(&tab));
         factory->addClient(&tab);
+    }
+
+    void mergesIntoViewMenuOfApp() {
+        KXmlGuiWindow window;
+        // KXMLGUI drops a menu without actions, so the window needs the action that keeps the View menu.
+        window.actionCollection()->addAction(u"show_sidebar"_s)->setText(u"Show Sidebar"_s);
+        window.createGUI(u":/kxmlgui5/opa/opaui.rc"_s);
+        PersonEventTab tab(insertPerson(), nullptr);
+        window.guiFactory()->addClient(&tab);
+
+        const auto* groupByMenu =
+            qobject_cast<QMenu*>(window.guiFactory()->container(u"person_events_group_by"_s, &tab));
+        QVERIFY(groupByMenu != nullptr);
+        // The menu in the menu bar that holds the group by menu.
+        QString title;
+        for (const auto* action: window.menuBar()->actions()) {
+            if (action->menu() != nullptr && action->menu()->actions().contains(groupByMenu->menuAction())) {
+                title = action->text();
+            }
+        }
+        QCOMPARE(title, u"&View"_s);
     }
 
     void deletedTabLeavesFactory() {

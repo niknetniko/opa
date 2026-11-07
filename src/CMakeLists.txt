@@ -4,6 +4,8 @@ add_library(
   opa-lib STATIC
   app/dock_style.h
   app/dock_style.cpp
+  app/list_sidebar.h
+  app/list_sidebar.cpp
   app/main_window.h
   app/main_window.cpp
   database/database.h
@@ -289,9 +291,14 @@ qt_add_resources(
   BASE "database"
   FILES database/schema.sql database/seed.sql)
 
-# The menus of tabs, merged into the main window while the tab is active.
+# The menus of the main window, and of the tabs that merge into them while
+# active.
 qt_add_resources(
   opa-lib "opa-lib-ui"
+  PREFIX /kxmlgui5/opa
+  FILES opaui.rc)
+qt_add_resources(
+  opa-lib "opa-lib-tab-ui"
   PREFIX /kxmlgui5/opa
   BASE "ui/person/detail"
   FILES ui/person/detail/person_event_tab.rc)
@@ -306,10 +313,6 @@ install(TARGETS opa ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
 install(PROGRAMS org.example.opa.desktop DESTINATION ${KDE_INSTALL_APPDIR})
 install(FILES org.example.opa.appdata.xml
         DESTINATION ${KDE_INSTALL_METAINFODIR})
-qt_add_resources(
-  opa "opa_ui"
-  PREFIX /kxmlgui5/opa
-  FILES opaui.rc)
 
 # cmake-format: off
 # @formatter:off

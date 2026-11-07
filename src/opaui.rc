@@ -4,7 +4,7 @@
   ~
   ~ SPDX-License-Identifier: GPL-3.0-or-later
   -->
-<gui name="opa" version="7" xmlns="https://www.kde.org/standards/kxmlgui/1.0"
+<gui name="opa" version="10" xmlns="https://www.kde.org/standards/kxmlgui/1.0"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="https://www.kde.org/standards/kxmlgui/1.0 https://www.kde.org/standards/kxmlgui/1.0/kxmlgui.xsd">
     <MenuBar>
@@ -20,10 +20,16 @@
             <Action name="source_add_new" />
         </Menu>
 
+        <!-- Tabs merge their view options into this menu while they are active. -->
         <Menu name="view">
+            <Action name="show_sidebar" />
+        </Menu>
+
+        <Menu name="go">
+            <!-- The same lists as the sidebar, in the same order. -->
             <Action name="show_people_list" />
-            <Action name="show_sources_list" />
             <Action name="show_families_list" />
+            <Action name="show_sources_list" />
         </Menu>
 
         <Menu name="manage">

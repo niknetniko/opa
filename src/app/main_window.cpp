@@ -9,6 +9,7 @@
 #include "database/database.h"
 #include "database/name/names.h"
 #include "import/import_wizard.h"
+#include "list_sidebar.h"
 #include "person_placeholder_widget.h"
 #include "ui/family/family_list_dock.h"
 #include "ui/location/location_management_window.h"
@@ -26,8 +27,10 @@
 #include <KActionCollection>
 #include <KConfigDialog>
 #include <KLocalizedString>
+#include <KToggleAction>
 #include <KXMLGUIFactory>
 #include <QFileDialog>
+#include <QHBoxLayout>
 #include <QSqlError>
 
 PersonDock::PersonDock(IntegerPrimaryKey personId) :
@@ -86,20 +89,28 @@ MainWindow::MainWindow() {
     addNewSourceAction_->setText(i18n("Add new source"));
     connect(addNewSourceAction_, &QAction::triggered, this, &MainWindow::onOpenNewSourceEditor);
 
+    // The lists in the sidebar; the sidebar connects them when a file is opened.
     showPeopleListAction_ = new QAction(this);
-    showPeopleListAction_->setText(i18n("Show people list"));
+    showPeopleListAction_->setText(i18nc("@action:inmenu go to the list of people", "People"));
     showPeopleListAction_->setIcon(QIcon::fromTheme(QStringLiteral("system-user-list")));
-    connect(showPeopleListAction_, &QAction::triggered, this, &MainWindow::showPeopleList);
-
-    showSourcesListAction_ = new QAction(this);
-    showSourcesListAction_->setText(i18n("Show sources list"));
-    showSourcesListAction_->setIcon(QIcon::fromTheme(QStringLiteral("view-calendar-list")));
-    connect(showSourcesListAction_, &QAction::triggered, this, &MainWindow::showSourcesList);
 
     showFamiliesListAction_ = new QAction(this);
-    showFamiliesListAction_->setText(i18n("Show families list"));
+    showFamiliesListAction_->setText(i18nc("@action:inmenu go to the list of families", "Families"));
     showFamiliesListAction_->setIcon(QIcon::fromTheme(QStringLiteral("view-group")));
-    connect(showFamiliesListAction_, &QAction::triggered, this, &MainWindow::showFamiliesList);
+
+    showSourcesListAction_ = new QAction(this);
+    showSourcesListAction_->setText(i18nc("@action:inmenu go to the list of sources", "Sources"));
+    showSourcesListAction_->setIcon(QIcon::fromTheme(QStringLiteral("view-calendar-list")));
+
+    showSidebarAction_ = new KToggleAction(this);
+    showSidebarAction_->setText(i18nc("@option:check", "Show Sidebar"));
+    showSidebarAction_->setIcon(QIcon::fromTheme(QStringLiteral("sidebar-show-symbolic")));
+    showSidebarAction_->setChecked(true);
+    connect(showSidebarAction_, &KToggleAction::toggled, this, [this](const bool shown) {
+        if (listSidebar) {
+            listSidebar->setVisible(shown);
+        }
+    });
 
     importAction_ = new QAction(this);
     importAction_->setText(i18n("Import..."));
@@ -114,6 +125,9 @@ MainWindow::MainWindow() {
     actionCollection->addAction(QStringLiteral("show_people_list"), showPeopleListAction_);
     actionCollection->addAction(QStringLiteral("show_sources_list"), showSourcesListAction_);
     actionCollection->addAction(QStringLiteral("show_families_list"), showFamiliesListAction_);
+    actionCollection->addAction(QStringLiteral("show_sidebar"), showSidebarAction_);
+    // As the Places panel in Dolphin.
+    KActionCollection::setDefaultShortcut(showSidebarAction_, Qt::Key_F9);
     actionCollection->addAction(QStringLiteral("import_data"), importAction_);
 
     openNewAction_ = KStandardAction::openNew(this, &MainWindow::newFile, actionCollection);
@@ -372,66 +386,6 @@ void MainWindow::onOpenNewSourceEditor() {
     SourceEditorDialog::showDialogForNewSource(this);
 }
 
-void MainWindow::showPeopleList() {
-    auto dockWidgets = findChildren<PersonListDock*>();
-    if (!dockWidgets.empty()) {
-        auto* dock = dockWidgets.first();
-        if (dock->isFloating()) {
-            dock->raise();
-            dock->activateWindow();
-        }
-        dock->setAsCurrentTab();
-        return;
-    }
-
-    auto* container = getMainDockHost();
-    auto* personListDock = new PersonListDock;
-    container->addDockWidget(personListDock, KDDockWidgets::Location_OnRight);
-    connect(personListDock, &PersonListDock::handlePersonSelected, this, &MainWindow::openOrSelectPerson);
-
-    syncActions();
-}
-
-void MainWindow::showSourcesList() {
-    auto dockWidgets = findChildren<SourceListDock*>();
-    if (!dockWidgets.empty()) {
-        auto* dock = dockWidgets.first();
-        if (dock->isFloating()) {
-            dock->raise();
-            dock->activateWindow();
-        }
-        dock->setAsCurrentTab();
-        return;
-    }
-
-    auto* container = getMainDockHost();
-    auto* personListDock = new SourceListDock;
-    container->addDockWidget(personListDock, KDDockWidgets::Location_OnRight);
-    // connect(personListDock, &SourceListDock::handleSourceSelected, this, &MainWindow::openOrSelectPerson);
-
-    syncActions();
-}
-
-void MainWindow::showFamiliesList() {
-    auto dockWidgets = findChildren<FamilyListDock*>();
-    if (!dockWidgets.empty()) {
-        auto* dock = dockWidgets.first();
-        if (dock->isFloating()) {
-            dock->raise();
-            dock->activateWindow();
-        }
-        dock->setAsCurrentTab();
-        return;
-    }
-
-    auto* container = getMainDockHost();
-    auto* familyListDock = new FamilyListDock;
-    connect(familyListDock, &FamilyListDock::personSelected, this, &MainWindow::openOrSelectPerson);
-    container->addDockWidget(familyListDock, KDDockWidgets::Location_OnRight);
-
-    syncActions();
-}
-
 void MainWindow::importData() {
     ImportWizard wizard(this);
 
@@ -474,21 +428,55 @@ void MainWindow::loadFile(const QString& filename, bool isNew) {
     );
 
     auto* dockContainer = new KDDockWidgets::QtWidgets::MainWindow(QStringLiteral("MyMainWindow"), {}, this);
-    auto* placeholderWidget = new KDDockPlaceholderWidget;
-    placeholderWidget->setDockContainer(dockContainer);
-    placeholderWidget->setPlaceholder(new PersonPlaceholderWidget);
-    setCentralWidget(placeholderWidget);
+    dockPlaceholder = new KDDockPlaceholderWidget;
+    dockPlaceholder->setDockContainer(dockContainer);
+    dockPlaceholder->setPlaceholder(new PersonPlaceholderWidget);
 
-    auto* personListDock = new PersonListDock;
-    dockContainer->addDockWidget(personListDock, KDDockWidgets::Location_OnRight);
-    connect(personListDock, &PersonListDock::handlePersonSelected, this, &MainWindow::openOrSelectPerson);
+    auto* central = new QWidget;
+    auto* layout = new QHBoxLayout(central);
+    layout->setContentsMargins({});
+    layout->setSpacing(0);
+    listSidebar = new ListSidebar(central);
+    layout->addWidget(listSidebar);
+    listSidebar->setVisible(showSidebarAction_->isChecked());
+    layout->addWidget(dockPlaceholder, 1);
+    setCentralWidget(central);
+
+    listSidebar->addList(showPeopleListAction_, [this] {
+        auto* dock = new PersonListDock;
+        connect(dock, &PersonListDock::handlePersonSelected, this, &MainWindow::openOrSelectPerson);
+        getMainDockHost()->addDockWidget(dock, KDDockWidgets::Location_OnRight);
+        return dock;
+    });
+    listSidebar->addList(showFamiliesListAction_, [this] {
+        auto* dock = new FamilyListDock;
+        connect(dock, &FamilyListDock::personSelected, this, &MainWindow::openOrSelectPerson);
+        getMainDockHost()->addDockWidget(dock, KDDockWidgets::Location_OnRight);
+        return dock;
+    });
+    listSidebar->addList(showSourcesListAction_, [this] {
+        auto* dock = new SourceListDock;
+        getMainDockHost()->addDockWidget(dock, KDDockWidgets::Location_OnRight);
+        return dock;
+    });
+    listSidebar->showList(showPeopleListAction_);
+
     syncActions();
 }
 
 void MainWindow::clearUi() {
     // The docks are only deleted later; take their actions out of the menus now.
     setActivePersonDock(nullptr);
-    // Remove the main widget.
+    // Now, not later: the actions of the lists are connected to the sidebar, and the next file connects them again.
+    delete listSidebar;
+    // Now, not later: the next file creates docks and a dock host with the same names, and names must be unique.
+    // The docks first, including floating ones and closed ones waiting to be deleted, while their host still exists.
+    const auto docks = findChildren<KDDockWidgets::QtWidgets::DockWidget*>();
+    for (const QPointer dock: docks) {
+        delete dock.data();
+    }
+    delete dockPlaceholder;
+    // Remove the main widget. Later: it can be the welcome screen that asked to open a file.
     auto* oldCentralWidget = takeCentralWidget();
     if (oldCentralWidget != nullptr) {
         oldCentralWidget->deleteLater();
@@ -496,13 +484,14 @@ void MainWindow::clearUi() {
 }
 
 void MainWindow::syncActions() {
-    const QList fileActions = {
+    const QList<QAction*> fileActions = {
         manageLocations_,
         addNewPersonAction_,
         addNewSourceAction_,
         showPeopleListAction_,
         showSourcesListAction_,
         showFamiliesListAction_,
+        showSidebarAction_,
         importAction_,
     };
     for (auto* manageAction: fileActions) {
@@ -519,7 +508,6 @@ void MainWindow::syncActions() {
 }
 
 KDDockWidgets::QtWidgets::MainWindow* MainWindow::getMainDockHost() const {
-    const auto* placeholder = qobject_cast<KDDockPlaceholderWidget*>(centralWidget());
-    Q_ASSERT(placeholder != nullptr);
-    return placeholder->getDockContainer();
+    Q_ASSERT(dockPlaceholder != nullptr);
+    return dockPlaceholder->getDockContainer();
 }

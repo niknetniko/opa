@@ -4,7 +4,8 @@
   ~
   ~ SPDX-License-Identifier: GPL-3.0-or-later
   -->
-<!-- Merged into the menus of the main window while the events tab of a person is active. -->
+<!-- Merged into the menus of the main window while the events tab of a person is active. The main window
+     defines the menus; a menu it lacks would appear here without a title. -->
 <gui name="opa_person_event_tab" version="1" xmlns="https://www.kde.org/standards/kxmlgui/1.0"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="https://www.kde.org/standards/kxmlgui/1.0 https://www.kde.org/standards/kxmlgui/1.0/kxmlgui.xsd">

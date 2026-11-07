@@ -68,6 +68,9 @@ model, calendars and the date dialog are done; the parser and formatter are plac
 
 ## Known issues
 
+- The sidebar (`ListSidebar`) does not remember which lists were open; a new file always opens the people list.
+  View → Show Sidebar is not remembered either.
+
 
 - `llvmPackages_23.openmp` fails to build in nixpkgs (standalone build removed upstream); removed from the flake, Opa
   doesn't use OpenMP. Clazy stays on `clangStdenv` (plugin must match its LLVM version).

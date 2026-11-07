@@ -132,7 +132,9 @@ An item whose parent key is missing, or that is its own parent, is shown at the 
 A tab with actions for the main window's menus is a `KXMLGUIClient` (see `PersonEventTab`):
 
 - `setComponentName(u"opa"_s, …)` and `setXMLFile(u"<tab>.rc"_s)` in the constructor. The `.rc` goes in the
-  `opa-lib-ui` resource (prefix `/kxmlgui5/opa`) and merges into the main menus by name (`<Menu name="view">`).
+  `opa-lib-tab-ui` resource (prefix `/kxmlgui5/opa`) and merges into the main menus by name (`<Menu name="view">`).
+  The menu must exist in `opaui.rc` with at least one action of the window: KXMLGUI drops empty menus, and the
+  tab's menu then appears without a title.
 - Actions go in its `actionCollection()` under fixed names. Buttons inside the tab use the same `QAction`s, so
   checked state stays in sync.
 - The destructor calls `factory()->removeClient(this)`; `MainWindow` keeps no pointer to the client.
