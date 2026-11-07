@@ -3,6 +3,7 @@
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
+#include "app/dock_style.h"
 // ReSharper disable once CppUnusedIncludeDirective
 #include "app/main_window.h"
 #include <kddockwidgets/Config.h>
@@ -33,6 +34,7 @@ int main(int argc, char** argv) {
     KCrash::initialize();
 
     initFrontend(KDDockWidgets::FrontendType::QtWidgets);
+    configureDockStyle();
 
     KAboutData aboutData(
         QStringLiteral("opa"),

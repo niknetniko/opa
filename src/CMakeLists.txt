@@ -2,6 +2,8 @@ add_executable(opa main.cpp)
 
 add_library(
   opa-lib STATIC
+  app/dock_style.h
+  app/dock_style.cpp
   app/main_window.h
   app/main_window.cpp
   database/database.h
