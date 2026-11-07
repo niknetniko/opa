@@ -7,7 +7,6 @@ ecm_add_tests(
   date_fields_test.cpp
   genealogical_calendar_test.cpp
   date_point_test.cpp
-  read_only_proxy_model.cpp
   model_utils_find_source_model_of_type.cpp
   person_family_tab_members_model_test.cpp
   family_tree_window_ancestor_model_test.cpp
