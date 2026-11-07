@@ -12,6 +12,7 @@
 #include <KLocalizedString>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <stdexcept>
 
 using namespace Qt::Literals::StringLiterals;
 
@@ -115,10 +116,23 @@ QJsonObject pointToJson(const DatePoint& point) {
 
     return object;
 }
-std::expected<DatePoint, QString> pointFromJson(const QJsonObject& json) {
-    const auto calendarName = json[u"calendar"_s].toString();
-    if (!json[u"year"_s].isDouble() || !isValidEnum<GenealogicalCalendar::System>(calendarName)) {
-        return std::unexpected(u"Missing year or unknown calendar"_s);
+
+[[noreturn]] void failToRead(const QString& reason) {
+    throw std::runtime_error(reason.toStdString());
+}
+
+template<typename E>
+E enumFromJson(const QJsonObject& json, const QString& key) {
+    const auto name = json[key].toString();
+    if (!isValidEnum<E>(name)) {
+        failToRead(u"Unknown %1 \"%2\""_s.arg(key, name));
+    }
+    return enumFromString<E>(name);
+}
+
+DatePoint pointFromJson(const QJsonObject& json) {
+    if (!json[u"year"_s].isDouble()) {
+        failToRead(u"Missing year"_s);
     }
     const auto optionalInt = [&json](const QString& key) -> std::optional<int> {
         return json.contains(key) ? std::optional(json[key].toInt()) : std::nullopt;
@@ -132,22 +146,35 @@ std::expected<DatePoint, QString> pointFromJson(const QJsonObject& json) {
     if (json.contains(u"time"_s)) {
         time = QTime::fromString(json[u"time"_s].toString(), u"HH:mm"_s);
         if (!time->isValid()) {
-            return std::unexpected(u"Invalid time"_s);
+            failToRead(u"Invalid time"_s);
         }
     }
-    const auto qualityName = json[u"quality"_s].toString();
-    const auto quality = isValidEnum<DatePoint::Quality>(qualityName) ? enumFromString<DatePoint::Quality>(qualityName)
-                                                                      : DatePoint::EXACT;
 
-    return DatePoint::fromParts(
-        quality,
-        enumFromString<GenealogicalCalendar::System>(calendarName),
+    auto point = DatePoint::fromParts(
+        enumFromJson<DatePoint::Quality>(json, u"quality"_s),
+        enumFromJson<GenealogicalCalendar::System>(json, u"calendar"_s),
         json[u"year"_s].toInt(),
         optionalInt(u"month"_s),
         optionalInt(u"day"_s),
         newYear,
         time
     );
+    if (!point) {
+        failToRead(point.error());
+    }
+    return *point;
+}
+
+std::optional<QDate> boundFromJson(const QJsonObject& json, const QString& key) {
+    const auto value = json[key];
+    if (value.isUndefined()) {
+        return std::nullopt;
+    }
+    const auto date = value.isDouble() ? QDate::fromJulianDay(value.toInteger()) : QDate();
+    if (!date.isValid()) {
+        failToRead(u"Invalid %1"_s.arg(key));
+    }
+    return date;
 }
 }
 
@@ -155,32 +182,46 @@ GenealogicalDate GenealogicalDate::fromDatabase(const QString& text) {
     if (text.isEmpty()) {
         return {};
     }
-    const auto object = QJsonDocument::fromJson(text.toUtf8()).object();
+
+    QJsonParseError parseError;
+    const auto document = QJsonDocument::fromJson(text.toUtf8(), &parseError);
+    const auto object = document.object();
     const auto storedText = object[u"text"_s].toString();
 
-    // A stored date that cannot be read is kept as text, so nothing is lost silently.
-    const auto fallback = [&](const QString& reason) {
-        qCWarning(OPA) << "Cannot read stored date" << text << reason;
+    // The database is written by toDatabaseFormat, so anything else means the data was changed outside Opa.
+    // The bounds are trusted as stored: they are not calculated again from the points.
+    try {
+        if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
+            failToRead(u"Not a JSON object"_s);
+        }
+
+        GenealogicalDate date;
+        date.text_ = storedText;
+        date.dateType_ = enumFromJson<DateType>(object, u"type"_s);
+        if (object.contains(u"start"_s)) {
+            date.start_ = pointFromJson(object[u"start"_s].toObject());
+        }
+        if (object.contains(u"end"_s)) {
+            date.end_ = pointFromJson(object[u"end"_s].toObject());
+        }
+        date.earliest_ = boundFromJson(object, u"earliest"_s);
+        date.latest_ = boundFromJson(object, u"latest"_s);
+
+        // create() calculates the earliest day from the start and the latest from the end, so they come in pairs.
+        if (date.start_.has_value() != date.earliest_.has_value() ||
+            date.end_.has_value() != date.latest_.has_value()) {
+            failToRead(u"The earliest and latest day do not match the points"_s);
+        }
+        if (date.earliest_ && date.latest_ && *date.earliest_ > *date.latest_) {
+            failToRead(u"The date ends before it starts"_s);
+        }
+
+        return date;
+    } catch (const std::exception& error) {
+        // Keep the text, so the user still sees what was entered, and log loudly instead of failing silently.
+        qCCritical(OPA) << "Cannot read stored date" << text << error.what();
         return storedText.isEmpty() ? GenealogicalDate() : *create(MOMENT, {}, {}, storedText);
-    };
-
-    std::optional<DatePoint> start;
-    std::optional<DatePoint> end;
-    for (auto [key, point]: {std::pair(u"start"_s, &start), std::pair(u"end"_s, &end)}) {
-        if (!object.contains(key)) {
-            continue;
-        }
-        auto result = pointFromJson(object[key].toObject());
-        if (!result) {
-            return fallback(result.error());
-        }
-        *point = *result;
     }
-
-    const auto typeName = object[u"type"_s].toString();
-    const auto type = isValidEnum<DateType>(typeName) ? enumFromString<DateType>(typeName) : MOMENT;
-    auto date = create(type, start, end, storedText);
-    return date ? *date : fallback(date.error());
 }
 
 QString GenealogicalDate::toDatabaseFormat() const {
@@ -200,6 +241,13 @@ QString GenealogicalDate::toDatabaseFormat() const {
     }
     if (this->end_) {
         object[u"end"_s] = pointToJson(*this->end_);
+    }
+
+    if (this->earliest_) {
+        object[u"earliest"_s] = this->earliest_->toJulianDay();
+    }
+    if (this->latest_) {
+        object[u"latest"_s] = this->latest_->toJulianDay();
     }
 
     return QString::fromUtf8(QJsonDocument(object).toJson(QJsonDocument::Compact));
