@@ -13,6 +13,7 @@
 #include "ui/event/event_editor_dialog.h"
 
 #include <KLocalizedString>
+#include <KSeparator>
 #include <QAbstractButton>
 #include <QActionGroup>
 #include <QHeaderView>
@@ -59,8 +60,13 @@ PersonEventTab::PersonEventTab(const IntegerPrimaryKey person, QWidget* parent) 
     // The model loaded its events before the view existed.
     updateGroupRows();
 
+    // The toolbar and the list fill the tab, so the frame of the tab is their only border.
+    treeView->setFrameShape(QFrame::NoFrame);
     auto* layout = new QVBoxLayout(this);
+    layout->setContentsMargins({});
+    layout->setSpacing(0);
     layout->addWidget(createToolbar());
+    layout->addWidget(new KSeparator(Qt::Horizontal, this));
     layout->addWidget(treeView);
 }
 

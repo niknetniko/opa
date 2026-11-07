@@ -12,6 +12,7 @@
 #include "ui/name/name_editor_dialog.h"
 
 #include <KLocalizedString>
+#include <KSeparator>
 #include <QHeaderView>
 #include <QMessageBox>
 #include <QToolBar>
@@ -75,8 +76,13 @@ PersonNameTab::PersonNameTab(IntegerPrimaryKey person, QWidget* parent) : QWidge
     nameToolbar->addAction(downAction);
 
     // Add them together.
+    // The toolbar and the list fill the tab, so the frame of the tab is their only border.
+    treeView->setFrameShape(QFrame::NoFrame);
     auto* container = new QVBoxLayout(this);
+    container->setContentsMargins({});
+    container->setSpacing(0);
     container->addWidget(nameToolbar);
+    container->addWidget(new KSeparator(Qt::Horizontal, this));
     container->addWidget(treeView);
 
     // Connect the buttons and stuff.
