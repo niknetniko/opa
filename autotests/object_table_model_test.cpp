@@ -536,15 +536,15 @@ private Q_SLOTS:
         model.setItems(threeItems());
 
         for (int row = 0; row < 3; ++row) {
-            QCOMPARE(model.index(row, 0).data(IDENTIFIER_ROLE).toLongLong(), threeItems()[row].id);
+            QCOMPARE(model.index(row, 0).data(IdentifierRole).toLongLong(), threeItems()[row].id);
         }
     }
 
     void identifierRoleOnlyInFirstColumn() {
         TestModel model;
         model.setItems(threeItems());
-        QVERIFY(!model.index(0, NAME).data(IDENTIFIER_ROLE).isValid());
-        QVERIFY(!model.index(0, AGE).data(IDENTIFIER_ROLE).isValid());
+        QVERIFY(!model.index(0, NAME).data(IdentifierRole).isValid());
+        QVERIFY(!model.index(0, AGE).data(IdentifierRole).isValid());
     }
 
     void identifierRoleWithoutExtractorInFirstColumn() {
@@ -553,7 +553,7 @@ private Q_SLOTS:
         model.setItems(threeItems());
 
         QVERIFY(!model.index(1, 0).data().isValid());
-        QCOMPARE(model.index(1, 0).data(IDENTIFIER_ROLE).toLongLong(), 2);
+        QCOMPARE(model.index(1, 0).data(IdentifierRole).toLongLong(), 2);
     }
 
     void identifierRoleIsEmptyWithoutId() {
@@ -565,14 +565,14 @@ private Q_SLOTS:
         model.setItems({{.name = u"Alice"_s}});
 
         QCOMPARE(model.index(0, 0).data().toString(), u"Alice"_s);
-        QVERIFY(!model.index(0, 0).data(IDENTIFIER_ROLE).isValid());
+        QVERIFY(!model.index(0, 0).data(IdentifierRole).isValid());
     }
 
     void setKeyExtractorReplacesDefault() {
         TestModel model;
         model.setKeyExtractor([](const Item& item) { return item.name; });
         model.setItems(threeItems());
-        QCOMPARE(model.index(1, 0).data(IDENTIFIER_ROLE).toString(), u"Bob"_s);
+        QCOMPARE(model.index(1, 0).data(IdentifierRole).toString(), u"Bob"_s);
     }
 
     void setKeyExtractorWithoutId() {
@@ -583,7 +583,7 @@ private Q_SLOTS:
         model.addColumn(u"Name"_s, &NoId::name);
         model.setKeyExtractor([](const NoId& item) { return item.name; });
         model.setItems({{.name = u"Alice"_s}});
-        QCOMPARE(model.index(0, 0).data(IDENTIFIER_ROLE).toString(), u"Alice"_s);
+        QCOMPARE(model.index(0, 0).data(IdentifierRole).toString(), u"Alice"_s);
     }
 
     void identifierRoleInvalidAndStaleIndex() {
@@ -592,8 +592,8 @@ private Q_SLOTS:
         const auto stale = model.index(2, 0);
         model.setItems({threeItems().first()});
 
-        QVERIFY(!model.data(QModelIndex(), IDENTIFIER_ROLE).isValid());
-        QVERIFY(!model.data(stale, IDENTIFIER_ROLE).isValid());
+        QVERIFY(!model.data(QModelIndex(), IdentifierRole).isValid());
+        QVERIFY(!model.data(stale, IdentifierRole).isValid());
     }
 
     // ── Qt model contract ──

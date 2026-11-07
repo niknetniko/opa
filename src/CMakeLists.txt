@@ -95,7 +95,7 @@ add_library(
   ui/date/genealogical_date_edit.cpp
   ui/person/detail/person_event_tab.h
   ui/person/detail/person_event_tab.cpp
-    widgets/builtin_text_translating_delegate.h
+  widgets/builtin_text_translating_delegate.h
   widgets/builtin_text_translating_delegate.cpp
   ui/location/location_management_window.h
   ui/location/location_management_window.cpp

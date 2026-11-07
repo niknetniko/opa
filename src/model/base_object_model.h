@@ -13,10 +13,16 @@
 #include <functional>
 #include <optional>
 
-/**
- * Role for a unique identifier for the row, within this model.
- */
-const int IDENTIFIER_ROLE = Qt::UserRole + 1;
+enum ObjectModelRoles {
+    /**
+     * Role for a unique identifier for the row, within this model.
+     */
+    IdentifierRole = Qt::UserRole + 1,
+    /**
+     * Get the value (as a string or other sortable value) to sort the row on.
+     */
+    SortRole,
+};
 
 /**
  * Base class for shared logic between Qt models that work on a "dataclass", meaning T.
@@ -44,7 +50,7 @@ public:
     }
 
     /**
-     * Set the extractor for the unique key of an item, returned for IDENTIFIER_ROLE.
+     * Set the extractor for the unique key of an item, returned for IdentifierRole.
      * By default, the `id` field is used if T has one.
      */
     void setKeyExtractor(KeyExtractor extractor) {
@@ -100,7 +106,7 @@ public:
     }
 
     [[nodiscard]] virtual QVariant data(const QModelIndex& index, const int role = Qt::DisplayRole) const override {
-        if (role != Qt::DisplayRole && role != Qt::EditRole && role != IDENTIFIER_ROLE) {
+        if (role != Qt::DisplayRole && role != Qt::EditRole && role != IdentifierRole) {
             return {};
         }
 
@@ -109,7 +115,7 @@ public:
             return {};
         }
 
-        if (role == IDENTIFIER_ROLE) {
+        if (role == IdentifierRole) {
             if (index.column() == 0 && keyExtractor) {
                 return keyExtractor(items[*itemIndex]);
             }

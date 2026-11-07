@@ -154,21 +154,21 @@ private Q_SLOTS:
         for (const auto& index: {partner, child}) {
             const auto eventId = index.siblingAtColumn(PersonFamilyTabMembersModel::EVENT_ID).data().toLongLong();
             const auto personId = index.siblingAtColumn(PersonFamilyTabMembersModel::PERSON_ID).data().toLongLong();
-            QCOMPARE(index.data(IDENTIFIER_ROLE).toString(), u"i:%1:%2"_s.arg(eventId).arg(personId));
+            QCOMPARE(index.data(IdentifierRole).toString(), u"i:%1:%2"_s.arg(eventId).arg(personId));
         }
     }
 
     void testBastardGroupHasIdentifier() {
         addBastardChild();
         PersonFamilyTabMembersModel model(1);
-        QCOMPARE(model.index(1, 0).data(IDENTIFIER_ROLE).toString(), u"g:bastards"_s);
+        QCOMPARE(model.index(1, 0).data(IdentifierRole).toString(), u"g:bastards"_s);
     }
 
     void testIdentifiersAreUnique() {
         addBastardChild();
         PersonFamilyTabMembersModel model(1);
 
-        const auto identifiers = collectFirstColumnData(model, IDENTIFIER_ROLE);
+        const auto identifiers = collectFirstColumnData(model, IdentifierRole);
         QCOMPARE(identifiers.size(), 4);
         QVERIFY(!identifiers.contains(QString()));
         QCOMPARE(QSet(identifiers.begin(), identifiers.end()).size(), identifiers.size());

@@ -13,12 +13,12 @@
 #include <QScopedValueRollback>
 
 QString ObjectViewStateSaver::indexToConfigString(const QModelIndex& index) const {
-    return index.data(IDENTIFIER_ROLE).toString();
+    return index.data(IdentifierRole).toString();
 }
 
 QModelIndex ObjectViewStateSaver::indexFromConfigString(const QAbstractItemModel* model, const QString& key) const {
     const auto matches =
-        model->match(model->index(0, 0), IDENTIFIER_ROLE, key, 1, Qt::MatchExactly | Qt::MatchRecursive);
+        model->match(model->index(0, 0), IdentifierRole, key, 1, Qt::MatchExactly | Qt::MatchRecursive);
     return matches.value(0);
 }
 

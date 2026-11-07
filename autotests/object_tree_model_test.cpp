@@ -1137,11 +1137,11 @@ private Q_SLOTS:
 
         const auto groupA = model.index(0, 0);
         const auto groupB = model.index(1, 0);
-        QCOMPARE(groupA.data(IDENTIFIER_ROLE).toString(), u"g:A"_s);
-        QCOMPARE(groupB.data(IDENTIFIER_ROLE).toString(), u"g:B"_s);
-        QCOMPARE(model.index(0, 0, groupA).data(IDENTIFIER_ROLE).toString(), u"i:1"_s);
-        QCOMPARE(model.index(1, 0, groupA).data(IDENTIFIER_ROLE).toString(), u"i:3"_s);
-        QCOMPARE(model.index(0, 0, groupB).data(IDENTIFIER_ROLE).toString(), u"i:2"_s);
+        QCOMPARE(groupA.data(IdentifierRole).toString(), u"g:A"_s);
+        QCOMPARE(groupB.data(IdentifierRole).toString(), u"g:B"_s);
+        QCOMPARE(model.index(0, 0, groupA).data(IdentifierRole).toString(), u"i:1"_s);
+        QCOMPARE(model.index(1, 0, groupA).data(IdentifierRole).toString(), u"i:3"_s);
+        QCOMPARE(model.index(0, 0, groupB).data(IdentifierRole).toString(), u"i:2"_s);
     }
 
     void identifierRoleOnlyInFirstColumn() {
@@ -1149,16 +1149,16 @@ private Q_SLOTS:
         model.setItems(groupedABA());
 
         const auto group = model.index(0, 0);
-        QVERIFY(!group.siblingAtColumn(ID).data(IDENTIFIER_ROLE).isValid());
-        QVERIFY(!model.index(0, ID, group).data(IDENTIFIER_ROLE).isValid());
+        QVERIFY(!group.siblingAtColumn(ID).data(IdentifierRole).isValid());
+        QVERIFY(!model.index(0, ID, group).data(IdentifierRole).isValid());
     }
 
     void identifierRoleOfNestedItems() {
         TestModel model(byParent());
         model.setItems(family());
 
-        QCOMPARE(findByName(model, u"Root"_s).siblingAtColumn(0).data(IDENTIFIER_ROLE).toString(), u"i:1"_s);
-        QCOMPARE(findByName(model, u"Grandchild"_s).siblingAtColumn(0).data(IDENTIFIER_ROLE).toString(), u"i:4"_s);
+        QCOMPARE(findByName(model, u"Root"_s).siblingAtColumn(0).data(IdentifierRole).toString(), u"i:1"_s);
+        QCOMPARE(findByName(model, u"Grandchild"_s).siblingAtColumn(0).data(IdentifierRole).toString(), u"i:4"_s);
     }
 
     /**
@@ -1173,7 +1173,7 @@ private Q_SLOTS:
 
         QSet<QString> identifiers;
         for (int row = 0; row < model.rowCount(); ++row) {
-            identifiers.insert(model.index(row, 0).data(IDENTIFIER_ROLE).toString());
+            identifiers.insert(model.index(row, 0).data(IdentifierRole).toString());
         }
         QCOMPARE(identifiers, (QSet<QString> {u"i:1"_s, u"g:1"_s}));
     }
@@ -1182,7 +1182,7 @@ private Q_SLOTS:
         TestModel model(byGroup());
         model.setKeyExtractor([](const Item& item) { return item.name; });
         model.setItems(groupedABA());
-        QCOMPARE(model.index(0, 0, model.index(0, 0)).data(IDENTIFIER_ROLE).toString(), u"i:Alice"_s);
+        QCOMPARE(model.index(0, 0, model.index(0, 0)).data(IdentifierRole).toString(), u"i:Alice"_s);
     }
 
     void identifierRoleIsEmptyWithoutKey() {
@@ -1191,8 +1191,8 @@ private Q_SLOTS:
         model.setItems(groupedABA());
 
         const auto group = model.index(0, 0);
-        QCOMPARE(group.data(IDENTIFIER_ROLE).toString(), u"g:A"_s);
-        QVERIFY(!model.index(0, 0, group).data(IDENTIFIER_ROLE).isValid());
+        QCOMPARE(group.data(IdentifierRole).toString(), u"g:A"_s);
+        QVERIFY(!model.index(0, 0, group).data(IdentifierRole).isValid());
     }
 
     // ── setItems ──

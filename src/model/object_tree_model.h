@@ -216,14 +216,14 @@ public:
                 return group->name;
             }
 
-            if (role == IDENTIFIER_ROLE && index.column() == 0) {
+            if (role == IdentifierRole && index.column() == 0) {
                 return QString(u"g:"_s + group->key.toString());
             }
 
             return {};
         }
 
-        if (role == IDENTIFIER_ROLE) {
+        if (role == IdentifierRole) {
             const auto key = BaseObjectModel<T, QAbstractItemModel>::data(index, role);
             return key.isValid() ? QVariant(u"i:"_s + key.toString()) : QVariant {};
         }

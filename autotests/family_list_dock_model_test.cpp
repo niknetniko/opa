@@ -245,7 +245,7 @@ private Q_SLOTS:
     void testFamilyIdentifierIsFamilyId() {
         FamilyListDockModel model;
         for (int i = 0; i < model.rowCount(); ++i) {
-            QCOMPARE(model.index(i, 0).data(IDENTIFIER_ROLE).toString(), u"g:%1"_s.arg(familyIdAt(model, i)));
+            QCOMPARE(model.index(i, 0).data(IdentifierRole).toString(), u"g:%1"_s.arg(familyIdAt(model, i)));
         }
     }
 
@@ -257,7 +257,7 @@ private Q_SLOTS:
                 const auto eventId = model.index(j, FamilyListDockModel::EVENT_ID, parent).data().toLongLong();
                 const auto personId = model.index(j, FamilyListDockModel::PERSON_ID, parent).data().toLongLong();
                 QCOMPARE(
-                    model.index(j, 0, parent).data(IDENTIFIER_ROLE).toString(),
+                    model.index(j, 0, parent).data(IdentifierRole).toString(),
                     u"i:%1:%2"_s.arg(eventId).arg(personId)
                 );
             }
@@ -266,7 +266,7 @@ private Q_SLOTS:
 
     void testIdentifiersAreUnique() {
         FamilyListDockModel model;
-        const auto identifiers = collectFirstColumnData(model, IDENTIFIER_ROLE);
+        const auto identifiers = collectFirstColumnData(model, IdentifierRole);
         QVERIFY(!identifiers.contains(QString()));
         QCOMPARE(QSet(identifiers.begin(), identifiers.end()).size(), identifiers.size());
     }
