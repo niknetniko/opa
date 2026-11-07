@@ -11,9 +11,11 @@
 
 #include <KXmlGuiWindow>
 #include <QAction>
+#include <QPointer>
 
 
 class KRecentFilesAction;
+class KXMLGUIClient;
 namespace Ui {
 class Settings;
 }
@@ -23,6 +25,7 @@ class MainWindow;
 }
 
 class opaView;
+class PersonDetailView;
 
 class PersonDock : public KDDockWidgets::QtWidgets::DockWidget {
     Q_OBJECT
@@ -31,6 +34,17 @@ public:
     const IntegerPrimaryKey personId;
 
     explicit PersonDock(IntegerPrimaryKey personId);
+
+    /**
+     * The client with the actions of the current tab of the person, to merge into the menus of the main window.
+     */
+    [[nodiscard]] KXMLGUIClient* activeGuiClient() const;
+
+Q_SIGNALS:
+    void activeGuiClientChanged(KXMLGUIClient* client);
+
+private:
+    PersonDetailView* detailView;
 };
 
 /**
@@ -126,6 +140,20 @@ private:
     QAction* importAction_ = nullptr;
 
     [[nodiscard]] PersonDock* findDockFor(IntegerPrimaryKey personId) const;
+
+    /**
+     * Make the dock the active person: its current tab merges its actions into the menus.
+     * It stays active until another person dock becomes active, so focusing a list keeps the menus.
+     */
+    void setActivePersonDock(PersonDock* dock);
+
+    /**
+     * Merge the actions of the client into the menus, instead of the actions of the previous tab.
+     * Nullptr only removes the actions of the previous tab.
+     */
+    void setActiveTabClient(KXMLGUIClient* client);
+
+    QPointer<PersonDock> activePersonDock;
 
     void loadFile(const QString& filename, bool isNew = false);
 

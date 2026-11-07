@@ -127,6 +127,18 @@ An item whose parent key is missing, or that is its own parent, is shown at the 
 - Choosers (`ReferenceChooser` subclasses) show a flat table, so give them a flat `_list_model`, not a tree model.
   `ReferenceChooser` takes ownership of the model passed to it; create it without a parent.
 
+### Tab actions in the global menus
+
+A tab with actions for the main window's menus is a `KXMLGUIClient` (see `PersonEventTab`):
+
+- `setComponentName(u"opa"_s, …)` and `setXMLFile(u"<tab>.rc"_s)` in the constructor. The `.rc` goes in the
+  `opa-lib-ui` resource (prefix `/kxmlgui5/opa`) and merges into the main menus by name (`<Menu name="view">`).
+- Actions go in its `actionCollection()` under fixed names. Buttons inside the tab use the same `QAction`s, so
+  checked state stays in sync.
+- The destructor calls `factory()->removeClient(this)`; `MainWindow` keeps no pointer to the client.
+- Tabs in tabs: the container exposes `activeGuiClient()` and `activeGuiClientChanged` (`PersonDetailView`,
+  `PersonDock`). `MainWindow::setActivePersonDock` plugs in the client of the last focused or chosen person dock.
+
 ## Change notifications
 
 `DataEventBroker` (`src/database/data_event_broker.h`) emits `entityChanged(table, id)`. Models usually listen

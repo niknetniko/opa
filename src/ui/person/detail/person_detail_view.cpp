@@ -21,6 +21,7 @@
 #include "widgets/formatted_identifier_delegate.h"
 
 #include <KLocalizedString>
+#include <KXMLGUIClient>
 
 
 PersonDetailView::PersonDetailView(const IntegerPrimaryKey id, QWidget* parent) :
@@ -46,6 +47,10 @@ PersonDetailView::PersonDetailView(const IntegerPrimaryKey id, QWidget* parent) 
     ui->tabWidget->addTab(nameTab, QString());
     showCountInTabTitle(nameTab, nameTab->model(), [nameTab] {
         return i18nc("@title:tab", "Names (%1)", nameTab->model()->rowCount());
+    });
+
+    connect(ui->tabWidget, &QTabWidget::currentChanged, this, [this] {
+        Q_EMIT activeGuiClientChanged(activeGuiClient());
     });
 
     connectToTable<Schema::People>(this, [this](const std::optional<IntegerPrimaryKey> changedId) {
@@ -77,7 +82,14 @@ IntegerPrimaryKey PersonDetailView::getId() const {
     return id;
 }
 
-PersonDetailView::~PersonDetailView() = default;
+KXMLGUIClient* PersonDetailView::activeGuiClient() const {
+    return dynamic_cast<KXMLGUIClient*>(ui->tabWidget->currentWidget());
+}
+
+PersonDetailView::~PersonDetailView() {
+    // Deleting the tabs changes the current tab, but the tabs and the ui are half gone by then.
+    disconnect(ui->tabWidget, nullptr, this, nullptr);
+}
 
 void PersonDetailView::reloadName() {
     personData = PersonRepository().findDisplayById(id);

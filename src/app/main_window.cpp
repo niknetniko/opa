@@ -26,18 +26,22 @@
 #include <KActionCollection>
 #include <KConfigDialog>
 #include <KLocalizedString>
+#include <KXMLGUIFactory>
 #include <QFileDialog>
 #include <QSqlError>
 
 PersonDock::PersonDock(IntegerPrimaryKey personId) :
     DockWidget(QStringLiteral("Person %1").arg(personId), KDDockWidgets::DockWidgetOption_DeleteOnClose),
-    personId(personId) {
-    auto* detailWidget = new PersonDetailView(personId, this);
-    setWidget(detailWidget);
-    setTitle(detailWidget->getDisplayName());
-    connect(detailWidget, &PersonDetailView::nameChanged, this, [this, detailWidget] {
-        setTitle(detailWidget->getDisplayName());
-    });
+    personId(personId),
+    detailView(new PersonDetailView(personId, this)) {
+    setWidget(detailView);
+    setTitle(detailView->getDisplayName());
+    connect(detailView, &PersonDetailView::nameChanged, this, [this] { setTitle(detailView->getDisplayName()); });
+    connect(detailView, &PersonDetailView::activeGuiClientChanged, this, &PersonDock::activeGuiClientChanged);
+}
+
+KXMLGUIClient* PersonDock::activeGuiClient() const {
+    return detailView->activeGuiClient();
 }
 
 void openOrSelectPerson(IntegerPrimaryKey personId, bool activate) {
@@ -186,10 +190,25 @@ void MainWindow::openOrSelectPerson(IntegerPrimaryKey personId) {
             existingDock->activateWindow();
         }
         existingDock->setAsCurrentTab();
+        setActivePersonDock(existingDock);
         return;
     }
 
     auto* dock = new PersonDock(personId);
+    // A dock becomes active when something in it gets focus, or when its tab is chosen without moving the focus.
+    const auto activateWhen = [this, dock](const bool condition) {
+        if (condition) {
+            setActivePersonDock(dock);
+        }
+    };
+    connect(dock, &PersonDock::isFocusedChanged, this, activateWhen);
+    connect(dock, &PersonDock::isCurrentTabChanged, this, activateWhen);
+    connect(dock, &PersonDock::activeGuiClientChanged, this, [this, dock](KXMLGUIClient* client) {
+        if (dock == activePersonDock) {
+            setActiveTabClient(client);
+        }
+    });
+
     auto* container = getMainDockHost();
 
     // Attempt to find a non-floating dock to add new person tab next to.
@@ -206,8 +225,30 @@ void MainWindow::openOrSelectPerson(IntegerPrimaryKey personId) {
     } else {
         nonFloating->addDockWidgetAsTab(dock);
     }
+    setActivePersonDock(dock);
 
     Q_EMIT onPersonOpenedOrClosed();
+}
+
+void MainWindow::setActivePersonDock(PersonDock* dock) {
+    activePersonDock = dock;
+    setActiveTabClient(dock == nullptr ? nullptr : dock->activeGuiClient());
+}
+
+void MainWindow::setActiveTabClient(KXMLGUIClient* client) {
+    auto* factory = guiFactory();
+    // Not a stored pointer to the previous client: a tab removes itself from the factory when it is deleted, so the
+    // factory never holds a deleted tab. The clients without a parent, other than the window, are tabs; the
+    // toolbar menu of the window is a child client.
+    const auto clients = factory->clients();
+    for (auto* other: clients) {
+        if (other != this && other != client && other->parentClient() == nullptr) {
+            factory->removeClient(other);
+        }
+    }
+    if (client != nullptr && !clients.contains(client)) {
+        factory->addClient(client);
+    }
 }
 
 void MainWindow::settingsConfigure() {
@@ -445,6 +486,8 @@ void MainWindow::loadFile(const QString& filename, bool isNew) {
 }
 
 void MainWindow::clearUi() {
+    // The docks are only deleted later; take their actions out of the menus now.
+    setActivePersonDock(nullptr);
     // Remove the main widget.
     auto* oldCentralWidget = takeCentralWidget();
     if (oldCentralWidget != nullptr) {

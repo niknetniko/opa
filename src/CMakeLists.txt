@@ -289,6 +289,13 @@ qt_add_resources(
   BASE "database"
   FILES database/schema.sql database/seed.sql)
 
+# The menus of tabs, merged into the main window while the tab is active.
+qt_add_resources(
+  opa-lib "opa-lib-ui"
+  PREFIX /kxmlgui5/opa
+  BASE "ui/person/detail"
+  FILES ui/person/detail/person_event_tab.rc)
+
 qt_add_resources(
   opa-lib "opa-schemas"
   PREFIX "/"

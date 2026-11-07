@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ~ SPDX-FileCopyrightText: Niko Strijbol <niko@strijbol.be>
+  ~
+  ~ SPDX-License-Identifier: GPL-3.0-or-later
+  -->
+<!-- Merged into the menus of the main window while the events tab of a person is active. -->
+<gui name="opa_person_event_tab" version="1" xmlns="https://www.kde.org/standards/kxmlgui/1.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="https://www.kde.org/standards/kxmlgui/1.0 https://www.kde.org/standards/kxmlgui/1.0/kxmlgui.xsd">
+    <MenuBar>
+        <Menu name="view">
+            <Separator />
+            <Menu name="person_events_group_by">
+                <text context="@title:menu">Group Events By</text>
+                <Action name="person_events_group_none" />
+                <Action name="person_events_group_role" />
+                <Action name="person_events_group_type" />
+            </Menu>
+            <Action name="person_events_show_other_roles" />
+        </Menu>
+    </MenuBar>
+</gui>

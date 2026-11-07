@@ -13,6 +13,7 @@
 #include <memory>
 #include <optional>
 
+class KXMLGUIClient;
 class QAbstractItemModel;
 
 namespace Ui {
@@ -31,6 +32,12 @@ public:
 
     [[nodiscard]] IntegerPrimaryKey getId() const;
 
+    /**
+     * The client with the actions of the current tab, to merge into the menus of the main window.
+     * Nullptr if the current tab has no actions for the main window.
+     */
+    [[nodiscard]] KXMLGUIClient* activeGuiClient() const;
+
     ~PersonDetailView() override;
 
 public Q_SLOTS:
@@ -45,6 +52,11 @@ Q_SIGNALS:
      * Emitted when the UI has been re-populated.
      */
     void nameChanged(IntegerPrimaryKey id);
+
+    /**
+     * Emitted when another tab becomes current, so activeGuiClient() may have changed.
+     */
+    void activeGuiClientChanged(KXMLGUIClient* client);
 
 private:
     /**

@@ -4,7 +4,7 @@
   ~
   ~ SPDX-License-Identifier: GPL-3.0-or-later
   -->
-<gui name="opa" version="6" xmlns="https://www.kde.org/standards/kxmlgui/1.0"
+<gui name="opa" version="7" xmlns="https://www.kde.org/standards/kxmlgui/1.0"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="https://www.kde.org/standards/kxmlgui/1.0 https://www.kde.org/standards/kxmlgui/1.0/kxmlgui.xsd">
     <MenuBar>
@@ -21,7 +21,6 @@
         </Menu>
 
         <Menu name="view">
-            <text>Manage</text>
             <Action name="show_people_list" />
             <Action name="show_sources_list" />
             <Action name="show_families_list" />

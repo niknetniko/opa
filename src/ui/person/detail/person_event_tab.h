@@ -7,6 +7,7 @@
 
 #include "database/schema.h"
 
+#include <KXMLGUIClient>
 #include <QSet>
 #include <QWidget>
 #include <optional>
@@ -20,12 +21,17 @@ class PersonEventTabModel;
 
 /**
  * The events of a person, as a tab of the person view.
+ *
+ * While the tab is active, the main window merges its actions into the global menus (see person_event_tab.rc).
+ * The buttons in the tab use the same actions.
  */
-class PersonEventTab : public QWidget {
+class PersonEventTab : public QWidget, public KXMLGUIClient {
     Q_OBJECT
 
 public:
     explicit PersonEventTab(IntegerPrimaryKey person, QWidget* parent);
+
+    ~PersonEventTab() override;
 
     [[nodiscard]] const PersonEventTabModel* model() const;
 
@@ -62,7 +68,16 @@ public Q_SLOTS:
 
 private:
     [[nodiscard]] QToolBar* createToolbar();
-    [[nodiscard]] QMenu* createViewMenu(QWidget* parent);
+
+    /**
+     * Create the view options and add them to the action collection.
+     */
+    void createViewActions();
+
+    /**
+     * The menu of the View button in the tab, with the actions of the action collection.
+     */
+    [[nodiscard]] QMenu* createViewMenu(QWidget* parent) const;
 
     /**
      * After the rows changed: let group rows span all columns, and expand the groups that were not shown before.

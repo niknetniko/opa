@@ -12,8 +12,10 @@
 #include "ui/event/event_chooser.h"
 #include "ui/event/event_editor_dialog.h"
 
+#include <KActionCollection>
 #include <KLocalizedString>
 #include <KSeparator>
+#include <KXMLGUIFactory>
 #include <QAbstractButton>
 #include <QActionGroup>
 #include <QHeaderView>
@@ -28,7 +30,30 @@
 using namespace Qt::Literals::StringLiterals;
 using Grouping = PersonEventTabModel::Grouping;
 
+namespace {
+struct GroupingOption {
+    Grouping grouping;
+    QString actionName;
+    QString text;
+};
+
+QList<GroupingOption> groupingOptions() {
+    return {
+        {Grouping::None, u"person_events_group_none"_s, i18nc("@item:inmenu group events by", "None")},
+        {Grouping::Role, u"person_events_group_role"_s, i18nc("@item:inmenu group events by", "Role")},
+        {Grouping::Type, u"person_events_group_type"_s, i18nc("@item:inmenu group events by", "Event Type")},
+    };
+}
+
+QString showOtherRolesActionName() {
+    return u"person_events_show_other_roles"_s;
+}
+}
+
 PersonEventTab::PersonEventTab(const IntegerPrimaryKey person, QWidget* parent) : QWidget(parent), person(person) {
+    setComponentName(u"opa"_s, i18n("opa"));
+    setXMLFile(u"person_event_tab.rc"_s);
+
     baseModel = new PersonEventTabModel(person, this);
 
     auto* sortModel = new QSortFilterProxyModel(this);
@@ -65,9 +90,17 @@ PersonEventTab::PersonEventTab(const IntegerPrimaryKey person, QWidget* parent) 
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins({});
     layout->setSpacing(0);
+    createViewActions();
     layout->addWidget(createToolbar());
     layout->addWidget(new KSeparator(Qt::Horizontal, this));
     layout->addWidget(treeView);
+}
+
+PersonEventTab::~PersonEventTab() {
+    // The main window does not know when a tab is deleted, so the tab takes its actions out of the menus itself.
+    if (auto* guiFactory = factory()) {
+        guiFactory->removeClient(this);
+    }
 }
 
 QToolBar* PersonEventTab::createToolbar() {
@@ -110,18 +143,13 @@ QToolBar* PersonEventTab::createToolbar() {
     return toolbar;
 }
 
-QMenu* PersonEventTab::createViewMenu(QWidget* parent) {
-    auto* menu = new QMenu(parent);
-    menu->setToolTipsVisible(true);
+void PersonEventTab::createViewActions() {
+    auto* collection = actionCollection();
 
-    auto* groupByMenu = menu->addMenu(i18n("Group By"));
-    auto* groupingActions = new QActionGroup(groupByMenu);
-    for (const auto& [grouping, text]: {
-             std::pair(Grouping::None, i18nc("@item:inmenu group events by", "None")),
-             std::pair(Grouping::Role, i18nc("@item:inmenu group events by", "Role")),
-             std::pair(Grouping::Type, i18nc("@item:inmenu group events by", "Event Type")),
-         }) {
-        auto* action = groupByMenu->addAction(text);
+    auto* groupingActions = new QActionGroup(this);
+    for (const auto& [grouping, name, text]: groupingOptions()) {
+        auto* action = collection->addAction(name);
+        action->setText(text);
         action->setCheckable(true);
         action->setChecked(baseModel->grouping() == grouping);
         groupingActions->addAction(action);
@@ -133,7 +161,8 @@ QMenu* PersonEventTab::createViewMenu(QWidget* parent) {
         });
     }
 
-    auto* otherRolesAction = menu->addAction(i18n("Show Events with Other Roles"));
+    auto* otherRolesAction = collection->addAction(showOtherRolesActionName());
+    otherRolesAction->setText(i18n("Show All Roles"));
     otherRolesAction->setToolTip(i18n(
         "Also show events where this person is not the main person or a partner, for example as a witness or "
         "a parent."
@@ -141,6 +170,17 @@ QMenu* PersonEventTab::createViewMenu(QWidget* parent) {
     otherRolesAction->setCheckable(true);
     otherRolesAction->setChecked(baseModel->isShowingOtherRoles());
     connect(otherRolesAction, &QAction::toggled, baseModel, &PersonEventTabModel::setShowingOtherRoles);
+}
+
+QMenu* PersonEventTab::createViewMenu(QWidget* parent) const {
+    auto* menu = new QMenu(parent);
+    menu->setToolTipsVisible(true);
+
+    auto* groupByMenu = menu->addMenu(i18n("Group By"));
+    for (const auto& option: groupingOptions()) {
+        groupByMenu->addAction(actionCollection()->action(option.actionName));
+    }
+    menu->addAction(actionCollection()->action(showOtherRolesActionName()));
 
     return menu;
 }

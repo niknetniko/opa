@@ -81,7 +81,9 @@ Primary/Partner). That is clean in theory; we'll see how far it goes. Either way
   tab (such as the View menu on the person event tab) keep using the same `QAction`s, so checked state and shortcuts
   stay in sync. Needs an "active tab changed" hook from KDDockWidgets (the navigator, or a small hook first). Tabs in
   tabs (Events/Names inside the person tab): make the inner tabs the clients; `PersonDetailView` swaps them when the
-  inner tab changes. Start with the person event tab.
+  inner tab changes. Done for the person event tab (pattern in architecture.md), with a small hook on
+  `isFocusedChanged`/`isCurrentTabChanged` of each person dock instead of the navigator. Left: the other tabs, the
+  tab's edit actions in the Edit menu.
 
 ### Search
 

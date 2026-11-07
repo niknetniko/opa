@@ -17,7 +17,8 @@ model, calendars and the date dialog are done; the parser and formatter are plac
 
 0. Person view from the "Person view · improved" mockup (canvas in ui_plan.md). Done: title header
    (`KTitleWidget`), tab order and counts, events list (ID, Date sorted on `date_sort`, Event, Place, Role,
-   Description; grouped by role (default), by type or flat, optionally only Primary/Partner events, in a View menu), English names
+   Description; grouped by role (default), by type or flat, optionally only Primary/Partner events, in a View menu that is also merged into the global View menu while the tab is
+   active), English names
    tab without the order column. The View options are not remembered yet. Left: Add Partner… (no dialog creates a partner
    relationship; events made in the event editor get no `family_id`), the age and source-count columns, the place
    path instead of the place name, "Son of … · Married to …" line, Edit Person…, Sources tab, the relationships
@@ -67,9 +68,6 @@ model, calendars and the date dialog are done; the parser and formatter are plac
 
 ## Known issues
 
-- `opaui.rc`: the `view` menu has `<text>Manage</text>`, so the menu bar shows two "Manage" menus.
-- The View menu of the person event tab is only in the tab, not in the global View menu (plan in ui_plan.md, tab
-  actions in the global menus).
 
 - `llvmPackages_23.openmp` fails to build in nixpkgs (standalone build removed upstream); removed from the flake, Opa
   doesn't use OpenMP. Clazy stays on `clangStdenv` (plugin must match its LLVM version).
