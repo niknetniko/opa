@@ -74,6 +74,14 @@ Primary/Partner). That is clean in theory; we'll see how far it goes. Either way
   the arrangement; a factory has to rebuild each tab from its description.
 - All actions in a `KActionCollection`, so `KCommandBar` and shortcuts can find them. Tabs now create their own
   `QAction`s.
+- Tab actions in the global menus, as Kate and Konsole do: each tab is a `KXMLGUIClient` with its own action
+  collection (fixed action names) and a small `.rc` that merges into the main menus by name (`<Menu name="view">`).
+  `MainWindow` calls `guiFactory()->addClient()` when a tab becomes active and `removeClient()` when it stops, so the
+  tab's shortcuts only work while it is active, and the shortcut dialog and `KCommandBar` see them. Buttons inside the
+  tab (such as the View menu on the person event tab) keep using the same `QAction`s, so checked state and shortcuts
+  stay in sync. Needs an "active tab changed" hook from KDDockWidgets (the navigator, or a small hook first). Tabs in
+  tabs (Events/Names inside the person tab): make the inner tabs the clients; `PersonDetailView` swaps them when the
+  inner tab changes. Start with the person event tab.
 
 ### Search
 

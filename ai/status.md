@@ -2,7 +2,7 @@
 
 Where I left off. Update at the end of every session, even with one line.
 
-Last updated: 2026-11-03
+Last updated: 2026-11-07
 
 ## Focus
 
@@ -15,6 +15,13 @@ model, calendars and the date dialog are done; the parser and formatter are plac
 
 ## Next
 
+0. Person view from the "Person view · improved" mockup (canvas in ui_plan.md). Done: title header
+   (`KTitleWidget`), tab order and counts, events list (ID, Date sorted on `date_sort`, Event, Place, Role,
+   Description; grouped by role (default), by type or flat, optionally only Primary/Partner events, in a View menu), English names
+   tab without the order column. The View options are not remembered yet. Left: Add Partner… (no dialog creates a partner
+   relationship; events made in the event editor get no `family_id`), the age and source-count columns, the place
+   path instead of the place name, "Son of … · Married to …" line, Edit Person…, Sources tab, the relationships
+   tree, family events.
 1. Extractors per role in `BaseObjectModel` columns. `setColumn` keeps registering the `DisplayRole` extractor;
    add e.g. `setRole(column, role, extractor or field)`. Fallbacks: `EditRole` → `DisplayRole`; a custom sort role →
    `EditRole` → `DisplayRole`; other roles return nothing. Main use: sort dates by `date_sort` instead of the
@@ -53,7 +60,16 @@ model, calendars and the date dialog are done; the parser and formatter are plac
 
 - [ ] `model/distinct_string_model.cpp` builds SQL (`SELECT DISTINCT`); give it a repository loader.
 
+## Future improvements
+
+- `ObjectTreeModel`: a public `regroup()` (or `rebuild()`) that places the items again after the placement rules
+  changed. `PersonEventTabModel::setGrouping` now does `setItems(QList(getItems()))` only to trigger that.
+
 ## Known issues
+
+- `opaui.rc`: the `view` menu has `<text>Manage</text>`, so the menu bar shows two "Manage" menus.
+- The View menu of the person event tab is only in the tab, not in the global View menu (plan in ui_plan.md, tab
+  actions in the global menus).
 
 - `llvmPackages_23.openmp` fails to build in nixpkgs (standalone build removed upstream); removed from the flake, Opa
   doesn't use OpenMP. Clazy stays on `clangStdenv` (plugin must match its LLVM version).
@@ -71,6 +87,4 @@ model, calendars and the date dialog are done; the parser and formatter are plac
 - Import writes raw SQL on its own connection (repositories are main-thread only); never removes that connection.
 - Import errors aren't shown to the user; leftover `QThread::msleep(10)` in `parseGrampsData`.
 - Failed queries log a warning and return empty results, so bugs look like "no data".
-- Person event tab (since it became an `ObjectTreeModel`): column 0 repeats the role on event rows and the formatted
-  event ID is no longer shown; put `ID` in column 0 with `FormattedIdentifierDelegate` if the old look is wanted.
 - `QT_MIN_VERSION` is `6.0.0`; the code needs much newer (dev shell: 6.11).
