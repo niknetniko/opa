@@ -159,3 +159,12 @@ std::optional<IntegerPrimaryKey> QueryHelper::insert(const QString& sql, const Q
 
     return std::nullopt;
 }
+
+QString QueryHelper::dateSortFragment(const QString& column) {
+    return u"COALESCE(%1 ->> '$.earliest', %1 ->> '$.latest')"_s.arg(column);
+}
+
+QString QueryHelper::dateOrderBy(const QString& column, const Qt::SortOrder order) {
+    const auto direction = order == Qt::AscendingOrder ? u"ASC"_s : u"DESC"_s;
+    return u"%1 %3 NULLS LAST, %2 ->> '$.latest' %3 NULLS LAST"_s.arg(dateSortFragment(column), column, direction);
+}

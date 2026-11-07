@@ -13,6 +13,8 @@
 #include <QVariantMap>
 #include <utility>
 
+using namespace Qt::StringLiterals;
+
 namespace QueryHelper {
 
 struct QueryCriteria {
@@ -183,5 +185,11 @@ template<typename T>
 [[nodiscard]] std::optional<T> fetchOne(const QString& sql, const QVariantMap& bindings = {}) {
     return fetchOne<T>(sql, bindings, &T::fromSql);
 }
+
+[[nodiscard]]
+QString dateSortFragment(const QString& column);
+
+[[nodiscard]]
+QString dateOrderBy(const QString& column, Qt::SortOrder order = Qt::AscendingOrder);
 
 }

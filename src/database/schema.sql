@@ -60,7 +60,6 @@ CREATE TABLE events (
   id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
   type TEXT NOT NULL,
   date TEXT,
-  date_sort INTEGER,
   name TEXT,
   note TEXT,
   location_id INTEGER NULL REFERENCES locations (id) ON DELETE SET NULL,
