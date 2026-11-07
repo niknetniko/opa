@@ -67,6 +67,12 @@ public Q_SLOTS:
     void onLinkExistingEvent();
 
 private:
+    /**
+     * Create the actions on events and add them to the action collection. The menus show their text, the buttons in
+     * the tab their shorter icon text.
+     */
+    void createEditActions();
+
     [[nodiscard]] QToolBar* createToolbar();
 
     /**

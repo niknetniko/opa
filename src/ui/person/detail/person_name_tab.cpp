@@ -11,8 +11,10 @@
 #include "person_name_tab_model.h"
 #include "ui/name/name_editor_dialog.h"
 
+#include <KActionCollection>
 #include <KLocalizedString>
 #include <KSeparator>
+#include <KXMLGUIFactory>
 #include <QHeaderView>
 #include <QMessageBox>
 #include <QToolBar>
@@ -20,7 +22,12 @@
 #include <QVBoxLayout>
 #include <numeric>
 
+using namespace Qt::Literals::StringLiterals;
+
 PersonNameTab::PersonNameTab(IntegerPrimaryKey person, QWidget* parent) : QWidget(parent) {
+    setComponentName(u"opa"_s, i18n("opa"));
+    setXMLFile(u"person_name_tab.rc"_s);
+
     this->person = person;
     this->baseModel = new PersonNameTabModel(person, this);
 
@@ -40,39 +47,15 @@ PersonNameTab::PersonNameTab(IntegerPrimaryKey person, QWidget* parent) : QWidge
     connect(treeView->model(), &QAbstractItemModel::modelReset, this, [this] { this->onNameSelected({}); });
     connect(treeView, &QTreeView::doubleClicked, this, &PersonNameTab::onEditSelectedName);
 
-    // Create a toolbar.
+    createActions();
+
     auto* nameToolbar = new QToolBar(this);
     nameToolbar->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-
-    addAction = new QAction(nameToolbar);
-    addAction->setText(i18n("Add Name…"));
-    addAction->setIcon(QIcon::fromTheme(QStringLiteral("list-add")));
     nameToolbar->addAction(addAction);
-
-    editAction = new QAction(nameToolbar);
-    editAction->setText(i18n("Edit…"));
-    editAction->setIcon(QIcon::fromTheme(QStringLiteral("edit-entry")));
-    editAction->setEnabled(false);
     nameToolbar->addAction(editAction);
-
-    removeAction = new QAction(nameToolbar);
-    removeAction->setText(i18n("Delete"));
-    removeAction->setIcon(QIcon::fromTheme(QStringLiteral("edit-delete")));
-    removeAction->setEnabled(false);
     nameToolbar->addAction(removeAction);
-
     nameToolbar->addSeparator();
-
-    upAction = new QAction(nameToolbar);
-    upAction->setText(i18n("Move Up"));
-    upAction->setIcon(QIcon::fromTheme(QStringLiteral("go-up")));
-    upAction->setEnabled(false);
     nameToolbar->addAction(upAction);
-
-    downAction = new QAction(nameToolbar);
-    downAction->setText(i18n("Move Down"));
-    downAction->setIcon(QIcon::fromTheme(QStringLiteral("go-down")));
-    downAction->setEnabled(false);
     nameToolbar->addAction(downAction);
 
     // Add them together.
@@ -84,13 +67,51 @@ PersonNameTab::PersonNameTab(IntegerPrimaryKey person, QWidget* parent) : QWidge
     container->addWidget(nameToolbar);
     container->addWidget(new KSeparator(Qt::Horizontal, this));
     container->addWidget(treeView);
+}
 
-    // Connect the buttons and stuff.
+PersonNameTab::~PersonNameTab() {
+    // The main window does not know when a tab is deleted, so the tab takes its actions out of the menus itself.
+    if (auto* guiFactory = factory()) {
+        guiFactory->removeClient(this);
+    }
+}
+
+void PersonNameTab::createActions() {
+    auto* collection = actionCollection();
+    const auto create =
+        [collection](const QString& name, const QString& icon, const QString& text, const QString& iconText) {
+            auto* action = collection->addAction(name);
+            action->setIcon(QIcon::fromTheme(icon));
+            action->setText(text);
+            action->setIconText(iconText);
+            return action;
+        };
+
+    addAction = create(u"person_names_add"_s, u"list-add"_s, i18n("Add Name…"), i18nc("@action:button", "Add Name…"));
     connect(addAction, &QAction::triggered, this, &PersonNameTab::onAddNewName);
+
+    editAction = create(u"person_names_edit"_s, u"edit-entry"_s, i18n("Edit Name…"), i18nc("@action:button", "Edit…"));
     connect(editAction, &QAction::triggered, this, &PersonNameTab::onEditSelectedName);
+
+    removeAction =
+        create(u"person_names_delete"_s, u"edit-delete"_s, i18n("Delete Name"), i18nc("@action:button", "Delete"));
     connect(removeAction, &QAction::triggered, this, &PersonNameTab::onRemoveSelectedName);
+
+    upAction = create(u"person_names_move_up"_s, u"go-up"_s, i18n("Move Name Up"), i18nc("@action:button", "Move Up"));
     connect(upAction, &QAction::triggered, this, &PersonNameTab::onMoveSelectedNameUp);
+
+    downAction =
+        create(u"person_names_move_down"_s, u"go-down"_s, i18n("Move Name Down"), i18nc("@action:button", "Move Down"));
     connect(downAction, &QAction::triggered, this, &PersonNameTab::onMoveSelectedNameDown);
+
+    // Nothing is selected yet.
+    onNameSelected({});
+
+    // The same actions on a right click; a right click also selects the row.
+    auto* separator = new QAction(this);
+    separator->setSeparator(true);
+    treeView->setContextMenuPolicy(Qt::ActionsContextMenu);
+    treeView->addActions({editAction, removeAction, upAction, downAction, separator, addAction});
 }
 
 void PersonNameTab::onNameSelected(const QItemSelection& selected) const {

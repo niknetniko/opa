@@ -25,6 +25,7 @@ ecm_add_tests(
   object_view_state_saver_test.cpp
   person_event_tab_model_test.cpp
   person_event_tab_test.cpp
+  person_name_tab_test.cpp
   person_name_tab_model_test.cpp
   list_sidebar_test.cpp
   enum_utils_test.cpp

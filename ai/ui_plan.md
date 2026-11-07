@@ -86,8 +86,15 @@ Primary/Partner). That is clean in theory; we'll see how far it goes. Either way
   stay in sync. Needs an "active tab changed" hook from KDDockWidgets (the navigator, or a small hook first). Tabs in
   tabs (Events/Names inside the person tab): make the inner tabs the clients; `PersonDetailView` swaps them when the
   inner tab changes. Done for the person event tab (pattern in architecture.md), with a small hook on
-  `isFocusedChanged`/`isCurrentTabChanged` of each person dock instead of the navigator. Left: the other tabs, the
-  tab's edit actions in the Edit menu.
+  `isFocusedChanged`/`isCurrentTabChanged` of each person dock instead of the navigator. Edit menu done for Events and
+  Names (below). Left: the other tabs.
+- The tab's edit actions in the Edit menu (built for Events and Names; Relationships left): one block for the active tab, at a fixed place
+  (`<DefineGroup>` in `opaui.rc`; Undo/Redo above it later, the global New Person…/New Source… below). Full names in
+  the menu ("Add Event…", "Unlink Event"), short ones on the tab's buttons through `QAction::setIconText`; the same
+  actions in a context menu on the rows. A tab with several lists (Relationships) shows the actions of all its lists
+  at once, named after the list ("Add Parent…", "Add Partner…"), with a separator per list; not generic actions that
+  follow the focus. Shortcuts later: maybe only for the main list of a tab, or per list
+  view with `Qt::WidgetWithChildrenShortcut`.
 
 ### Search
 

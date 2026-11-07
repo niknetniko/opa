@@ -8,6 +8,7 @@
 #include "ui/person/detail/person_event_tab.h"
 
 #include "database/database.h"
+#include "gui_client_test_utils.h"
 #include "test_utils.h"
 #include "ui/person/detail/person_event_tab_model.h"
 
@@ -139,24 +140,67 @@ private Q_SLOTS:
     }
 
     void mergesIntoViewMenuOfApp() {
-        KXmlGuiWindow window;
-        // KXMLGUI drops a menu without actions, so the window needs the action that keeps the View menu.
-        window.actionCollection()->addAction(u"show_sidebar"_s)->setText(u"Show Sidebar"_s);
-        window.createGUI(u":/kxmlgui5/opa/opaui.rc"_s);
+        const auto window = createAppWindow();
         PersonEventTab tab(insertPerson(), nullptr);
-        window.guiFactory()->addClient(&tab);
+        window->guiFactory()->addClient(&tab);
 
         const auto* groupByMenu =
-            qobject_cast<QMenu*>(window.guiFactory()->container(u"person_events_group_by"_s, &tab));
+            qobject_cast<QMenu*>(window->guiFactory()->container(u"person_events_group_by"_s, &tab));
         QVERIFY(groupByMenu != nullptr);
         // The menu in the menu bar that holds the group by menu.
         QString title;
-        for (const auto* action: window.menuBar()->actions()) {
+        for (const auto* action: window->menuBar()->actions()) {
             if (action->menu() != nullptr && action->menu()->actions().contains(groupByMenu->menuAction())) {
                 title = action->text();
             }
         }
         QCOMPARE(title, u"&View"_s);
+    }
+
+    void editActionsAreAtTopOfEditMenu() {
+        const auto window = createAppWindow();
+        PersonEventTab tab(insertPerson(), nullptr);
+        window->guiFactory()->addClient(&tab);
+
+        const auto names = actionNamesIn(windowMenu(*window, u"edit"_s));
+        const QStringList tabNames = {
+            u"person_events_add"_s,
+            u"person_events_edit"_s,
+            u"person_events_delete"_s,
+            u"-"_s,
+            u"person_events_link"_s,
+            u"person_events_unlink"_s,
+        };
+        QCOMPARE(names.mid(0, tabNames.size()), tabNames);
+        QVERIFY(names.indexOf(u"person_add_new"_s) > tabNames.size());
+
+        window->guiFactory()->removeClient(&tab);
+        QVERIFY(!actionNamesIn(windowMenu(*window, u"edit"_s)).contains(u"person_events_add"_s));
+    }
+
+    void buttonsShowShortText() {
+        const PersonEventTab tab(insertPerson(), nullptr);
+        const auto* editAction = tab.actionCollection()->action(u"person_events_edit"_s);
+        QCOMPARE(editAction->text(), u"Edit Event…"_s);
+
+        const QToolButton* editButton = nullptr;
+        for (const auto* button: tab.findChildren<QToolButton*>()) {
+            if (button->defaultAction() == editAction) {
+                editButton = button;
+            }
+        }
+        QVERIFY(editButton != nullptr);
+        QCOMPARE(editButton->text(), u"Edit…"_s);
+    }
+
+    void selectionActionsStartDisabled() {
+        const PersonEventTab tab(insertPerson(), nullptr);
+        for (const auto& name: {u"person_events_edit"_s, u"person_events_delete"_s, u"person_events_unlink"_s}) {
+            QVERIFY2(!tab.actionCollection()->action(name)->isEnabled(), qPrintable(name));
+        }
+        for (const auto& name: {u"person_events_add"_s, u"person_events_link"_s}) {
+            QVERIFY2(tab.actionCollection()->action(name)->isEnabled(), qPrintable(name));
+        }
     }
 
     void deletedTabLeavesFactory() {

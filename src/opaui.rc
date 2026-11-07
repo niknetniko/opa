@@ -4,7 +4,7 @@
   ~
   ~ SPDX-License-Identifier: GPL-3.0-or-later
   -->
-<gui name="opa" version="10" xmlns="https://www.kde.org/standards/kxmlgui/1.0"
+<gui name="opa" version="12" xmlns="https://www.kde.org/standards/kxmlgui/1.0"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="https://www.kde.org/standards/kxmlgui/1.0 https://www.kde.org/standards/kxmlgui/1.0/kxmlgui.xsd">
     <MenuBar>
@@ -12,8 +12,10 @@
             <Action name="import_data" />
         </Menu>
 
+        <!-- Tabs merge their actions into the group, so they always appear at the top. -->
         <Menu name="edit">
-            <Action name="switch_action" />
+            <DefineGroup name="tab_actions" />
+            <Separator />
             <Action name="person_add_new" />
             <Action name="person_delete_existing" />
             <Separator />
@@ -47,8 +49,6 @@
 
     <ToolBar name="mainToolBar" noMerge="1">
         <text>Main Toolbar</text>
-        <Action name="switch_action" />
-        <Separator />
         <Action name="options_configure" />
     </ToolBar>
 </gui>

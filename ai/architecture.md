@@ -129,14 +129,18 @@ An item whose parent key is missing, or that is its own parent, is shown at the 
 
 ### Tab actions in the global menus
 
-A tab with actions for the main window's menus is a `KXMLGUIClient` (see `PersonEventTab`):
+A tab with actions for the main window's menus is a `KXMLGUIClient` (see `PersonEventTab`, `PersonNameTab`):
 
 - `setComponentName(u"opa"_s, …)` and `setXMLFile(u"<tab>.rc"_s)` in the constructor. The `.rc` goes in the
   `opa-lib-tab-ui` resource (prefix `/kxmlgui5/opa`) and merges into the main menus by name (`<Menu name="view">`).
   The menu must exist in `opaui.rc` with at least one action of the window: KXMLGUI drops empty menus, and the
   tab's menu then appears without a title.
 - Actions go in its `actionCollection()` under fixed names. Buttons inside the tab use the same `QAction`s, so
-  checked state stays in sync.
+  checked and enabled state stay in sync.
+- Actions on the tab's records go in the Edit menu, in the `tab_actions` group (`group="tab_actions"` on each
+  element, also on separators), so they appear at the top. Full names as text ("Delete Event"), the short button
+  label as icon text (`setIconText`, "Delete"). The same actions as the context menu of the list
+  (`Qt::ActionsContextMenu`). A tab with several lists names each action after its list ("Add Parent…").
 - The destructor calls `factory()->removeClient(this)`; `MainWindow` keeps no pointer to the client.
 - Tabs in tabs: the container exposes `activeGuiClient()` and `activeGuiClientChanged` (`PersonDetailView`,
   `PersonDock`). `MainWindow::setActivePersonDock` plugs in the client of the last focused or chosen person dock.

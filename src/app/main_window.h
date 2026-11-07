@@ -121,7 +121,6 @@ private:
     // this is the name of the root widget inside our Ui file
     // you can rename it in designer and then change it here
     Ui::Settings* m_settings = nullptr;
-    QAction* m_switchAction = nullptr;
 
     QAction* manageLocations_ = nullptr;
     KRecentFilesAction* recentFilesAction_ = nullptr;

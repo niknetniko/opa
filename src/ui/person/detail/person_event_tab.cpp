@@ -90,6 +90,7 @@ PersonEventTab::PersonEventTab(const IntegerPrimaryKey person, QWidget* parent) 
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins({});
     layout->setSpacing(0);
+    createEditActions();
     createViewActions();
     layout->addWidget(createToolbar());
     layout->addWidget(new KSeparator(Qt::Horizontal, this));
@@ -103,29 +104,61 @@ PersonEventTab::~PersonEventTab() {
     }
 }
 
+void PersonEventTab::createEditActions() {
+    auto* collection = actionCollection();
+    const auto create =
+        [collection](const QString& name, const QString& icon, const QString& text, const QString& iconText) {
+            auto* action = collection->addAction(name);
+            action->setIcon(QIcon::fromTheme(icon));
+            action->setText(text);
+            action->setIconText(iconText);
+            return action;
+        };
+
+    addAction =
+        create(u"person_events_add"_s, u"list-add"_s, i18n("Add Event…"), i18nc("@action:button", "Add Event…"));
+    connect(addAction, &QAction::triggered, this, &PersonEventTab::onAddNewEvent);
+
+    editAction =
+        create(u"person_events_edit"_s, u"edit-entry"_s, i18n("Edit Event…"), i18nc("@action:button", "Edit…"));
+    connect(editAction, &QAction::triggered, this, &PersonEventTab::onEditSelectedEvent);
+
+    removeAction =
+        create(u"person_events_delete"_s, u"edit-delete"_s, i18n("Delete Event"), i18nc("@action:button", "Delete"));
+    connect(removeAction, &QAction::triggered, this, &PersonEventTab::onRemoveSelectedEvent);
+
+    linkAction = create(
+        u"person_events_link"_s,
+        u"insert-link"_s,
+        i18n("Link Existing Event…"),
+        i18nc("@action:button", "Link Existing…")
+    );
+    connect(linkAction, &QAction::triggered, this, &PersonEventTab::onLinkExistingEvent);
+
+    unlinkAction =
+        create(u"person_events_unlink"_s, u"remove-link"_s, i18n("Unlink Event"), i18nc("@action:button", "Unlink"));
+    connect(unlinkAction, &QAction::triggered, this, &PersonEventTab::onUnlinkSelectedEvent);
+
+    // Nothing is selected yet.
+    onEventSelected();
+
+    // The same actions on a right click; a right click also selects the row.
+    auto* separator = new QAction(this);
+    separator->setSeparator(true);
+    treeView->setContextMenuPolicy(Qt::ActionsContextMenu);
+    treeView->addActions({editAction, unlinkAction, removeAction, separator, addAction, linkAction});
+}
+
 QToolBar* PersonEventTab::createToolbar() {
     auto* toolbar = new QToolBar(this);
     toolbar->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
 
-    addAction = toolbar->addAction(QIcon::fromTheme(u"list-add"_s), i18n("Add Event…"));
-    connect(addAction, &QAction::triggered, this, &PersonEventTab::onAddNewEvent);
-
-    editAction = toolbar->addAction(QIcon::fromTheme(u"edit-entry"_s), i18n("Edit…"));
-    editAction->setEnabled(false);
-    connect(editAction, &QAction::triggered, this, &PersonEventTab::onEditSelectedEvent);
-
-    removeAction = toolbar->addAction(QIcon::fromTheme(u"edit-delete"_s), i18n("Delete"));
-    removeAction->setEnabled(false);
-    connect(removeAction, &QAction::triggered, this, &PersonEventTab::onRemoveSelectedEvent);
-
+    toolbar->addAction(addAction);
+    toolbar->addAction(editAction);
+    toolbar->addAction(removeAction);
     toolbar->addSeparator();
-
-    linkAction = toolbar->addAction(QIcon::fromTheme(u"insert-link"_s), i18n("Link Existing…"));
-    connect(linkAction, &QAction::triggered, this, &PersonEventTab::onLinkExistingEvent);
-
-    unlinkAction = toolbar->addAction(QIcon::fromTheme(u"remove-link"_s), i18n("Unlink"));
-    unlinkAction->setEnabled(false);
-    connect(unlinkAction, &QAction::triggered, this, &PersonEventTab::onUnlinkSelectedEvent);
+    toolbar->addAction(linkAction);
+    toolbar->addAction(unlinkAction);
 
     // Push the view options to the right.
     auto* spacer = new QWidget(toolbar);

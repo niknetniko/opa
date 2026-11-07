@@ -7,6 +7,7 @@
 
 #include "database/schema.h"
 
+#include <KXMLGUIClient>
 #include <QWidget>
 
 
@@ -18,12 +19,17 @@ class QAbstractItemModel;
 
 /**
  * Tab for displaying and managing the names of a given person.
+ *
+ * While the tab is active, the main window merges its actions into the global menus (see person_name_tab.rc).
+ * The buttons in the tab use the same actions.
  */
-class PersonNameTab : public QWidget {
+class PersonNameTab : public QWidget, public KXMLGUIClient {
     Q_OBJECT
 
 public:
     explicit PersonNameTab(IntegerPrimaryKey person, QWidget* parent);
+
+    ~PersonNameTab() override;
 
     [[nodiscard]] const PersonNameTabModel* model() const;
 
@@ -61,16 +67,22 @@ public Q_SLOTS:
     void onMoveSelectedNameUp() const;
 
 private:
+    /**
+     * Create the actions on names and add them to the action collection. The menus show their text, the buttons in
+     * the tab their shorter icon text.
+     */
+    void createActions();
+
     IntegerPrimaryKey person;
 
-    QAction* addAction;
-    QAction* removeAction;
-    QAction* editAction;
-    QAction* upAction;
-    QAction* downAction;
+    QAction* addAction = nullptr;
+    QAction* removeAction = nullptr;
+    QAction* editAction = nullptr;
+    QAction* upAction = nullptr;
+    QAction* downAction = nullptr;
 
-    QTreeView* treeView;
-    PersonNameTabModel* baseModel;
+    QTreeView* treeView = nullptr;
+    PersonNameTabModel* baseModel = nullptr;
 
     /**
      * Move a name from one row to another row.

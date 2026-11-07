@@ -301,7 +301,8 @@ qt_add_resources(
   opa-lib "opa-lib-tab-ui"
   PREFIX /kxmlgui5/opa
   BASE "ui/person/detail"
-  FILES ui/person/detail/person_event_tab.rc)
+  FILES ui/person/detail/person_event_tab.rc
+        ui/person/detail/person_name_tab.rc)
 
 qt_add_resources(
   opa-lib "opa-schemas"
