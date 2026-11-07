@@ -13,7 +13,7 @@
 class PersonNameTabModel : public ObjectTableModel<NameEntity> {
     Q_OBJECT
 public:
-    enum Columns { ID = 0, SORT, TITLES, GIVEN_NAMES, PREFIX, SURNAME, ORIGIN };
+    enum Columns { ID = 0, GIVEN_NAMES, PREFIX, SURNAME, TITLES, ORIGIN };
     Q_ENUM(Columns);
 
     explicit PersonNameTabModel(IntegerPrimaryKey personId, QObject* parent = nullptr);

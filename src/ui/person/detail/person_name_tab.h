@@ -25,6 +25,8 @@ class PersonNameTab : public QWidget {
 public:
     explicit PersonNameTab(IntegerPrimaryKey person, QWidget* parent);
 
+    [[nodiscard]] const PersonNameTabModel* model() const;
+
 public Q_SLOTS:
     /**
      * Called when a name is selected in the table.
@@ -32,11 +34,6 @@ public Q_SLOTS:
      * @param selected The selection (can only be one at a time).
      */
     void onNameSelected(const QItemSelection& selected) const;
-
-    /**
-     * Called when the sort changes.
-     */
-    void onSortChanged(const QItemSelection& selected, int logicalIndex) const;
 
     /**
      * Initiate adding a new name.

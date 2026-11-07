@@ -8,6 +8,7 @@
 #include "database/data_event_broker.h"
 #include "database/name/name_repository.h"
 #include "database/name/names.h"
+#include "widgets/formatted_identifier_delegate.h"
 
 #include <KLocalizedString>
 
@@ -16,13 +17,25 @@ PersonNameTabModel::PersonNameTabModel(IntegerPrimaryKey personId, QObject* pare
     personId(personId) {
 
 
-    this->setColumn(ID, i18n("ID"), &NameEntity::id);
-    this->setColumn(SORT, i18n("Volgorde"), &NameEntity::sort);
-    this->setColumn(TITLES, i18n("Titels"), &NameEntity::titles);
-    this->setColumn(GIVEN_NAMES, i18n("Voornamen"), &NameEntity::givenNames);
-    this->setColumn(PREFIX, i18n("Voorvoegsels"), &NameEntity::prefix);
-    this->setColumn(SURNAME, i18n("Achternaam"), &NameEntity::surname);
-    this->setColumn(ORIGIN, i18n("Oorsprong"), &NameEntity::origin);
+    this->setColumn(ID, i18n("ID"), [](const NameEntity& n) {
+        return format_id(FormattedIdentifierDelegate::NAME, n.id);
+    });
+    this->setExtractorFor(ID, SortRole, &NameEntity::id);
+    this->setColumn(GIVEN_NAMES, i18n("Given names"), &NameEntity::givenNames);
+    this->setColumn(PREFIX, i18n("Prefix"), &NameEntity::prefix);
+    this->setColumn(SURNAME, i18n("Surname"), &NameEntity::surname);
+    this->setColumn(TITLES, i18n("Titles"), &NameEntity::titles);
+    this->setColumn(ORIGIN, i18n("Origin"), [this](const NameEntity& n) {
+        const auto origin = NameOrigins::toDisplayString(n.origin);
+        // The repository returns the names in order, and the first one is the name shown everywhere.
+        if (getItems().isEmpty() || getItems().first().id != n.id) {
+            return origin;
+        }
+        if (origin.isEmpty()) {
+            return i18nc("@item name origin column, for the first name", "primary");
+        }
+        return i18nc("@item name origin column, %1 is the origin", "%1 · primary", origin);
+    });
 
     connectToTable<Schema::People>(this, this->personId);
     connectToTable<Schema::Names>(this);

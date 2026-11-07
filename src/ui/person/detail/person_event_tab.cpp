@@ -6,7 +6,7 @@
 #include "person_event_tab.h"
 
 #include "database/event/event_repository.h"
-#include "model/object_tree_model.h"
+#include "model/model_utils.h"
 #include "model/object_view_state_saver.h"
 #include "person_event_tab_model.h"
 #include "ui/event/event_chooser.h"
@@ -14,84 +14,157 @@
 
 #include <KLocalizedString>
 #include <QAbstractButton>
+#include <QActionGroup>
 #include <QHeaderView>
+#include <QMenu>
 #include <QMessageBox>
+#include <QSortFilterProxyModel>
 #include <QToolBar>
+#include <QToolButton>
 #include <QTreeView>
 #include <QVBoxLayout>
 
-PersonEventTab::PersonEventTab(const IntegerPrimaryKey person, QWidget* parent) : QWidget(parent) {
-    this->person = person;
-    this->baseModel = new PersonEventTabModel(person, this);
+using namespace Qt::Literals::StringLiterals;
+using Grouping = PersonEventTabModel::Grouping;
 
-    this->treeView = new QTreeView(this);
-    treeView->setModel(this->baseModel);
+PersonEventTab::PersonEventTab(const IntegerPrimaryKey person, QWidget* parent) : QWidget(parent), person(person) {
+    baseModel = new PersonEventTabModel(person, this);
+
+    auto* sortModel = new QSortFilterProxyModel(this);
+    sortModel->setSourceModel(baseModel);
+    sortModel->setSortRole(SortRole);
+
+    treeView = new QTreeView(this);
+    treeView->setModel(sortModel);
     treeView->setEditTriggers(QAbstractItemView::NoEditTriggers);
     treeView->setSelectionBehavior(QAbstractItemView::SelectRows);
     treeView->setUniformRowHeights(true);
-
-    // Change resizes.
-    treeView->header()->setSortIndicatorClearable(false);
-    treeView->expandAll();
+    treeView->setRootIsDecorated(baseModel->grouping() != Grouping::None);
+    treeView->setAlternatingRowColors(true);
+    treeView->setSortingEnabled(true);
+    treeView->sortByColumn(PersonEventTabModel::DATE, Qt::AscendingOrder);
+    auto* header = treeView->header();
+    header->setSortIndicatorClearable(false);
+    header->setSectionResizeMode(PersonEventTabModel::ID, QHeaderView::ResizeToContents);
+    header->setSectionResizeMode(PersonEventTabModel::DATE, QHeaderView::ResizeToContents);
     new ObjectViewStateMaintainer(treeView);
 
-    // Handle a naming being selected.
     connect(treeView->selectionModel(), &QItemSelectionModel::selectionChanged, this, &PersonEventTab::onEventSelected);
-    // Clear the selection when the model is reset.
-    //  TODO: is this a bug in Qt?
-    connect(treeView->model(), &QAbstractItemModel::modelReset, this, &PersonEventTab::onEventSelected);
-    // Edit a name on double-click.
+    // A reset clears the selection without emitting selectionChanged.
+    connect(sortModel, &QAbstractItemModel::modelReset, this, &PersonEventTab::onEventSelected);
+    connect(sortModel, &QAbstractItemModel::modelReset, this, &PersonEventTab::updateGroupRows);
+    // Sorting moves the group rows, and a span belongs to a row number.
+    connect(sortModel, &QAbstractItemModel::layoutChanged, this, &PersonEventTab::updateGroupRows);
     connect(treeView, &QTreeView::doubleClicked, this, &PersonEventTab::onEditSelectedEvent);
+    // The model loaded its events before the view existed.
+    updateGroupRows();
 
-    // Create a toolbar.
+    auto* layout = new QVBoxLayout(this);
+    layout->addWidget(createToolbar());
+    layout->addWidget(treeView);
+}
+
+QToolBar* PersonEventTab::createToolbar() {
     auto* toolbar = new QToolBar(this);
+    toolbar->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
 
-    addAction = new QAction(toolbar);
-    addAction->setText(i18n("Add new event"));
-    addAction->setIcon(QIcon::fromTheme(QStringLiteral("list-add")));
-    toolbar->addAction(addAction);
-
-    editAction = new QAction(toolbar);
-    editAction->setText(i18n("Edit event"));
-    editAction->setIcon(QIcon::fromTheme(QStringLiteral("edit-entry")));
-    editAction->setEnabled(false);
-    toolbar->addAction(editAction);
-
-    removeAction = new QAction(toolbar);
-    removeAction->setText(i18n("Remove event"));
-    removeAction->setIcon(QIcon::fromTheme(QStringLiteral("edit-delete")));
-    removeAction->setEnabled(false);
-    toolbar->addAction(removeAction);
-
-    linkAction = new QAction(toolbar);
-    linkAction->setText(i18n("Link event"));
-    linkAction->setIcon(QIcon::fromTheme(QStringLiteral("insert-link")));
-    toolbar->addAction(linkAction);
-
-    unlinkAction = new QAction(toolbar);
-    unlinkAction->setText(i18n("Unlink event"));
-    unlinkAction->setIcon(QIcon::fromTheme(QStringLiteral("remove-link")));
-    unlinkAction->setEnabled(false);
-    toolbar->addAction(unlinkAction);
-
-    // Add them together.
-    auto* container = new QVBoxLayout(this);
-    container->addWidget(toolbar);
-    container->addWidget(treeView);
-
-    // Connect the buttons and stuff.
+    addAction = toolbar->addAction(QIcon::fromTheme(u"list-add"_s), i18n("Add Event…"));
     connect(addAction, &QAction::triggered, this, &PersonEventTab::onAddNewEvent);
+
+    editAction = toolbar->addAction(QIcon::fromTheme(u"edit-entry"_s), i18n("Edit…"));
+    editAction->setEnabled(false);
     connect(editAction, &QAction::triggered, this, &PersonEventTab::onEditSelectedEvent);
+
+    removeAction = toolbar->addAction(QIcon::fromTheme(u"edit-delete"_s), i18n("Delete"));
+    removeAction->setEnabled(false);
     connect(removeAction, &QAction::triggered, this, &PersonEventTab::onRemoveSelectedEvent);
-    connect(unlinkAction, &QAction::triggered, this, &PersonEventTab::onUnlinkSelectedEvent);
+
+    toolbar->addSeparator();
+
+    linkAction = toolbar->addAction(QIcon::fromTheme(u"insert-link"_s), i18n("Link Existing…"));
     connect(linkAction, &QAction::triggered, this, &PersonEventTab::onLinkExistingEvent);
+
+    unlinkAction = toolbar->addAction(QIcon::fromTheme(u"remove-link"_s), i18n("Unlink"));
+    unlinkAction->setEnabled(false);
+    connect(unlinkAction, &QAction::triggered, this, &PersonEventTab::onUnlinkSelectedEvent);
+
+    // Push the view options to the right.
+    auto* spacer = new QWidget(toolbar);
+    spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    toolbar->addWidget(spacer);
+
+    auto* viewButton = new QToolButton(toolbar);
+    viewButton->setText(i18n("View"));
+    viewButton->setIcon(QIcon::fromTheme(u"view-filter"_s));
+    viewButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    viewButton->setPopupMode(QToolButton::InstantPopup);
+    viewButton->setMenu(createViewMenu(viewButton));
+    toolbar->addWidget(viewButton);
+
+    return toolbar;
+}
+
+QMenu* PersonEventTab::createViewMenu(QWidget* parent) {
+    auto* menu = new QMenu(parent);
+    menu->setToolTipsVisible(true);
+
+    auto* groupByMenu = menu->addMenu(i18n("Group By"));
+    auto* groupingActions = new QActionGroup(groupByMenu);
+    for (const auto& [grouping, text]: {
+             std::pair(Grouping::None, i18nc("@item:inmenu group events by", "None")),
+             std::pair(Grouping::Role, i18nc("@item:inmenu group events by", "Role")),
+             std::pair(Grouping::Type, i18nc("@item:inmenu group events by", "Event Type")),
+         }) {
+        auto* action = groupByMenu->addAction(text);
+        action->setCheckable(true);
+        action->setChecked(baseModel->grouping() == grouping);
+        groupingActions->addAction(action);
+        connect(action, &QAction::triggered, this, [this, grouping] {
+            // The groups of another grouping are all new, so all of them are expanded.
+            shownGroups.clear();
+            baseModel->setGrouping(grouping);
+            treeView->setRootIsDecorated(grouping != Grouping::None);
+        });
+    }
+
+    auto* otherRolesAction = menu->addAction(i18n("Show Events with Other Roles"));
+    otherRolesAction->setToolTip(i18n(
+        "Also show events where this person is not the main person or a partner, for example as a witness or "
+        "a parent."
+    ));
+    otherRolesAction->setCheckable(true);
+    otherRolesAction->setChecked(baseModel->isShowingOtherRoles());
+    connect(otherRolesAction, &QAction::toggled, baseModel, &PersonEventTabModel::setShowingOtherRoles);
+
+    return menu;
+}
+
+void PersonEventTab::updateGroupRows() {
+    const auto* model = treeView->model();
+    QSet<QString> groups;
+    for (int row = 0; row < model->rowCount(); ++row) {
+        const auto index = model->index(row, 0);
+        const bool isGroup = baseModel->groupAt(mapToSourceModel(index)) != nullptr;
+        // A group row only has a name, so it can use the whole row.
+        treeView->setFirstColumnSpanned(row, {}, isGroup);
+        if (!isGroup) {
+            continue;
+        }
+
+        const auto key = index.data(IdentifierRole).toString();
+        if (!shownGroups.contains(key)) {
+            treeView->expand(index);
+        }
+        groups.insert(key);
+    }
+    shownGroups = groups;
 }
 
 void PersonEventTab::onEventSelected() const {
-    const bool hasEventSelection = this->selectedEvent().has_value();
-    this->editAction->setEnabled(hasEventSelection);
-    this->removeAction->setEnabled(hasEventSelection);
-    this->unlinkAction->setEnabled(hasEventSelection);
+    const bool hasEventSelection = selectedEvent().has_value();
+    editAction->setEnabled(hasEventSelection);
+    removeAction->setEnabled(hasEventSelection);
+    unlinkAction->setEnabled(hasEventSelection);
 }
 
 void PersonEventTab::onAddNewEvent() {
@@ -99,7 +172,7 @@ void PersonEventTab::onAddNewEvent() {
 }
 
 void PersonEventTab::onEditSelectedEvent() {
-    const auto event = this->selectedEvent();
+    const auto event = selectedEvent();
     if (!event) {
         return;
     }
@@ -108,27 +181,34 @@ void PersonEventTab::onEditSelectedEvent() {
 }
 
 void PersonEventTab::onRemoveSelectedEvent() const {
-    const auto event = this->selectedEvent();
+    const auto event = selectedEvent();
     if (!event) {
         return;
     }
 
-    // Look up where it is linked.
+    // A person can take part in an event with several roles, so count people, not links.
     const EventRepository repo;
-    const auto usedCount = repo.findRelationsForEvent(event->id).size();
+    QSet<IntegerPrimaryKey> otherPeople;
+    for (const auto& relation: repo.findRelationsForEvent(event->id)) {
+        if (relation.personId != person) {
+            otherPeople.insert(relation.personId);
+        }
+    }
 
     QMessageBox confirmationBox;
     confirmationBox.setStandardButtons(QMessageBox::Ok | QMessageBox::Cancel);
     confirmationBox.setText(i18n("Delete this event?"));
     confirmationBox.button(QMessageBox::Ok)->setText(i18n("Delete event"));
     confirmationBox.setIcon(QMessageBox::Question);
-    if (usedCount == 1) {
+    if (otherPeople.isEmpty()) {
         confirmationBox.setInformativeText(i18n("This event is not linked to anybody else."));
         confirmationBox.setDefaultButton(QMessageBox::Ok);
     } else {
-        confirmationBox.setInformativeText(
-            i18np("This event is linked to one other person", "This event is linked to %1 other people", usedCount)
-        );
+        confirmationBox.setInformativeText(i18np(
+            "This event is also linked to one other person.",
+            "This event is also linked to %1 other people.",
+            otherPeople.size()
+        ));
         confirmationBox.setDefaultButton(QMessageBox::Cancel);
     }
 
@@ -136,14 +216,13 @@ void PersonEventTab::onRemoveSelectedEvent() const {
         return;
     }
 
-    qDebug() << "Will delete event with ID " << event->id;
     if (!repo.deleteEvent(event->id)) {
         qWarning() << "Could not delete event" << event->id;
     }
 }
 
 void PersonEventTab::onUnlinkSelectedEvent() {
-    const auto event = this->selectedEvent();
+    const auto event = selectedEvent();
     if (!event) {
         return;
     }
@@ -154,7 +233,7 @@ void PersonEventTab::onUnlinkSelectedEvent() {
     confirmationBox.setInformativeText(
         i18n("This will remove the event from this person, but the event itself will not be deleted.")
     );
-    confirmationBox.button(QMessageBox::Ok)->setText(i18n("Unlink event"));
+    confirmationBox.button(QMessageBox::Ok)->setText(i18n("Unlink"));
     confirmationBox.setIcon(QMessageBox::Question);
     confirmationBox.setDefaultButton(QMessageBox::Ok);
 
@@ -178,17 +257,19 @@ void PersonEventTab::onLinkExistingEvent() {
         !repo.insertEventRelation(selectedEvent.eventId.toLongLong(), person, selectedEvent.role).has_value()) {
         QMessageBox::warning(
             this,
-            tr("Could not link event"),
-            tr("Problem inserting new event relation into database.")
+            i18n("Could not link event"),
+            i18n("Problem inserting new event relation into database.")
         );
-        qDebug() << "Could not insert event relation for some reason";
     }
 }
 
+const PersonEventTabModel* PersonEventTab::model() const {
+    return baseModel;
+}
 
 std::optional<PersonEventEntity> PersonEventTab::selectedEvent() const {
-    // Make a copy so the data stays valid after the model is updated
-    if (const auto* event = baseModel->itemAt(treeView->selectionModel()->selectedRows().value(0))) {
+    // A copy, so it stays valid when the model reloads.
+    if (const auto* event = itemFromIndex<PersonEventTabModel>(treeView->selectionModel()->selectedRows().value(0))) {
         return *event;
     }
     return std::nullopt;

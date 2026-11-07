@@ -9,7 +9,11 @@
 #include "database/schema.h"
 
 #include <QFrame>
+#include <functional>
+#include <memory>
 #include <optional>
+
+class QAbstractItemModel;
 
 namespace Ui {
 class PersonDetailView;
@@ -43,7 +47,18 @@ Q_SIGNALS:
     void nameChanged(IntegerPrimaryKey id);
 
 private:
+    /**
+     * Keep the title of a tab up to date when the rows in its model change.
+     */
+    void
+    showCountInTabTitle(QWidget* tab, const QAbstractItemModel* model, const std::function<QString()>& title) const;
+
+    /**
+     * Load the name again and show it.
+     */
+    void reloadName();
+
+    std::unique_ptr<Ui::PersonDetailView> ui;
     std::optional<PersonDisplayEntity> personData;
-    Ui::PersonDetailView* ui;
     IntegerPrimaryKey id;
 };

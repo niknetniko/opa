@@ -10,9 +10,13 @@
 
 #include "database/database.h"
 #include "database/event/event_repository.h"
+#include "database/event/event_roles.h"
+#include "database/event/event_types.h"
+#include "database/location/location_repository.h"
 #include "dates/date_formatter.h"
 #include "dates/genealogical_date.h"
 #include "test_utils.h"
+#include "widgets/formatted_identifier_delegate.h"
 
 #include <QAbstractItemModelTester>
 #include <QSqlDatabase>
@@ -21,6 +25,7 @@
 using namespace Qt::Literals::StringLiterals;
 
 using Model = PersonEventTabModel;
+using Grouping = PersonEventTabModel::Grouping;
 
 class TestPersonEventTabModel : public QObject {
     Q_OBJECT
@@ -46,26 +51,27 @@ class TestPersonEventTabModel : public QObject {
         return *eventId;
     }
 
-    static QStringList topLevelGroups(const Model& model) {
-        QStringList groups;
-        for (int row = 0; row < model.rowCount(); ++row) {
-            groups.append(model.index(row, 0).data().toString());
-        }
-        return groups;
-    }
-
-    static const PersonEventEntity* eventAt(const Model& model, int groupRow, int row) {
-        return model.itemAt(model.index(row, 0, model.index(groupRow, 0)));
-    }
-
-    static QList<IntegerPrimaryKey> eventIdsInGroup(const Model& model, int groupRow) {
+    /**
+     * The event IDs in the order of the rows.
+     */
+    static QList<IntegerPrimaryKey> eventIds(const Model& model) {
         QList<IntegerPrimaryKey> ids;
-        for (int row = 0; row < model.rowCount(model.index(groupRow, 0)); ++row) {
-            const auto* event = eventAt(model, groupRow, row);
+        for (int row = 0; row < model.rowCount(); ++row) {
+            const auto* event = model.itemAt(model.index(row, 0));
             VERIFY_OR_THROW(event != nullptr);
             ids.append(event->id);
         }
         return ids;
+    }
+
+    /**
+     * Insert an event of the given type, linked to the person.
+     */
+    IntegerPrimaryKey insertTypedEvent(IntegerPrimaryKey personId, const QString& type, const QString& role, int year) {
+        const auto date = dateInYear(year).toDatabaseFormat();
+        const auto eventId = EventRepository().insertFullEvent(type, date, u""_s, u""_s, personId, role);
+        VERIFY_OR_THROW(eventId.has_value());
+        return *eventId;
     }
 
 private Q_SLOTS:
@@ -90,32 +96,22 @@ private Q_SLOTS:
     void emptyForPersonWithoutEvents() {
         const auto personId = insertPerson();
 
-        const Model model(personId);
+        Model model(personId);
+        model.setGrouping(Grouping::None);
         QCOMPARE(model.rowCount(), 0);
     }
 
-    void groupsAreRolesInOrderOfFirstAppearance() {
+    void isFlatListInDateOrder() {
         const auto personId = insertPerson();
-        const auto first = insertEvent(personId, u"Witness"_s, 1900);
-        const auto second = insertEvent(personId, u"Primary"_s, 1910);
-        const auto third = insertEvent(personId, u"Witness"_s, 1920);
+        const auto late = insertEvent(personId, u"Witness"_s, 1920);
+        const auto early = insertEvent(personId, u"Primary"_s, 1900);
+        const auto middle = insertEvent(personId, u"Witness"_s, 1910);
 
-        const Model model(personId);
-        QCOMPARE(topLevelGroups(model), QStringList({u"Witness"_s, u"Primary"_s}));
-        QCOMPARE(eventIdsInGroup(model, 0), QList<IntegerPrimaryKey>({first, third}));
-        QCOMPARE(eventIdsInGroup(model, 1), QList<IntegerPrimaryKey>({second}));
-    }
-
-    void groupRowsAreNotEvents() {
-        const auto personId = insertPerson();
-        insertEvent(personId, u"Primary"_s, 1900);
-
-        const Model model(personId);
-        const auto group = model.index(0, 0);
-        QVERIFY(!group.parent().isValid());
-        QVERIFY(model.itemAt(group) == nullptr);
-        QVERIFY(!model.index(0, Model::TYPE).data().isValid());
-        QVERIFY(!model.index(0, Model::NAME).data().isValid());
+        Model model(personId);
+        model.setGrouping(Grouping::None);
+        QCOMPARE(eventIds(model), QList<IntegerPrimaryKey>({early, middle, late}));
+        QVERIFY(!model.index(0, 0).parent().isValid());
+        QCOMPARE(model.rowCount(model.index(0, 0)), 0);
     }
 
     void eventRowColumns() {
@@ -124,12 +120,17 @@ private Q_SLOTS:
         const auto relations = EventRepository().findRelationsForEvent(eventId);
         QCOMPARE(relations.size(), 1);
 
-        const Model model(personId);
-        const auto event = model.index(0, 0, model.index(0, 0));
-        QVERIFY(event.parent().isValid());
-        QCOMPARE(event.siblingAtColumn(Model::ROLE).data().toString(), u"Primary"_s);
-        QCOMPARE(event.siblingAtColumn(Model::TYPE).data().toString(), u"Birth"_s);
-        QCOMPARE(event.siblingAtColumn(Model::NAME).data().toString(), u"Event 1900"_s);
+        Model model(personId);
+        model.setGrouping(Grouping::None);
+        const auto event = model.index(0, 0);
+        QCOMPARE(
+            event.siblingAtColumn(Model::ID).data().toString(),
+            format_id(FormattedIdentifierDelegate::EVENT, eventId)
+        );
+        QCOMPARE(event.siblingAtColumn(Model::ROLE).data().toString(), EventRoles::toDisplayString(u"Primary"_s));
+        QCOMPARE(event.siblingAtColumn(Model::TYPE).data().toString(), EventTypes::toDisplayString(u"Birth"_s));
+        QCOMPARE(event.siblingAtColumn(Model::DESCRIPTION).data().toString(), u"Event 1900"_s);
+        QVERIFY(event.siblingAtColumn(Model::PLACE).data().toString().isEmpty());
 
         const auto* item = model.itemAt(event);
         QVERIFY(item != nullptr);
@@ -137,23 +138,67 @@ private Q_SLOTS:
         QCOMPARE(item->relationId, relations.first().id);
     }
 
+    void idSortsOnNumber() {
+        const auto personId = insertPerson();
+        const auto eventId = insertEvent(personId, u"Primary"_s, 1900);
+
+        Model model(personId);
+        model.setGrouping(Grouping::None);
+        QCOMPARE(model.index(0, Model::ID).data(SortRole).toLongLong(), eventId);
+    }
+
+    void placeIsLocationName() {
+        const auto personId = insertPerson();
+        const auto locationId = LocationRepository().insert(u"Gent"_s, u"City"_s, std::nullopt);
+        QVERIFY(locationId.has_value());
+        const auto date = dateInYear(1900).toDatabaseFormat();
+        QVERIFY(
+            EventRepository()
+                .insertFullEvent(u"Birth"_s, date, u""_s, u""_s, personId, u"Primary"_s, locationId)
+                .has_value()
+        );
+
+        Model model(personId);
+        model.setGrouping(Grouping::None);
+        QCOMPARE(model.index(0, Model::PLACE).data().toString(), u"Gent"_s);
+    }
+
     void dateColumnIsLocalized() {
         const auto personId = insertPerson();
         insertEvent(personId, u"Primary"_s, 1900);
 
-        const Model model(personId);
-        const auto event = model.index(0, Model::DATE, model.index(0, 0));
-        QCOMPARE(event.data().toString(), formatDate(dateInYear(1900)));
+        Model model(personId);
+        model.setGrouping(Grouping::None);
+        QCOMPARE(model.index(0, Model::DATE).data().toString(), formatDate(dateInYear(1900)));
     }
 
-    void emptyDateHasNoValue() {
+    void dateSortsChronologically() {
+        const auto personId = insertPerson();
+        insertEvent(personId, u"Primary"_s, 900);
+        insertEvent(personId, u"Primary"_s, 1900);
+
+        Model model(personId);
+        model.setGrouping(Grouping::None);
+        const auto first = model.index(0, Model::DATE).data(SortRole);
+        const auto second = model.index(1, Model::DATE).data(SortRole);
+        // As text, "1900" would sort before "900".
+        QVERIFY(first.toLongLong() < second.toLongLong());
+    }
+
+    void emptyDateHasNoValueAndSortsLast() {
         const auto personId = insertPerson();
         const EventRepository repo;
         QVERIFY(repo.insertEventWithRelation(u"Birth"_s, personId, u"Primary"_s).has_value());
+        insertEvent(personId, u"Primary"_s, 1900);
 
-        const Model model(personId);
-        const auto event = model.index(0, Model::DATE, model.index(0, 0));
-        QVERIFY(!event.data().isValid());
+        Model model(personId);
+        model.setGrouping(Grouping::None);
+        QCOMPARE(model.rowCount(), 2);
+        QVERIFY(!model.index(1, Model::DATE).data().isValid());
+        QVERIFY(
+            model.index(0, Model::DATE).data(SortRole).toLongLong() <
+            model.index(1, Model::DATE).data(SortRole).toLongLong()
+        );
     }
 
     void onlyEventsOfThisPerson() {
@@ -163,61 +208,213 @@ private Q_SLOTS:
         insertEvent(otherId, u"Primary"_s, 1910);
         insertEvent(otherId, u"Witness"_s, 1920);
 
-        const Model model(personId);
-        QCOMPARE(topLevelGroups(model), QStringList({u"Primary"_s}));
-        QCOMPARE(eventIdsInGroup(model, 0), QList<IntegerPrimaryKey>({own}));
+        Model model(personId);
+        model.setGrouping(Grouping::None);
+        QCOMPARE(eventIds(model), QList<IntegerPrimaryKey>({own}));
     }
 
-    void linkingWithNewRoleAddsGroup() {
+    void linkingAddsRow() {
         const auto personId = insertPerson();
-        insertEvent(personId, u"Primary"_s, 1900);
+        const auto first = insertEvent(personId, u"Primary"_s, 1900);
 
         Model model(personId);
+        model.setGrouping(Grouping::None);
         QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::QtTest);
-        QCOMPARE(topLevelGroups(model), QStringList({u"Primary"_s}));
 
         const EventRepository repo;
         const auto eventId = repo.insertEvent(u"Marriage"_s);
         QVERIFY(eventId.has_value());
         QVERIFY(repo.insertEventRelation(*eventId, personId, u"Witness"_s).has_value());
 
-        QCOMPARE(topLevelGroups(model), QStringList({u"Primary"_s, u"Witness"_s}));
-        QCOMPARE(eventIdsInGroup(model, 1), QList<IntegerPrimaryKey>({*eventId}));
+        QCOMPARE(eventIds(model), QList<IntegerPrimaryKey>({first, *eventId}));
     }
 
-    void unlinkingLastEventOfRoleRemovesGroup() {
-        const auto personId = insertPerson();
-        insertEvent(personId, u"Primary"_s, 1900);
-        const auto witnessEvent = insertEvent(personId, u"Witness"_s, 1910);
-
-        Model model(personId);
-        QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::QtTest);
-        QCOMPARE(topLevelGroups(model), QStringList({u"Primary"_s, u"Witness"_s}));
-
-        const EventRepository repo;
-        const auto* witness = eventAt(model, 1, 0);
-        QVERIFY(witness != nullptr);
-        QCOMPARE(witness->id, witnessEvent);
-        QVERIFY(repo.deleteEventRelation(witness->relationId));
-
-        QCOMPARE(topLevelGroups(model), QStringList({u"Primary"_s}));
-    }
-
-    void changingRoleMovesEventToOtherGroup() {
+    void unlinkingRemovesRow() {
         const auto personId = insertPerson();
         const auto primaryEvent = insertEvent(personId, u"Primary"_s, 1900);
-        const auto witnessEvent = insertEvent(personId, u"Witness"_s, 1910);
+        insertEvent(personId, u"Witness"_s, 1910);
+
+        Model model(personId);
+        model.setGrouping(Grouping::None);
+        QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::QtTest);
+
+        const auto* witness = model.itemAt(model.index(1, 0));
+        QVERIFY(witness != nullptr);
+        QVERIFY(EventRepository().deleteEventRelation(witness->relationId));
+
+        QCOMPARE(eventIds(model), QList<IntegerPrimaryKey>({primaryEvent}));
+    }
+
+    void changingRoleUpdatesRow() {
+        const auto personId = insertPerson();
+        insertEvent(personId, u"Witness"_s, 1900);
+
+        Model model(personId);
+        model.setGrouping(Grouping::None);
+        QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::QtTest);
+
+        const auto* witness = model.itemAt(model.index(0, 0));
+        QVERIFY(witness != nullptr);
+        QVERIFY(EventRepository().updateEventRelationRole(witness->relationId, u"Primary"_s));
+
+        QCOMPARE(model.index(0, Model::ROLE).data().toString(), EventRoles::toDisplayString(u"Primary"_s));
+    }
+
+    void groupedByTypeInOrderOfFirstAppearance() {
+        const auto personId = insertPerson();
+        const auto birth = insertTypedEvent(personId, u"Birth"_s, u"Primary"_s, 1900);
+        const auto marriage = insertTypedEvent(personId, u"Marriage"_s, u"Primary"_s, 1920);
+        const auto otherBirth = insertTypedEvent(personId, u"Birth"_s, u"Father"_s, 1925);
 
         Model model(personId);
         QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::QtTest);
+        model.setGrouping(Grouping::Type);
+        QCOMPARE(model.grouping(), Grouping::Type);
 
-        const EventRepository repo;
-        const auto* witness = eventAt(model, 1, 0);
+        QCOMPARE(model.rowCount(), 2);
+        const auto birthGroup = model.index(0, 0);
+        const auto marriageGroup = model.index(1, 0);
+        QVERIFY(model.itemAt(birthGroup) == nullptr);
+        QCOMPARE(birthGroup.data().toString(), EventTypes::toDisplayString(u"Birth"_s));
+        QCOMPARE(marriageGroup.data().toString(), EventTypes::toDisplayString(u"Marriage"_s));
+
+        QCOMPARE(model.rowCount(birthGroup), 2);
+        QCOMPARE(model.itemAt(model.index(0, 0, birthGroup))->id, birth);
+        QCOMPARE(model.itemAt(model.index(1, 0, birthGroup))->id, otherBirth);
+        QCOMPARE(model.itemAt(model.index(0, 0, marriageGroup))->id, marriage);
+    }
+
+    void ungroupingGivesFlatListAgain() {
+        const auto personId = insertPerson();
+        const auto birth = insertTypedEvent(personId, u"Birth"_s, u"Primary"_s, 1900);
+        const auto marriage = insertTypedEvent(personId, u"Marriage"_s, u"Primary"_s, 1920);
+
+        Model model(personId);
+        QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::QtTest);
+        model.setGrouping(Grouping::Type);
+        model.setGrouping(Grouping::None);
+
+        QCOMPARE(eventIds(model), QList<IntegerPrimaryKey>({birth, marriage}));
+    }
+
+    void groupingSurvivesReload() {
+        const auto personId = insertPerson();
+        insertTypedEvent(personId, u"Birth"_s, u"Primary"_s, 1900);
+
+        Model model(personId);
+        model.setGrouping(Grouping::Type);
+        insertTypedEvent(personId, u"Marriage"_s, u"Primary"_s, 1920);
+
+        QCOMPARE(model.rowCount(), 2);
+        QVERIFY(model.itemAt(model.index(1, 0)) == nullptr);
+    }
+
+    void hidingOtherRolesKeepsPrimaryAndPartner() {
+        const auto personId = insertPerson();
+        const auto primary = insertTypedEvent(personId, u"Birth"_s, u"Primary"_s, 1900);
+        const auto partner = insertTypedEvent(personId, u"Marriage"_s, u"Partner"_s, 1920);
+        insertTypedEvent(personId, u"Marriage"_s, u"Witness"_s, 1930);
+        insertTypedEvent(personId, u"Birth"_s, u"Father"_s, 1925);
+
+        Model model(personId);
+        model.setGrouping(Grouping::None);
+        QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::QtTest);
+        QVERIFY(model.isShowingOtherRoles());
+        QCOMPARE(model.rowCount(), 4);
+
+        model.setShowingOtherRoles(false);
+        QCOMPARE(eventIds(model), QList<IntegerPrimaryKey>({primary, partner}));
+
+        model.setShowingOtherRoles(true);
+        QCOMPARE(model.rowCount(), 4);
+    }
+
+    void hiddenRolesStayHiddenAfterReload() {
+        const auto personId = insertPerson();
+        const auto primary = insertTypedEvent(personId, u"Birth"_s, u"Primary"_s, 1900);
+
+        Model model(personId);
+        model.setGrouping(Grouping::None);
+        model.setShowingOtherRoles(false);
+        insertTypedEvent(personId, u"Marriage"_s, u"Witness"_s, 1930);
+
+        QCOMPARE(eventIds(model), QList<IntegerPrimaryKey>({primary}));
+    }
+
+    void filterAndGroupingCombine() {
+        const auto personId = insertPerson();
+        insertTypedEvent(personId, u"Birth"_s, u"Primary"_s, 1900);
+        insertTypedEvent(personId, u"Marriage"_s, u"Witness"_s, 1930);
+
+        Model model(personId);
+        model.setGrouping(Grouping::Type);
+        model.setShowingOtherRoles(false);
+
+        // The marriage group is gone with its only event.
+        QCOMPARE(model.rowCount(), 1);
+        QCOMPARE(model.index(0, 0).data().toString(), EventTypes::toDisplayString(u"Birth"_s));
+    }
+
+    void groupedByRoleByDefault() {
+        const auto personId = insertPerson();
+        const auto witness = insertTypedEvent(personId, u"Marriage"_s, u"Witness"_s, 1890);
+        const auto birth = insertTypedEvent(personId, u"Birth"_s, u"Primary"_s, 1900);
+        const auto otherWitness = insertTypedEvent(personId, u"Marriage"_s, u"Witness"_s, 1930);
+
+        Model model(personId);
+        QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::QtTest);
+        QCOMPARE(model.grouping(), Grouping::Role);
+
+        // Groups in the order of their first event, named with the translated role.
+        QCOMPARE(model.rowCount(), 2);
+        const auto witnessGroup = model.index(0, 0);
+        const auto primaryGroup = model.index(1, 0);
+        QVERIFY(model.itemAt(witnessGroup) == nullptr);
+        QCOMPARE(witnessGroup.data().toString(), EventRoles::toDisplayString(u"Witness"_s));
+        QCOMPARE(primaryGroup.data().toString(), EventRoles::toDisplayString(u"Primary"_s));
+
+        QCOMPARE(model.rowCount(witnessGroup), 2);
+        QCOMPARE(model.itemAt(model.index(0, 0, witnessGroup))->id, witness);
+        QCOMPARE(model.itemAt(model.index(1, 0, witnessGroup))->id, otherWitness);
+        QCOMPARE(model.itemAt(model.index(0, 0, primaryGroup))->id, birth);
+    }
+
+    void changingRoleMovesEventToOtherRoleGroup() {
+        const auto personId = insertPerson();
+        insertTypedEvent(personId, u"Birth"_s, u"Primary"_s, 1900);
+        insertTypedEvent(personId, u"Marriage"_s, u"Witness"_s, 1930);
+
+        Model model(personId);
+        QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::QtTest);
+        QCOMPARE(model.rowCount(), 2);
+
+        const auto* witness = model.itemAt(model.index(0, 0, model.index(1, 0)));
         QVERIFY(witness != nullptr);
-        QVERIFY(repo.updateEventRelationRole(witness->relationId, u"Primary"_s));
+        QVERIFY(EventRepository().updateEventRelationRole(witness->relationId, u"Primary"_s));
 
-        QCOMPARE(topLevelGroups(model), QStringList({u"Primary"_s}));
-        QCOMPARE(eventIdsInGroup(model, 0), QList<IntegerPrimaryKey>({primaryEvent, witnessEvent}));
+        QCOMPARE(model.rowCount(), 1);
+        QCOMPARE(model.rowCount(model.index(0, 0)), 2);
+    }
+
+    void switchingBetweenGroupings() {
+        const auto personId = insertPerson();
+        insertTypedEvent(personId, u"Birth"_s, u"Primary"_s, 1900);
+        insertTypedEvent(personId, u"Birth"_s, u"Father"_s, 1925);
+
+        Model model(personId);
+        QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::QtTest);
+        QCOMPARE(model.rowCount(), 2);
+
+        model.setGrouping(Grouping::Type);
+        QCOMPARE(model.rowCount(), 1);
+
+        model.setGrouping(Grouping::None);
+        QCOMPARE(model.rowCount(), 2);
+        QVERIFY(model.itemAt(model.index(0, 0)) != nullptr);
+
+        model.setGrouping(Grouping::Role);
+        QCOMPARE(model.rowCount(), 2);
+        QVERIFY(model.itemAt(model.index(0, 0)) == nullptr);
     }
 };
 

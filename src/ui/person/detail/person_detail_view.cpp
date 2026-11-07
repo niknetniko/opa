@@ -12,8 +12,10 @@
 #include "database/person/person_sex.h"
 #include "database/schema.h"
 #include "person_event_tab.h"
+#include "person_event_tab_model.h"
 #include "person_family_tab.h"
 #include "person_name_tab.h"
+#include "person_name_tab_model.h"
 #include "ui/event/life_event_formatter.h"
 #include "ui_person_detail_view.h"
 #include "widgets/formatted_identifier_delegate.h"
@@ -21,44 +23,38 @@
 #include <KLocalizedString>
 
 
-PersonDetailView::PersonDetailView(const IntegerPrimaryKey id, QWidget* parent) : QFrame(parent), id(id) {
-    this->ui = new Ui::PersonDetailView();
+PersonDetailView::PersonDetailView(const IntegerPrimaryKey id, QWidget* parent) :
+    QFrame(parent),
+    ui(std::make_unique<Ui::PersonDetailView>()),
+    id(id) {
     ui->setupUi(this);
 
-    // Load person data from repository.
-    const PersonRepository repo;
-    this->personData = repo.findDisplayById(id);
+    reloadName();
+    populateDates();
 
-    this->populateName();
-    this->populateDates();
-
-    // Create a tab for family.
-    auto* familyTab = new PersonFamilyTab(id, ui->tabWidget);
-    ui->tabWidget->addTab(familyTab, i18n("Relationships"));
-
-    // Create tab for events
     auto* eventTab = new PersonEventTab(id, ui->tabWidget);
-    ui->tabWidget->addTab(eventTab, i18n("Events"));
+    ui->tabWidget->addTab(eventTab, QString());
+    showCountInTabTitle(eventTab, eventTab->model(), [eventTab] {
+        // Not the row count: when grouped, the top-level rows are the groups.
+        return i18nc("@title:tab", "Events (%1)", eventTab->model()->getItems().size());
+    });
 
-    // Create tab for names
+    auto* familyTab = new PersonFamilyTab(id, ui->tabWidget);
+    ui->tabWidget->addTab(familyTab, i18nc("@title:tab", "Relationships"));
+
     auto* nameTab = new PersonNameTab(id, ui->tabWidget);
-    ui->tabWidget->addTab(nameTab, i18n("Names"));
+    ui->tabWidget->addTab(nameTab, QString());
+    showCountInTabTitle(nameTab, nameTab->model(), [nameTab] {
+        return i18nc("@title:tab", "Names (%1)", nameTab->model()->rowCount());
+    });
 
-    // Listen for person/name changes to refresh display.
-    connectToTable<Schema::People>(this, [this](std::optional<IntegerPrimaryKey> changedId) {
+    connectToTable<Schema::People>(this, [this](const std::optional<IntegerPrimaryKey> changedId) {
         if (!changedId || changedId == this->id) {
-            const PersonRepository r;
-            this->personData = r.findDisplayById(this->id);
-            populateName();
+            reloadName();
         }
     });
-    connectToTable<Schema::Names>(this, [this](std::optional<IntegerPrimaryKey> changedId) {
-        if (!changedId || changedId == this->id) {
-            const PersonRepository r;
-            this->personData = r.findDisplayById(this->id);
-            populateName();
-        }
-    });
+    // The notifications carry the ID of the name, not of the person, so this cannot filter on the person.
+    connectToTable<Schema::Names>(this, [this] { reloadName(); });
     connectToTable<Schema::Events>(this, [this] { populateDates(); });
     connectToTable<Schema::EventRelations>(this, [this] { populateDates(); });
 }
@@ -81,23 +77,24 @@ IntegerPrimaryKey PersonDetailView::getId() const {
     return id;
 }
 
-PersonDetailView::~PersonDetailView() {
-    delete ui;
+PersonDetailView::~PersonDetailView() = default;
+
+void PersonDetailView::reloadName() {
+    personData = PersonRepository().findDisplayById(id);
+    populateName();
 }
 
 void PersonDetailView::populateName() {
-    const auto personId = format_id(FormattedIdentifierDelegate::PERSON, id);
-    ui->id->setText(personId);
-    ui->displayName->setText(this->getDisplayName());
-
     QString sex;
     if (personData.has_value()) {
         sex = personData->sex;
     }
-    const auto sexSymbol = Sex::toIcon(sex);
-    const auto sexDescription = Sex::toDisplayString(sex);
-    ui->sexIcon->setText(sexSymbol);
-    ui->sexIcon->setToolTip(sexDescription);
+    ui->titleWidget->setText(i18nc(
+        "@title person header, %1 is the name with the ID, %2 the sex symbol",
+        "%1 %2",
+        getDisplayName(),
+        Sex::toIcon(sex)
+    ));
 
     Q_EMIT this->nameChanged(id);
 }
@@ -108,20 +105,27 @@ void PersonDetailView::populateDates() const {
     const auto birthEvent = repo.findPrimaryBirthEventForPerson(id);
     const auto deathEvent = repo.findPrimaryDeathEventForPerson(id);
 
-    auto* layout = ui->formLayout;
-
-    const auto birthInformation = constructBirthInformation(birthEvent);
-    const auto deathInformation = constructDeathInformation(birthEvent, deathEvent);
-
-    layout->setRowVisible(1, birthInformation.has_value());
-    if (birthInformation) {
-        ui->birthLabel->setText(birthInformation->symbol);
-        ui->birth->setText(birthInformation->date);
+    QStringList parts;
+    for (const auto& information:
+         {constructBirthInformation(birthEvent), constructDeathInformation(birthEvent, deathEvent)}) {
+        if (information) {
+            parts.append(
+                i18nc("@info symbol and date of birth or death", "%1 %2", information->symbol, information->date)
+            );
+        }
     }
 
-    layout->setRowVisible(2, deathInformation.has_value());
-    if (deathInformation) {
-        ui->deathLabel->setText(deathInformation->symbol);
-        ui->death->setText(deathInformation->date);
-    }
+    ui->titleWidget->setComment(parts.join(i18nc("@info separator between birth and death", " · ")));
+}
+
+void PersonDetailView::showCountInTabTitle(
+    QWidget* tab,
+    const QAbstractItemModel* model,
+    const std::function<QString()>& title
+) const {
+    const auto update = [this, tab, title] { ui->tabWidget->setTabText(ui->tabWidget->indexOf(tab), title()); };
+    connect(model, &QAbstractItemModel::modelReset, this, update);
+    connect(model, &QAbstractItemModel::rowsInserted, this, update);
+    connect(model, &QAbstractItemModel::rowsRemoved, this, update);
+    update();
 }

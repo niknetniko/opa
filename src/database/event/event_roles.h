@@ -109,4 +109,8 @@ const auto toDisplayString = [](const QString& databaseValue) -> QString {
 };
 
 QList<Values> parentRoles();
+
+QList<Values> ownRoles();
+
+bool isOwnRole(const QString& databaseValue);
 }

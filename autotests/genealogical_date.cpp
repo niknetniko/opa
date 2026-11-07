@@ -10,6 +10,7 @@
 #include <QJsonObject>
 #include <QRegularExpression>
 #include <QTest>
+#include <functional>
 
 using namespace Qt::Literals::StringLiterals;
 
@@ -66,6 +67,15 @@ GenealogicalDate date(
 
 GenealogicalDate single(const DatePoint& point) {
     return date(GenealogicalDate::MOMENT, point, point);
+}
+
+/**
+ * The stored format of a date, with something changed in its JSON.
+ */
+QString changed(const GenealogicalDate& date, const std::function<void(QJsonObject&)>& change) {
+    auto object = QJsonDocument::fromJson(date.toDatabaseFormat().toUtf8()).object();
+    change(object);
+    return QString::fromUtf8(QJsonDocument(object).toJson(QJsonDocument::Compact));
 }
 
 const NewYear ladyDay {.month = 3, .day = 25};
@@ -362,66 +372,86 @@ private Q_SLOTS:
         QVERIFY(!object.contains(u"end"_s));
     }
 
-    void fromDatabaseDefaults() {
-        // A missing type is a moment, a missing quality is exact.
-        const auto read = GenealogicalDate::fromDatabase(
-            uR"({"start": {"calendar": "GREGORIAN", "year": 1850}, "end": {"calendar": "GREGORIAN", "year": 1850}})"_s
-        );
-        QCOMPARE(read, single(gregorian(1850)));
+    void databaseFormatHasBounds() {
+        const auto range = date(GenealogicalDate::RANGE, gregorian(1850), gregorian(1855));
+        const auto object = QJsonDocument::fromJson(range.toDatabaseFormat().toUtf8()).object();
 
-        const auto unknown = GenealogicalDate::fromDatabase(
-            uR"({"type": "SOMETIMES", "start": {"calendar": "GREGORIAN", "year": 1850, "quality": "MAYBE"}})"_s
-        );
-        QCOMPARE(unknown, date(GenealogicalDate::MOMENT, gregorian(1850), {}));
+        QCOMPARE(object[u"earliest"_s].toInteger(), QDate(1850, 1, 1).toJulianDay());
+        QCOMPARE(object[u"latest"_s].toInteger(), QDate(1855, 12, 31).toJulianDay());
+
+        const auto before = date(GenealogicalDate::RANGE, {}, gregorian(1850));
+        const auto beforeObject = QJsonDocument::fromJson(before.toDatabaseFormat().toUtf8()).object();
+        QVERIFY(!beforeObject.contains(u"earliest"_s));
+        QVERIFY(beforeObject.contains(u"latest"_s));
+    }
+
+    void fromDatabaseTrustsStoredBounds() {
+        // The bounds are not calculated again, so SQL and C++ always use the same days.
+        const auto stored = changed(single(gregorian(1850)), [](QJsonObject& object) {
+            object[u"earliest"_s] = QDate(1849, 6, 1).toJulianDay();
+        });
+
+        QCOMPARE(GenealogicalDate::fromDatabase(stored).earliest(), std::optional(QDate(1849, 6, 1)));
     }
 
     void fromDatabaseUnreadable_data() {
         QTest::addColumn<QString>("stored");
         QTest::addColumn<GenealogicalDate>("expected");
-        QTest::addColumn<bool>("warns");
 
+        // Valid stored dates with one thing changed. With text, the text is kept; without, nothing is.
+        const auto valid = date(GenealogicalDate::MOMENT, gregorian(1850), gregorian(1850), u"Pasen 1850"_s);
+        const auto range = date(GenealogicalDate::RANGE, gregorian(1850), gregorian(1855), u"Pasen 1850"_s);
         const auto pasen = date(GenealogicalDate::MOMENT, {}, {}, u"Pasen 1850"_s);
+        const auto start = [](const QString& field, const QJsonValue& value) {
+            return [field, value](QJsonObject& object) {
+                auto point = object[u"start"_s].toObject();
+                if (value.isUndefined()) {
+                    point.remove(field);
+                } else {
+                    point[field] = value;
+                }
+                object[u"start"_s] = point;
+            };
+        };
+        const auto removed = [](const QString& key) { return [key](QJsonObject& object) { object.remove(key); }; };
 
-        QTest::newRow("broken JSON") << u"{"_s << GenealogicalDate() << false;
-        QTest::newRow("not an object") << u"[1850]"_s << GenealogicalDate() << false;
-        QTest::newRow("missing year, with text")
-            << uR"({"text": "Pasen 1850", "start": {"calendar": "GREGORIAN"}})"_s << pasen << true;
+        QTest::newRow("broken JSON") << u"{"_s << GenealogicalDate();
+        QTest::newRow("not an object") << u"[1850]"_s << GenealogicalDate();
+        QTest::newRow("missing type") << changed(valid, removed(u"type"_s)) << pasen;
+        QTest::newRow("unknown type") << changed(valid, [](QJsonObject& o) { o[u"type"_s] = u"SOMETIMES"_s; }) << pasen;
+        QTest::newRow("missing year, with text") << changed(valid, start(u"year"_s, QJsonValue::Undefined)) << pasen;
         QTest::newRow("missing year, without text")
-            << uR"({"start": {"calendar": "GREGORIAN"}})"_s << GenealogicalDate() << true;
-        QTest::newRow("year as text") << uR"({"start": {"calendar": "GREGORIAN", "year": "1850"}})"_s
-                                      << GenealogicalDate() << true;
-        QTest::newRow("unknown calendar")
-            << uR"({"text": "Pasen 1850", "start": {"calendar": "MAYAN", "year": 1850}})"_s << pasen << true;
-        QTest::newRow("missing calendar") << uR"({"text": "Pasen 1850", "start": {"year": 1850}})"_s << pasen << true;
-        QTest::newRow(
-            "30 February"
-        ) << uR"({"text": "Pasen 1850", "start": {"calendar": "GREGORIAN", "year": 1850, "month": 2, "day": 30}})"_s
-          << pasen << true;
-        QTest::newRow(
-            "invalid time"
-        ) << uR"({"text": "Pasen 1850", "start": {"calendar": "GREGORIAN", "year": 1850, "month": 2, "day": 3, "time": "25:00"}})"_s
-          << pasen << true;
+            << changed(single(gregorian(1850)), start(u"year"_s, QJsonValue::Undefined)) << GenealogicalDate();
+        QTest::newRow("year as text") << changed(valid, start(u"year"_s, u"1850"_s)) << pasen;
+        QTest::newRow("unknown calendar") << changed(valid, start(u"calendar"_s, u"MAYAN"_s)) << pasen;
+        QTest::newRow("missing calendar") << changed(valid, start(u"calendar"_s, QJsonValue::Undefined)) << pasen;
+        QTest::newRow("unknown quality") << changed(valid, start(u"quality"_s, u"MAYBE"_s)) << pasen;
+        QTest::newRow("missing quality") << changed(valid, start(u"quality"_s, QJsonValue::Undefined)) << pasen;
+        QTest::newRow("30 February") << changed(valid, [&start](QJsonObject& o) {
+            start(u"month"_s, 2)(o);
+            start(u"day"_s, 30)(o);
+        }) << pasen;
+        QTest::newRow("invalid time") << changed(valid, start(u"time"_s, u"25:00"_s)) << pasen;
         QTest::newRow("new year without day")
-            << uR"({"text": "Pasen 1850", "start": {"calendar": "JULIAN", "year": 1700, "newYear": {"month": 3}}})"_s
-            << pasen << true;
-        QTest::newRow(
-            "ends before it starts"
-        ) << uR"({"text": "Pasen 1850", "start": {"calendar": "GREGORIAN", "year": 1851}, "end": {"calendar": "GREGORIAN", "year": 1850}})"_s
-          << pasen << true;
-        QTest::newRow(
-            "valid start, invalid end"
-        ) << uR"({"text": "Pasen 1850", "start": {"calendar": "GREGORIAN", "year": 1850}, "end": {"calendar": "GREGORIAN", "year": 0}})"_s
-          << pasen << true;
+            << changed(valid, start(u"newYear"_s, QJsonObject {{u"month"_s, 3}})) << pasen;
+        QTest::newRow("valid start, invalid end") << changed(valid, [](QJsonObject& o) {
+            auto end = o[u"end"_s].toObject();
+            end[u"year"_s] = 0;
+            o[u"end"_s] = end;
+        }) << pasen;
+        QTest::newRow("missing earliest") << changed(range, removed(u"earliest"_s)) << pasen;
+        QTest::newRow("latest without end") << changed(range, removed(u"end"_s)) << pasen;
+        QTest::newRow("earliest as text")
+            << changed(range, [](QJsonObject& o) { o[u"earliest"_s] = u"soon"_s; }) << pasen;
+        QTest::newRow("ends before it starts")
+            << changed(range, [](QJsonObject& o) { o[u"earliest"_s] = o[u"latest"_s].toInteger() + 1; }) << pasen;
     }
 
     void fromDatabaseUnreadable() {
         QFETCH(QString, stored);
         QFETCH(GenealogicalDate, expected);
-        QFETCH(bool, warns);
 
-        if (warns) {
-            QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"^Cannot read stored date"_s));
-        }
+        QTest::ignoreMessage(QtCriticalMsg, QRegularExpression(u"^Cannot read stored date"_s));
         QCOMPARE(GenealogicalDate::fromDatabase(stored), expected);
     }
 };
