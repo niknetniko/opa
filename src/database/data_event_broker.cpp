@@ -25,7 +25,7 @@ BatchGuard DataEventBroker::batchNotifications() {
     return BatchGuard(*this);
 }
 
-void DataEventBroker::enqueueNotification(const QString& table, std::optional<IntegerPrimaryKey> id) const {
+void DataEventBroker::enqueueNotification(const QString& table, const std::optional<IntegerPrimaryKey> id) const {
     const auto it = std::ranges::find_if(pendingNotifications, [&](const PendingNotification& n) {
         return n.table == table && n.id == id;
     });
