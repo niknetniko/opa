@@ -7,6 +7,7 @@
 
 #include "database/query_utils.h"
 #include "database/schema.h"
+#include "dates/genealogical_date.h"
 
 #include <QSqlQuery>
 #include <QString>
@@ -57,8 +58,9 @@ struct PersonEventEntity {
     IntegerPrimaryKey relationId = -1;
     QString role;
     QString type;
-    QString date;
+    GenealogicalDate date;
     QString name;
+    QString place;
 
     static PersonEventEntity fromSql(const QSqlQuery& query) {
         return {
@@ -66,8 +68,9 @@ struct PersonEventEntity {
             .relationId = query.value(u"relation_id").toLongLong(),
             .role = query.value(u"role").toString(),
             .type = query.value(u"type").toString(),
-            .date = query.value(u"date").toString(),
+            .date = GenealogicalDate::fromDatabase(query.value(u"date").toString()),
             .name = query.value(u"name").toString(),
+            .place = query.value(u"place").toString(),
         };
     }
 };

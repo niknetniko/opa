@@ -26,7 +26,6 @@ SELECT e.type            AS event_type,
        NULL              AS partner_id,
        e.id              AS event_id,
        e.date            AS event_date,
-       e.date_sort       AS event_date_sort,
        e.family_id       AS family_id,
        CASE
            WHEN e.type = 'Birth' AND EXISTS (
@@ -53,8 +52,9 @@ WHERE e.family_id IN (SELECT family_id FROM my_families)
       OR (e.type = 'Marriage' AND er.role IN ('Primary', 'Partner') AND er.person_id != :id)
   )
   AND (names.sort = (SELECT MIN(n2.sort) FROM names AS n2 WHERE n2.person_id = er.person_id) OR names.sort IS NULL)
-ORDER BY event_type, event_date_sort ASC NULLS LAST;
-)-");
+ORDER BY event_type, %1;
+)-")
+                                           .arg(QueryHelper::dateOrderBy(u"e.date"_s));
 
 static const auto ANCESTORS_SQL = QStringLiteral(R"-(
 WITH RECURSIVE
@@ -142,7 +142,6 @@ SELECT f.id                                           AS family_id,
        e.id                                           AS event_id,
        e.type                                         AS event_type,
        e.date                                         AS event_date,
-       e.date_sort                                    AS event_date_sort,
        er.person_id                                   AS person_id,
        er.role                                        AS role,
        n.titles                                       AS titles,
@@ -159,8 +158,9 @@ WHERE ((e.type = 'Birth' AND er.role = 'Primary')
   AND (n.sort = (SELECT MIN(n2.sort) FROM names n2 WHERE n2.person_id = er.person_id) OR n.sort IS NULL)
 ORDER BY f.id,
          CASE WHEN e.type = 'Marriage' THEN 0 ELSE 1 END,
-         e.date_sort ASC NULLS LAST
-)-");
+         %1
+)-")
+                                              .arg(QueryHelper::dateOrderBy(u"e.date"_s));
 
 static const auto PARENTS_SQL = QStringLiteral(R"-(
 SELECT parent_relation.person_id,

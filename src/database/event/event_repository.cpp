@@ -20,8 +20,8 @@ std::optional<EventEntity> EventRepository::findEventById(IntegerPrimaryKey id) 
 }
 
 QList<EventDisplayEntity> EventRepository::findAllEvents() const {
-    // language=sqlite
-    const auto sql = u"SELECT id, type, date, name FROM events ORDER BY date_sort NULLS LAST"_s;
+    const auto sql =
+        u"SELECT id, type, date, name FROM events ORDER BY %1, id"_s.arg(QueryHelper::dateOrderBy(u"date"_s));
     return fetchAll<EventDisplayEntity>(sql);
 }
 
@@ -45,12 +45,10 @@ bool EventRepository::updateEvent(
 ) const {
     // language=sqlite
     const auto sql =
-        u"UPDATE events SET type = :type, date = :date, date_sort = :date_sort, name = :name, note = :note, location_id = :location_id WHERE id = :id"_s;
-    const auto sortKey = GenealogicalDate::fromDatabase(date).sortKey();
+        u"UPDATE events SET type = :type, date = :date, name = :name, note = :note, location_id = :location_id WHERE id = :id"_s;
     const QVariantMap bindings = {
         {u":type"_s, type},
         {u":date"_s, date},
-        {u":date_sort"_s, sortKey.has_value() ? QVariant(*sortKey) : QVariant {}},
         {u":name"_s, name},
         {u":note"_s, note},
         {u":location_id"_s, locationId.has_value() ? QVariant(*locationId) : QVariant {}},
@@ -119,12 +117,12 @@ bool EventRepository::updateEventRelationRole(IntegerPrimaryKey relationId, cons
 }
 
 QList<PersonEventEntity> EventRepository::findEventsForPerson(IntegerPrimaryKey personId) const {
-    // language=sqlite
-    const auto sql =
-        u"SELECT events.id, erel.id AS relation_id, erel.role, events.type, events.date, events.name FROM events "
-        u"JOIN event_relations AS erel ON events.id = erel.event_id "
-        u"WHERE erel.person_id = :person_id "
-        u"ORDER BY events.date_sort NULLS LAST, erel.id"_s;
+    const auto sql = u"SELECT events.id, erel.id AS relation_id, erel.role, events.type, events.date, events.name, "
+                     u"locations.name AS place FROM events "
+                     u"JOIN event_relations AS erel ON events.id = erel.event_id "
+                     u"LEFT JOIN locations ON events.location_id = locations.id "
+                     u"WHERE erel.person_id = :person_id "
+                     u"ORDER BY %1, erel.id"_s.arg(QueryHelper::dateOrderBy(u"events.date"_s));
     return fetchAll<PersonEventEntity>(sql, {{u":person_id"_s, personId}});
 }
 
@@ -254,14 +252,17 @@ std::optional<PersonEventEntity> EventRepository::findPrimaryEventForPerson(
     const QList<EventTypes::Values>& types,
     const Qt::SortOrder sort
 ) const {
-    const auto sql = u"SELECT events.id, erel.id AS relation_id, erel.role, events.type, events.date, events.name "
-                     u"FROM events "
+    const auto sql = u"SELECT events.id, erel.id AS relation_id, erel.role, events.type, events.date, events.name, "
+                     u"locations.name AS place FROM events "
                      u"JOIN event_relations AS erel ON events.id = erel.event_id "
+                     u"LEFT JOIN locations ON events.location_id = locations.id "
                      u"JOIN json_each(:types) AS preferred ON preferred.value = events.type "
-                     u"WHERE erel.person_id = :person_id "
-                     u"AND erel.role = 'Primary' "
-                     u"ORDER BY events.date_sort IS NULL, preferred.key, events.date_sort %1, erel.id "
-                     u"LIMIT 1"_s.arg(sort == Qt::AscendingOrder ? u"ASC"_s : u"DESC"_s);
+                     u"WHERE erel.person_id = :person_id AND erel.role = 'Primary' "
+                     u"ORDER BY %1 IS NULL, preferred.key, %2, erel.id "
+                     u"LIMIT 1"_s.arg(
+                         QueryHelper::dateSortFragment(u"events.date"_s),
+                         QueryHelper::dateOrderBy(u"events.date"_s, sort)
+                     );
 
     return fetchOne<PersonEventEntity>(
         sql,
