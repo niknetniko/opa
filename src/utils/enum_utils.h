@@ -65,9 +65,13 @@ E enumFromString(const QString& value) {
  */
 template<typename E>
 QString genericToDisplayString(const QString& databaseValue, QHash<E, KLazyLocalizedString> mapping) {
-    E result = enumFromString<E>(databaseValue);
+    // Empty values (NULL in the database) and values typed by the user are not one of the known values.
+    if (!isValidEnum<E>(databaseValue)) {
+        return databaseValue;
+    }
+    const auto result = enumFromString<E>(databaseValue);
     Q_ASSERT(mapping.contains(result));
-    return mapping[result].toString();
+    return mapping.value(result).toString();
 }
 
 template<typename E>
