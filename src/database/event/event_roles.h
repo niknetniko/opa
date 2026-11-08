@@ -110,6 +110,13 @@ const auto toDisplayString = [](const QString& databaseValue) -> QString {
 
 QList<Values> parentRoles();
 
+/**
+ * The parent roles that make someone a partner in the family of the event.
+ * Unlike parentRoles(), a surrogate mother or a genetic donor is not part of the family.
+ * Must match the `family_members` view in schema.sql.
+ */
+QList<Values> familyParentRoles();
+
 QList<Values> ownRoles();
 
 bool isOwnRole(const QString& databaseValue);

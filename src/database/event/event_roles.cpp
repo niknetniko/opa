@@ -26,3 +26,14 @@ QList<EventRoles::Values> EventRoles::parentRoles() {
         Values::RecognizedParent,
     };
 }
+
+QList<EventRoles::Values> EventRoles::familyParentRoles() {
+    return {
+        Values::Mother,
+        Values::Father,
+        Values::AdoptiveParent,
+        Values::Stepparent,
+        Values::FosterParent,
+        Values::RecognizedParent,
+    };
+}

@@ -6,6 +6,8 @@
 #include "family_repository.h"
 
 #include "database/data_event_broker.h"
+#include "database/event/event_types.h"
+#include "utils/enum_utils.h"
 
 #include <QSqlQuery>
 
@@ -55,6 +57,96 @@ WHERE e.family_id IN (SELECT family_id FROM my_families)
 ORDER BY event_type, %1;
 )-")
                                            .arg(QueryHelper::dateOrderBy(u"e.date"_s));
+
+static const auto FAMILIES_OF_PERSON_SQL = QStringLiteral(R"-(
+WITH mine AS (
+    SELECT family_id, position AS person_position
+    FROM family_members
+    WHERE person_id = :person
+),
+members AS (
+    SELECT fm.family_id, fm.person_id, fm.position, mine.person_position
+    FROM family_members AS fm
+    JOIN mine USING (family_id)
+),
+primary_names AS (
+    SELECT n.person_id, n.titles, n.given_names, n.prefix, n.surname
+    FROM names AS n
+    WHERE n.sort = (SELECT MIN(n2.sort) FROM names AS n2 WHERE n2.person_id = n.person_id)
+),
+births AS (
+    SELECT p.person_id,
+           (SELECT e.id
+            FROM events AS e
+            JOIN event_relations AS er ON er.event_id = e.id
+            JOIN json_each(:birth_types) AS t ON t.value = e.type
+            WHERE er.person_id = p.person_id AND er.role = 'Primary'
+            ORDER BY t.key, %1, e.id
+            LIMIT 1) AS event_id
+    FROM (SELECT DISTINCT person_id FROM members) AS p
+),
+deaths AS (
+    SELECT p.person_id,
+           (SELECT e.id
+            FROM events AS e
+            JOIN event_relations AS er ON er.event_id = e.id
+            JOIN json_each(:death_types) AS t ON t.value = e.type
+            WHERE er.person_id = p.person_id AND er.role = 'Primary'
+            ORDER BY t.key, %1, e.id
+            LIMIT 1) AS event_id
+    FROM (SELECT DISTINCT person_id FROM members) AS p
+),
+relationships AS (
+    SELECT f.family_id,
+           (SELECT e.id
+            FROM events AS e
+            JOIN json_each(:relationship_types) AS t ON t.value = e.type
+            WHERE e.family_id = f.family_id
+            ORDER BY t.key, %1, e.id
+            LIMIT 1) AS event_id
+    FROM (SELECT DISTINCT family_id FROM mine) AS f
+)
+SELECT m.family_id,
+       m.person_id,
+       m.position,
+       m.person_position,
+       p.sex,
+       n.titles,
+       n.given_names,
+       n.prefix,
+       n.surname,
+       be.date  AS born_date,
+       bl.name  AS born_place,
+       de.date  AS died_date,
+       dl.name  AS died_place,
+       re.id    AS relationship_event_id,
+       re.type  AS relationship_type,
+       re.date  AS relationship_date,
+       rl.name  AS relationship_place
+FROM members AS m
+JOIN people AS p ON p.id = m.person_id
+LEFT JOIN primary_names AS n ON n.person_id = m.person_id
+LEFT JOIN births AS b ON b.person_id = m.person_id
+LEFT JOIN events AS be ON be.id = b.event_id
+LEFT JOIN locations AS bl ON bl.id = be.location_id
+LEFT JOIN deaths AS d ON d.person_id = m.person_id
+LEFT JOIN events AS de ON de.id = d.event_id
+LEFT JOIN locations AS dl ON dl.id = de.location_id
+LEFT JOIN relationships AS r ON r.family_id = m.family_id
+LEFT JOIN events AS re ON re.id = r.event_id
+LEFT JOIN locations AS rl ON rl.id = re.location_id
+ORDER BY m.person_position = 'Partner',
+         %2,
+         m.family_id,
+         m.position = 'Child',
+         %3,
+         m.person_id;
+)-")
+                                               .arg(
+                                                   QueryHelper::dateOrderBy(u"e.date"_s),
+                                                   QueryHelper::dateOrderBy(u"re.date"_s),
+                                                   QueryHelper::dateOrderBy(u"be.date"_s)
+                                               );
 
 static const auto ANCESTORS_SQL = QStringLiteral(R"-(
 WITH RECURSIVE
@@ -181,6 +273,18 @@ ORDER BY parent_relation.person_id;
 
 QList<FamilyMemberEntity> FamilyRepository::findFamilyMembersForPerson(IntegerPrimaryKey personId) const {
     return fetchAll<FamilyMemberEntity>(FAMILY_MEMBERS_SQL, {{u":id"_s, personId}});
+}
+
+QList<PersonFamilyMemberEntity> FamilyRepository::findFamiliesOfPerson(const IntegerPrimaryKey personId) const {
+    return fetchAll<PersonFamilyMemberEntity>(
+        FAMILIES_OF_PERSON_SQL,
+        {
+            {u":person"_s, personId},
+            {u":birth_types"_s, enumsToJsonString(EventTypes::birthEventsInOrder())},
+            {u":death_types"_s, enumsToJsonString(EventTypes::deathEventsInOrder())},
+            {u":relationship_types"_s, enumsToJsonString(EventTypes::relationshipEventsInOrder())},
+        }
+    );
 }
 
 QList<FamilyOverviewRow> FamilyRepository::findAllFamiliesOverview() const {

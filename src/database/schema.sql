@@ -161,3 +161,38 @@ CREATE TABLE location_media (
   media_id INTEGER NOT NULL REFERENCES media (id) ON DELETE CASCADE,
   PRIMARY KEY (location_id, media_id)
 );
+
+CREATE INDEX events_family_id ON events (family_id);
+
+CREATE VIEW family_members AS
+SELECT DISTINCT
+  family_id,
+  person_id,
+  position
+FROM
+  (
+    SELECT
+      e.family_id,
+      er.person_id,
+      CASE
+        WHEN er.role IN (
+          'Father',
+          'Mother',
+          'AdoptiveParent',
+          'Stepparent',
+          'FosterParent',
+          'RecognizedParent'
+        ) THEN 'Partner'
+        WHEN er.role IN ('Primary', 'Partner')
+        AND e.type IN ('Marriage', 'Divorce') THEN 'Partner'
+        WHEN er.role = 'Primary'
+        AND e.type IN ('Birth', 'Baptism') THEN 'Child'
+      END AS position
+    FROM
+      events AS e
+      JOIN event_relations AS er ON er.event_id = e.id
+    WHERE
+      e.family_id IS NOT NULL
+  )
+WHERE
+  position IS NOT NULL;

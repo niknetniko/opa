@@ -38,6 +38,13 @@ const auto toDisplayString = [](const QString& databaseValue) -> QString {
 QList<Values> relationshipStartingEvents();
 
 /**
+ * The event types of a relationship between partners, in the order they should be considered.
+ * Their primary and partner are the partners of the family of the event.
+ * Must match the `family_members` view in schema.sql.
+ */
+QList<Values> relationshipEventsInOrder();
+
+/**
  * Get the "birth" events type in the order they should be considered.
  * For example, if there is no birth event, a baptism event may be considered.
  */

@@ -9,6 +9,10 @@ QList<EventTypes::Values> EventTypes::relationshipStartingEvents() {
     return {Values::Marriage};
 }
 
+QList<EventTypes::Values> EventTypes::relationshipEventsInOrder() {
+    return {Values::Marriage, Values::Divorce};
+}
+
 QList<EventTypes::Values> EventTypes::birthEventsInOrder() {
     return {Values::Birth, Values::Baptism};
 }
