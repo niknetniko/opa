@@ -8,9 +8,9 @@ ecm_add_tests(
   genealogical_calendar_test.cpp
   date_point_test.cpp
   model_utils_find_source_model_of_type.cpp
-  person_family_tab_members_model_test.cpp
+  person_family_pane_test.cpp
+  date_formatter_test.cpp
   family_tree_window_ancestor_model_test.cpp
-  person_family_tab_parents_model_test.cpp
   person_repository_test.cpp
   name_repository_test.cpp
   event_repository_test.cpp

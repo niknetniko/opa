@@ -58,6 +58,11 @@ Q_SIGNALS:
      */
     void activeGuiClientChanged(KXMLGUIClient* client);
 
+    /**
+     * A relative of the person was activated in the family pane, to be opened.
+     */
+    void personActivated(IntegerPrimaryKey personId);
+
 private:
     /**
      * Keep the title of a tab up to date when the rows in its model change.

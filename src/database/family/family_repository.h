@@ -13,8 +13,6 @@
 
 class FamilyRepository : public BaseRepository {
 public:
-    [[nodiscard]] QList<FamilyMemberEntity> findFamilyMembersForPerson(IntegerPrimaryKey personId) const;
-
     /**
      * All members of all families the person is in, the person included, as a partner or as a child.
      *
@@ -24,11 +22,16 @@ public:
      */
     [[nodiscard]] QList<PersonFamilyMemberEntity> findFamiliesOfPerson(IntegerPrimaryKey personId) const;
 
+    /**
+     * The half-siblings of a person: the children of the other families of their parents.
+     *
+     * Ordered by the family of the parents, the shared parent, and birth.
+     */
+    [[nodiscard]] QList<HalfSiblingEntity> findHalfSiblingsOfPerson(IntegerPrimaryKey personId) const;
+
     [[nodiscard]] QList<FamilyOverviewRow> findAllFamiliesOverview() const;
 
     [[nodiscard]] QList<AncestorEntity> findAncestorsForPerson(IntegerPrimaryKey personId) const;
-
-    [[nodiscard]] QList<ParentEntity> findParentsForPerson(IntegerPrimaryKey personId) const;
 
     [[nodiscard]] std::optional<IntegerPrimaryKey> createFamily();
 

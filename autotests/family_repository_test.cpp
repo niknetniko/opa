@@ -179,41 +179,6 @@ private Q_SLOTS:
         db.close();
     }
 
-    void testFindFamilyMembersForPersonReturnsMembersAndChildren() {
-        auto [fatherId, motherId, childId] = addParentAndChild();
-
-        FamilyRepository repo;
-        auto members = repo.findFamilyMembersForPerson(fatherId);
-
-        // Should have one marriage entry and one child entry.
-        QCOMPARE(members.size(), 2);
-    }
-
-    void testFindFamilyMembersForPersonWithNoFamily() {
-        auto personId = addPerson(u"Lone"_s, u"Wolf"_s, u"Unknown"_s);
-
-        FamilyRepository repo;
-        auto members = repo.findFamilyMembersForPerson(personId);
-
-        QVERIFY(members.isEmpty());
-    }
-
-    void testFindFamilyMembersContainsPartnerPersonId() {
-        auto [fatherId, motherId, childId] = addParentAndChild();
-
-        FamilyRepository repo;
-        auto members = repo.findFamilyMembersForPerson(fatherId);
-
-        bool foundPartner = false;
-        for (const auto& member: members) {
-            if (member.personId == motherId) {
-                foundPartner = true;
-                break;
-            }
-        }
-        QVERIFY(foundPartner);
-    }
-
     void testFindAncestorsForPersonReturnsAll() {
         auto [fatherId, motherId, childId] = addParentAndChild();
 
@@ -248,64 +213,6 @@ private Q_SLOTS:
         QCOMPARE(*ancestors.first().fatherId, fatherId);
         QVERIFY(ancestors.first().motherId.has_value());
         QCOMPARE(*ancestors.first().motherId, motherId);
-    }
-
-    void testFindParentsForPersonReturnsBothParents() {
-        auto [fatherId, motherId, childId] = addParentAndChild();
-
-        FamilyRepository repo;
-        auto parents = repo.findParentsForPerson(childId);
-
-        QCOMPARE(parents.size(), 2);
-    }
-
-    void testFindParentsForPersonWithNoParents() {
-        auto personId = addPerson(u"Orphan"_s, u"Child"_s, u"Unknown"_s);
-
-        FamilyRepository repo;
-        auto parents = repo.findParentsForPerson(personId);
-
-        QVERIFY(parents.isEmpty());
-    }
-
-    void testFindParentsForPersonContainsFatherAndMother() {
-        auto [fatherId, motherId, childId] = addParentAndChild();
-
-        FamilyRepository repo;
-        auto parents = repo.findParentsForPerson(childId);
-
-        QList<IntegerPrimaryKey> parentIds;
-        for (const auto& parent: parents) {
-            parentIds.append(parent.personId);
-        }
-        QVERIFY(parentIds.contains(fatherId));
-        QVERIFY(parentIds.contains(motherId));
-    }
-
-    void testFindParentsRolesAreSet() {
-        auto [fatherId, motherId, childId] = addParentAndChild();
-
-        FamilyRepository repo;
-        auto parents = repo.findParentsForPerson(childId);
-
-        QStringList roles;
-        for (const auto& parent: parents) {
-            roles.append(parent.role);
-        }
-        QVERIFY(roles.contains(u"Father"_s));
-        QVERIFY(roles.contains(u"Mother"_s));
-    }
-
-    void testFindParentsNameDataIsPopulated() {
-        auto [fatherId, motherId, childId] = addParentAndChild();
-
-        FamilyRepository repo;
-        auto parents = repo.findParentsForPerson(childId);
-
-        for (const auto& parent: parents) {
-            QVERIFY(!parent.givenNames.isEmpty());
-            QVERIFY(!parent.surname.isEmpty());
-        }
     }
 
     void testViewParentsOnBirthArePartners() {
@@ -508,6 +415,60 @@ private Q_SLOTS:
             QCOMPARE(member.relationshipPlace, u"Gent"_s);
             QVERIFY(member.relationshipDate.earliest() == QDate(1880, 1, 1));
         }
+    }
+
+    void testFindHalfSiblingsOfPerson() {
+        const auto father = addPerson(u"Pieter"_s, u"Peeters"_s, u"Male"_s);
+        const auto mother = addPerson(u"Maria"_s, u"De Smet"_s, u"Female"_s);
+        const auto person = addPerson(u"Jan"_s, u"Peeters"_s, u"Male"_s);
+        const auto sister = addPerson(u"Sophie"_s, u"Peeters"_s, u"Female"_s);
+        const auto parents = addFamily();
+        for (const auto child: {person, sister}) {
+            const auto birth = addEvent(u"Birth"_s, parents);
+            link(birth, child, u"Primary"_s);
+            link(birth, father, u"Father"_s);
+            link(birth, mother, u"Mother"_s);
+        }
+
+        // The father remarried and had two more children; the mother had a child before.
+        const auto stepmother = addPerson(u"Els"_s, u"Maes"_s, u"Female"_s);
+        const auto fathersFamily = addFamily();
+        const auto marriage = addEvent(u"Marriage"_s, fathersFamily, 1870);
+        link(marriage, father, u"Primary"_s);
+        link(marriage, stepmother, u"Partner"_s);
+        QList<IntegerPrimaryKey> fathersChildren;
+        for (const auto& [name, year]: {std::pair {u"Karel"_s, 1873}, std::pair {u"Anna"_s, 1871}}) {
+            const auto child = addPerson(name, u"Peeters"_s, u"Unknown"_s);
+            const auto birth = addEvent(u"Birth"_s, fathersFamily, year);
+            link(birth, child, u"Primary"_s);
+            link(birth, father, u"Father"_s);
+            fathersChildren.append(child);
+        }
+        const auto mothersChild = addPerson(u"Rosa"_s, u"De Smet"_s, u"Female"_s);
+        const auto mothersBirth = addEvent(u"Birth"_s, addFamily(), 1849);
+        link(mothersBirth, mothersChild, u"Primary"_s);
+        link(mothersBirth, mother, u"Mother"_s);
+
+        const auto halfSiblings = FamilyRepository().findHalfSiblingsOfPerson(person);
+
+        // Grouped by the shared parent (father first, by ID), then by birth: Anna (1871) before Karel (1873).
+        QCOMPARE(halfSiblings.size(), 3);
+        for (const auto& halfSibling: halfSiblings) {
+            QCOMPARE(halfSibling.parentsFamilyId, parents);
+        }
+        QCOMPARE(halfSiblings[0].member.personId, fathersChildren[1]);
+        QCOMPARE(halfSiblings[0].sharedParentId, father);
+        QCOMPARE(halfSiblings[0].member.familyId, fathersFamily);
+        QCOMPARE(halfSiblings[0].member.givenNames, u"Anna"_s);
+        QCOMPARE(halfSiblings[1].member.personId, fathersChildren[0]);
+        QCOMPARE(halfSiblings[2].member.personId, mothersChild);
+        QCOMPARE(halfSiblings[2].sharedParentId, mother);
+    }
+
+    void testFindHalfSiblingsOfPersonWithoutParents() {
+        const auto person = addPerson(u"Lone"_s, u"Wolf"_s, u"Unknown"_s);
+
+        QVERIFY(FamilyRepository().findHalfSiblingsOfPerson(person).isEmpty());
     }
 
     void testCreateFamilyReturnsId() {

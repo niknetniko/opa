@@ -44,7 +44,8 @@ functions (`enumToString`, `enumFromString`, `isValidEnum`, `genericToDisplayStr
 ### Naming
 
 Files are `<domain>_<name>_<kind>`, and the class matches the file (`person_list_dock.h` → `PersonListDock`).
-Kinds: `_view`, `_tab`, `_dock`, `_dialog`, `_chooser`, `_widget`, `_window`, `_model`, `_delegate`.
+Kinds: `_view`, `_tab`, `_pane`, `_dock`, `_dialog`, `_chooser`, `_widget`, `_window`, `_model`, `_delegate`. A
+`_pane` is a fixed part of a view next to its tabs (`person_family_pane`), not a dock.
 
 A file owned by one view starts with that view's full name: `person_event_tab_model` belongs to
 `person_event_tab`, `event_editor_dialog_types_model` to `event_editor_dialog`. A model without a view prefix

@@ -21,18 +21,58 @@ model, calendars and the date dialog are done; the parser and formatter are plac
    active), English names
    tab without the order column. The View options are not remembered yet. Left: Add Partner… (no dialog creates a partner
    relationship; events made in the event editor get no `family_id`), the age and source-count columns, the place
-   path instead of the place name, "Son of … · Married to …" line, Edit Person…, Sources tab, the relationships
-   tree, family events.
-1. Extractors per role in `BaseObjectModel` columns. `setColumn` keeps registering the `DisplayRole` extractor;
-   add e.g. `setRole(column, role, extractor or field)`. Fallbacks: `EditRole` → `DisplayRole`; a custom sort role →
-   `EditRole` → `DisplayRole`; other roles return nothing. Main use: sort dates by `date_sort` instead of the
-   localized text (sorting by date is alphabetical in every view with `setSortingEnabled(true)`); set the proxies'
-   `sortRole`. Also allows tooltips, `DecorationRole` icons, and formatted IDs in the model instead of
-   `FormattedIdentifierDelegate`. `ObjectTreeModel` group rows bypass the extractors, so give groups a sort value too.
+   path instead of the place name, "Son of … · Married to …" line, Edit Person…, Sources tab, family events.
+   The Relationships tab is replaced by the family pane (see Families below).
+1. Extractors per role: done (`BaseObjectModel::setExtractorFor`). Left: use the sort role for dates in the
+   views that still sort on the localized text, and formatted IDs in models instead of
+   `FormattedIdentifierDelegate`. `ObjectTreeModel` group rows only have a `DisplayRole` name in column 0 (no sort
+   value, font or tooltip).
 2. Remove the old pattern (below).
 3. Import: people, families, events.
 4. The real date parser and formatter, replacing the placeholders (plan in `dates/date_parser.h`): more languages,
    the words and tests of Gramps, maybe GEDCOM import through the same parser.
+
+## Families
+
+Pull the family into the model more. Decisions (2026-11-08):
+
+- Membership comes from events, not from a separate table: partners through the relationship event (Marriage),
+  children through their Birth. An event needs no date, place or source, so a couple or a child without records
+  still gets an event.
+- Rule: an event with parent roles (Father, Mother, adoptive, step, foster) or partner roles (Primary/Partner on a
+  relationship event) always has a `family_id`; other events have none. A person known only by name needs no event.
+  One known parent is a family with one parent. Different parents on Birth and Baptism are two families.
+- The repository enforces the rule on write (creates or reuses a family when a parent or partner role is added),
+  so reads trust `family_id` and never fall back to roles. `families` only holds what events can't: note, external
+  IDs, later the relationship type.
+- For now, assume `family_id` is set. Only the seed data has it: the event editor doesn't write it
+  (`event_editor_dialog.cpp:113`), import writes no families, and `FamilyCreateDialog` is on the old pattern. Data
+  entered through the app will not show in family views until that is fixed.
+
+Steps:
+
+1. Queries on `family_id`, all from one definition. Done: the `family_members` view in schema.sql (family,
+   person, position Partner/Child; its type and role lists must match `EventTypes::birthEventsInOrder()`,
+   `relationshipEventsInOrder()` and `EventRoles::familyParentRoles()`, checked by a test) and
+   `FamilyRepository::findFamiliesOfPerson` for the pane. Left: move `ANCESTORS_SQL` (pedigree chart; uses the
+   Father/Mother roles directly, and groups by child so different parents on Birth and Baptism give an undefined
+   result) and `FAMILIES_OVERVIEW_SQL` onto the view. A setting for which roles count would make the view generated
+   (recreated from C++); not needed yet.
+2. The family pane (`PersonFamilyPane`, left of the tabs in a splitter): mockup "D2 · Cards with person IDs" in the
+   canvas, restyled after a design review. Plain widgets, no view or model. Toolbar on top (Add Parent…, still the
+   old `FamilyCreateDialog`; Pedigree Chart). Per family a bold heading ("Parents", "Family with Anna Claeys", plus
+   the family ID) and a card (Base background, thin rounded border in the faded text colour) with one grid, so all
+   years line up: the couple one per row ("Name [P0012] ♂", the second partner after a ⚭ at 1.5× size, "unknown"
+   if missing), the relationship event as a sentence ("Married 14 May 1880, Gent", "Divorced …"), the children, and
+   in the parents' card the half-siblings per shared parent ("Half-siblings through Pieter Peeters";
+   `FamilyRepository::findHalfSiblingsOfPerson`). All text in the default font and colour; only IDs in KDE's
+   InactiveText. The person themselves is bold and not a link. Rebuilt (once per event loop pass) when the data or
+   the palette changes; names are links that ask to open the person. Left: Add Partner…, Add Child per family (as a
+   button in the family heading), Edit Family, context menus, keyboard navigation between relatives, remembering the
+   splitter width, long names (no word wrap). `RelationKind`/`RelativeEntity` in `family_entities.h` are unused.
+3. Write side: the family dialog redone (Add Parent, Add Partner, Add Child, creating the undated event when
+   missing), the event editor choosing a family, the repository rule above.
+4. Later: the family group view as its own tab kind.
 
 ## Migrations
 
@@ -67,6 +107,10 @@ model, calendars and the date dialog are done; the parser and formatter are plac
   changed. `PersonEventTabModel::setGrouping` now does `setItems(QList(getItems()))` only to trigger that.
 
 ## Known issues
+
+- `transaction_batching_test`: `testCallerTransactionWithMultipleRepoCalls` and
+  `testCallerTransactionWithCitations` fail: they store dates as `"1900-01-01"`, not in the JSON date format, so
+  `findAllEvents` returns nothing.
 
 - The sidebar (`ListSidebar`) does not remember which lists were open; a new file always opens the people list.
   View → Show Sidebar is not remembered either.

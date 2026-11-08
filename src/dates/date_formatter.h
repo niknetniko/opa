@@ -28,3 +28,10 @@
  * One point of a date, with its quality and calendar: "about 12 March 1850", "Ventôse an XIII".
  */
 [[nodiscard]] QString formatDatePoint(const DatePoint& point, const QLocale& locale = QLocale());
+
+/**
+ * The years of birth and death of a person, as in a list of people: "1823–1890", "1886–", "–1921".
+ * Empty if neither date has a year. The years are Gregorian, from the earliest day of each date (or the latest if the
+ * date has no earliest day).
+ */
+[[nodiscard]] QString formatLifeSpan(const GenealogicalDate& born, const GenealogicalDate& died);

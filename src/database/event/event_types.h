@@ -33,11 +33,6 @@ const auto toDisplayString = [](const QString& databaseValue) -> QString {
 };
 
 /**
- * A list of event types that start a relationship which can lead to a family.
- */
-QList<Values> relationshipStartingEvents();
-
-/**
  * The event types of a relationship between partners, in the order they should be considered.
  * Their primary and partner are the partners of the family of the event.
  * Must match the `family_members` view in schema.sql.

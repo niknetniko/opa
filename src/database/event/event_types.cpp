@@ -5,10 +5,6 @@
  */
 #include "event_types.h"
 
-QList<EventTypes::Values> EventTypes::relationshipStartingEvents() {
-    return {Values::Marriage};
-}
-
 QList<EventTypes::Values> EventTypes::relationshipEventsInOrder() {
     return {Values::Marriage, Values::Divorce};
 }

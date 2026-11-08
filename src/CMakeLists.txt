@@ -41,10 +41,6 @@ add_library(
   database/family/family_repository.cpp
   ui/family/family_tree_window_ancestor_model.h
   ui/family/family_tree_window_ancestor_model.cpp
-  ui/person/detail/person_family_tab_parents_model.h
-  ui/person/detail/person_family_tab_parents_model.cpp
-  ui/person/detail/person_family_tab_members_model.h
-  ui/person/detail/person_family_tab_members_model.cpp
   ui/family/family_list_dock_model.h
   ui/family/family_list_dock_model.cpp
   ui/family/family_list_dock.h
@@ -129,8 +125,8 @@ add_library(
   app/person_placeholder_widget.cpp
   ui/note/note_editor_dialog.h
   ui/note/note_editor_dialog.cpp
-  ui/person/detail/person_family_tab.cpp
-  ui/person/detail/person_family_tab.h
+  ui/person/detail/person_family_pane.cpp
+  ui/person/detail/person_family_pane.h
   model/model_utils.cpp
   model/model_utils.h
   utils/enum_utils.h

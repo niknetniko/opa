@@ -27,39 +27,6 @@ struct FamilyEntity {
     }
 };
 
-struct FamilyMemberEntity {
-    QString eventType;
-    IntegerPrimaryKey personId = -1;
-    std::optional<IntegerPrimaryKey> partnerId;
-    std::optional<IntegerPrimaryKey> familyId;
-    /**
-     * For children: the family whose partner they belong under, or empty if the family has no partner.
-     */
-    std::optional<IntegerPrimaryKey> parentFamilyId;
-    IntegerPrimaryKey eventId = -1;
-    GenealogicalDate date;
-    QString titles;
-    QString givenNames;
-    QString prefix;
-    QString surname;
-
-    static FamilyMemberEntity fromSql(const QSqlQuery& query) {
-        FamilyMemberEntity e;
-        e.eventType = query.value(u"event_type"_s).toString();
-        e.personId = query.value(u"person_id"_s).toLongLong();
-        e.partnerId = validOrOptional<IntegerPrimaryKey>(query.value(u"partner_id"_s));
-        e.familyId = validOrOptional<IntegerPrimaryKey>(query.value(u"family_id"_s));
-        e.parentFamilyId = validOrOptional<IntegerPrimaryKey>(query.value(u"parent_family_id"_s));
-        e.eventId = query.value(u"event_id"_s).toLongLong();
-        e.date = GenealogicalDate::fromDatabase(query.value(u"event_date"_s).toString());
-        e.titles = query.value(u"titles"_s).toString();
-        e.givenNames = query.value(u"given_names"_s).toString();
-        e.prefix = query.value(u"prefix"_s).toString();
-        e.surname = query.value(u"surname"_s).toString();
-        return e;
-    }
-};
-
 /**
  * The position of a person in a family: one of the partners (the parents) or one of the children.
  * Stored as text in the `family_members` view.
@@ -131,6 +98,29 @@ struct PersonFamilyMemberEntity {
     }
 };
 
+/**
+ * A half-sibling of a person: a child of another family of one of their parents.
+ */
+struct HalfSiblingEntity {
+    /**
+     * The family of the parents of the person, in which the shared parent is a partner.
+     */
+    IntegerPrimaryKey parentsFamilyId = -1;
+    IntegerPrimaryKey sharedParentId = -1;
+    /**
+     * The half-sibling, as a child of the other family of the shared parent.
+     */
+    PersonFamilyMemberEntity member;
+
+    static HalfSiblingEntity fromSql(const QSqlQuery& query) {
+        return {
+            .parentsFamilyId = query.value(u"parents_family_id"_s).toLongLong(),
+            .sharedParentId = query.value(u"shared_parent_id"_s).toLongLong(),
+            .member = PersonFamilyMemberEntity::fromSql(query),
+        };
+    }
+};
+
 struct FamilyOverviewRow {
     IntegerPrimaryKey familyId = -1;
     QString familyDisplayName;
@@ -186,26 +176,6 @@ struct AncestorEntity {
         e.prefix = query.value(u"prefix"_s).toString();
         e.surname = query.value(u"surname"_s).toString();
         return e;
-    }
-};
-
-struct ParentEntity {
-    IntegerPrimaryKey personId = -1;
-    QString role;
-    QString titles;
-    QString givenNames;
-    QString prefix;
-    QString surname;
-
-    static ParentEntity fromSql(const QSqlQuery& query) {
-        return {
-            .personId = query.value(u"person_id"_s).toLongLong(),
-            .role = query.value(u"role"_s).toString(),
-            .titles = query.value(u"titles"_s).toString(),
-            .givenNames = query.value(u"given_names"_s).toString(),
-            .prefix = query.value(u"prefix"_s).toString(),
-            .surname = query.value(u"surname"_s).toString(),
-        };
     }
 };
 

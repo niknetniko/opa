@@ -16,6 +16,7 @@ public:
     static constexpr auto PERSON = QLatin1String("P%1");
     static constexpr auto NAME = QLatin1String("N%1");
     static constexpr auto EVENT = QLatin1String("E%1");
+    static constexpr auto FAMILY = QLatin1String("F%1");
     static constexpr auto SOURCE = QLatin1String("S%1");
     static constexpr auto LOCATION = QLatin1String("L%1");
     static constexpr auto MEDIA = QLatin1String("M%1");

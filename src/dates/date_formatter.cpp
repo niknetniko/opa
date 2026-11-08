@@ -7,6 +7,7 @@
 
 #include "date_vocabulary.h"
 
+#include <KLocalizedString>
 #include <QStringList>
 
 using namespace Qt::Literals::StringLiterals;
@@ -85,4 +86,23 @@ QString formatDatePoint(const DatePoint& point, const QLocale& locale) {
         );
     }
     return parts.join(u' ');
+}
+
+QString formatLifeSpan(const GenealogicalDate& born, const GenealogicalDate& died) {
+    const auto year = [](const GenealogicalDate& date) -> QString {
+        const auto day = date.earliest() ? date.earliest() : date.latest();
+        return day ? QString::number(day->year()) : QString();
+    };
+
+    const auto bornYear = year(born);
+    const auto diedYear = year(died);
+    if (bornYear.isEmpty() && diedYear.isEmpty()) {
+        return {};
+    }
+    return i18nc(
+        "@item the years a person lived, %1 the year of birth, %2 the year of death; either may be empty",
+        "%1–%2",
+        bornYear,
+        diedYear
+    );
 }

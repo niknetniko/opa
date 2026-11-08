@@ -13,7 +13,7 @@
 #include "database/schema.h"
 #include "person_event_tab.h"
 #include "person_event_tab_model.h"
-#include "person_family_tab.h"
+#include "person_family_pane.h"
 #include "person_name_tab.h"
 #include "person_name_tab_model.h"
 #include "ui/event/life_event_formatter.h"
@@ -40,14 +40,18 @@ PersonDetailView::PersonDetailView(const IntegerPrimaryKey id, QWidget* parent) 
         return i18nc("@title:tab", "Events (%1)", eventTab->model()->getItems().size());
     });
 
-    auto* familyTab = new PersonFamilyTab(id, ui->tabWidget);
-    ui->tabWidget->addTab(familyTab, i18nc("@title:tab", "Relationships"));
-
     auto* nameTab = new PersonNameTab(id, ui->tabWidget);
     ui->tabWidget->addTab(nameTab, QString());
     showCountInTabTitle(nameTab, nameTab->model(), [nameTab] {
         return i18nc("@title:tab", "Names (%1)", nameTab->model()->rowCount());
     });
+
+    auto* familyPane = new PersonFamilyPane(id, ui->splitter);
+    ui->splitter->insertWidget(0, familyPane);
+    // The pane keeps its width when the view is resized; the tabs get the rest.
+    ui->splitter->setStretchFactor(0, 0);
+    ui->splitter->setStretchFactor(1, 1);
+    connect(familyPane, &PersonFamilyPane::personActivated, this, &PersonDetailView::personActivated);
 
     connect(ui->tabWidget, &QTabWidget::currentChanged, this, [this] {
         Q_EMIT activeGuiClientChanged(activeGuiClient());

@@ -41,6 +41,9 @@ PersonDock::PersonDock(IntegerPrimaryKey personId) :
     setTitle(detailView->getDisplayName());
     connect(detailView, &PersonDetailView::nameChanged, this, [this] { setTitle(detailView->getDisplayName()); });
     connect(detailView, &PersonDetailView::activeGuiClientChanged, this, &PersonDock::activeGuiClientChanged);
+    connect(detailView, &PersonDetailView::personActivated, this, [](const IntegerPrimaryKey id) {
+        openOrSelectPerson(id);
+    });
 }
 
 KXMLGUIClient* PersonDock::activeGuiClient() const {
