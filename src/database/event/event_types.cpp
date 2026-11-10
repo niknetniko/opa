@@ -16,3 +16,16 @@ QList<EventTypes::Values> EventTypes::birthEventsInOrder() {
 QList<EventTypes::Values> EventTypes::deathEventsInOrder() {
     return {Values::Death, Values::Funeral};
 }
+
+QList<EventTypes::Values> EventTypes::familyEvents() {
+    return relationshipEventsInOrder() + birthEventsInOrder();
+}
+
+bool EventTypes::isFamilyEvent(const QString& eventType) {
+    if (!isValidEnum<Values>(eventType)) {
+        return false;
+    }
+    auto asEnum = enumFromString<Values>(eventType);
+
+    return familyEvents().contains(asEnum);
+}

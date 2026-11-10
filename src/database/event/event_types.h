@@ -50,4 +50,11 @@ QList<Values> birthEventsInOrder();
  * For example, if there is no death event, a burial event may be considered.
  */
 QList<Values> deathEventsInOrder();
+
+/**
+ * The event types that must belong to a family.
+ */
+QList<Values> familyEvents();
+
+bool isFamilyEvent(const QString& eventType);
 }
