@@ -15,7 +15,7 @@ using namespace Qt::StringLiterals;
 
 std::optional<EventEntity> EventRepository::findEventById(IntegerPrimaryKey id) const {
     // language=sqlite
-    const auto sql = u"SELECT id, type, date, name, note, location_id FROM events WHERE id = :id"_s;
+    const auto sql = u"SELECT id, type, date, name, note, location_id, family_id FROM events WHERE id = :id"_s;
     return fetchOne<EventEntity>(sql, {{u":id"_s, id}});
 }
 
@@ -25,38 +25,43 @@ QList<EventDisplayEntity> EventRepository::findAllEvents() const {
     return fetchAll<EventDisplayEntity>(sql);
 }
 
-std::optional<IntegerPrimaryKey> EventRepository::insertEvent(const QString& type) const {
+std::optional<IntegerPrimaryKey> EventRepository::insertEvent(const EventEntity& event) const {
     // language=sqlite
-    const auto sql = u"INSERT INTO events (type) VALUES (:type)"_s;
-    auto newId = QueryHelper::insert(sql, {{u":type"_s, type}});
+    const auto sql =
+        u"INSERT INTO events (type, date, name, note, location_id, family_id) VALUES (:type, :date, :name, :note, :location_id, :family_id)"_s;
+    auto newId = QueryHelper::insert(
+        sql,
+        {
+            {u":type"_s, event.type},
+            {u":date"_s, event.date},
+            {u":name"_s, event.name},
+            {u":note"_s, event.note},
+            {u":location_id"_s, event.locationId ? QVariant(*event.locationId) : QVariant {}},
+            {u":family_id"_s, event.familyId ? QVariant(*event.familyId) : QVariant {}},
+        }
+    );
     if (newId) {
         DataEventBroker::instance().notifyChanged<Schema::Events>(newId);
     }
     return newId;
 }
 
-bool EventRepository::updateEvent(
-    IntegerPrimaryKey id,
-    const QString& type,
-    const QString& date,
-    const QString& name,
-    const QString& note,
-    const std::optional<IntegerPrimaryKey> locationId
-) const {
+bool EventRepository::updateEvent(const EventEntity& event) const {
     // language=sqlite
     const auto sql =
-        u"UPDATE events SET type = :type, date = :date, name = :name, note = :note, location_id = :location_id WHERE id = :id"_s;
+        u"UPDATE events SET type = :type, date = :date, name = :name, note = :note, location_id = :location_id, family_id = :family_id WHERE id = :id"_s;
     const QVariantMap bindings = {
-        {u":type"_s, type},
-        {u":date"_s, date},
-        {u":name"_s, name},
-        {u":note"_s, note},
-        {u":location_id"_s, locationId.has_value() ? QVariant(*locationId) : QVariant {}},
-        {u":id"_s, id},
+        {u":type"_s, event.type},
+        {u":date"_s, event.date},
+        {u":name"_s, event.name},
+        {u":note"_s, event.note},
+        {u":location_id"_s, event.locationId ? QVariant(*event.locationId) : QVariant {}},
+        {u":family_id"_s, event.familyId ? QVariant(*event.familyId) : QVariant {}},
+        {u":id"_s, event.id},
     };
     const bool ok = QueryHelper::execute(sql, bindings);
     if (ok) {
-        DataEventBroker::instance().notifyChanged<Schema::Events>(id);
+        DataEventBroker::instance().notifyChanged<Schema::Events>(event.id);
     }
     return ok;
 }
@@ -136,10 +141,13 @@ EventRepository::findPrimaryDeathEventForPerson(const IntegerPrimaryKey personId
     return this->findPrimaryEventForPerson(personId, EventTypes::deathEventsInOrder(), Qt::DescendingOrder);
 }
 
-std::optional<IntegerPrimaryKey>
-EventRepository::insertEventWithRelation(const QString& type, IntegerPrimaryKey personId, const QString& role) const {
+std::optional<IntegerPrimaryKey> EventRepository::insertEventWithRelation(
+    const QString& type,
+    const IntegerPrimaryKey personId,
+    const QString& role
+) const {
     return executeInTransaction([&] -> std::optional<IntegerPrimaryKey> {
-        auto eventId = insertEvent(type);
+        auto eventId = insertEvent({.type = type});
         if (!eventId) {
             return std::nullopt;
         }
@@ -153,25 +161,17 @@ EventRepository::insertEventWithRelation(const QString& type, IntegerPrimaryKey 
 }
 
 std::optional<IntegerPrimaryKey> EventRepository::insertFullEvent(
-    const QString& type,
-    const QString& date,
-    const QString& name,
-    const QString& note,
-    IntegerPrimaryKey personId,
-    const QString& role,
-    std::optional<IntegerPrimaryKey> locationId
+    const EventEntity& event,
+    const IntegerPrimaryKey personId,
+    const QString& role
 ) const {
     return executeInTransaction([&] -> std::optional<IntegerPrimaryKey> {
-        auto eventId = insertEvent(type);
+        auto eventId = insertEvent(event);
         if (!eventId) {
             return std::nullopt;
         }
 
-        if (!updateEvent(*eventId, type, date, name, note, locationId)) {
-            return std::nullopt;
-        }
-
-        if (!insertEventRelation(*eventId, personId, role).has_value()) {
+        if (!insertEventRelation(*eventId, personId, role)) {
             return std::nullopt;
         }
 

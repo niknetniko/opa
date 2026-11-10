@@ -20,16 +20,9 @@ public:
 
     [[nodiscard]] QList<EventDisplayEntity> findAllEvents() const;
 
-    [[nodiscard]] std::optional<IntegerPrimaryKey> insertEvent(const QString& type) const;
+    [[nodiscard]] std::optional<IntegerPrimaryKey> insertEvent(const EventEntity& event) const;
 
-    [[nodiscard]] bool updateEvent(
-        IntegerPrimaryKey id,
-        const QString& type,
-        const QString& date,
-        const QString& name,
-        const QString& note,
-        std::optional<IntegerPrimaryKey> locationId = std::nullopt
-    ) const;
+    [[nodiscard]] bool updateEvent(const EventEntity& event) const;
 
     [[nodiscard]] bool deleteEvent(IntegerPrimaryKey id) const;
 
@@ -53,15 +46,8 @@ public:
     [[nodiscard]] std::optional<IntegerPrimaryKey>
     insertEventWithRelation(const QString& type, IntegerPrimaryKey personId, const QString& role) const;
 
-    [[nodiscard]] std::optional<IntegerPrimaryKey> insertFullEvent(
-        const QString& type,
-        const QString& date,
-        const QString& name,
-        const QString& note,
-        IntegerPrimaryKey personId,
-        const QString& role,
-        std::optional<IntegerPrimaryKey> locationId = std::nullopt
-    ) const;
+    [[nodiscard]] std::optional<IntegerPrimaryKey>
+    insertFullEvent(const EventEntity& event, IntegerPrimaryKey personId, const QString& role) const;
 
     [[nodiscard]] QList<SourceEntity> findCitationsForEvent(IntegerPrimaryKey eventId) const;
     [[nodiscard]] bool addEventCitation(IntegerPrimaryKey eventId, IntegerPrimaryKey sourceId) const;
