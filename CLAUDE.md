@@ -56,7 +56,7 @@ Database Layer     (SQLite via QSqlQuery — src/database/)
 
 Models are **read-only**. All writes go through repositories.
 
-- **Form-based (preferred)**: Dialog collects values → mutates entity struct → calls `repository.updateEntity(entity)`.
+- **Form-based (preferred)**: Dialog keeps the entity as a draft → copies the widgets into it on OK → calls `repository.insert(entity)` or `update(entity)`. Owned links stay pending until then. Details in `ai/architecture.md`.
 - **Inline**: `ObjectTableModel` setter lambda → calls repository → broker notifies refresh.
 
 Never write SQL in UI code. Never modify the DB from a model directly.

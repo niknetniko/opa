@@ -66,7 +66,11 @@ All SQL lives here. Inherit `BaseRepository` (`src/database/base_repository.h`).
   never a Qt model.
 - Dynamic filtering/sorting: `QueryHelper::SqlQueryBuilder` (`src/database/query_helper.h`). Complex queries: raw SQL
   with CTEs.
-- Write: after a successful INSERT/UPDATE/DELETE, call
+- Write a record: `insert(const T&)` returns the new id (ignores `entity.id`), `update(const T&)` writes every
+  column of the entity. No insert of an empty row that is filled in later. Rules about the record (e.g. which event
+  types need a family) are checked here, on the whole entity. Narrow functions that change one thing on purpose
+  (`updateNameSort`, `updateEventRelationRole`) are fine, as long as they cannot break such a rule.
+- Notify: after a successful INSERT/UPDATE/DELETE, call
   `DataEventBroker::instance().notifyChanged<Schema::Table>(id)`, or use `QueryHelper::executeAndNotify<T>`.
 - Multiple writes: wrap in `executeInTransaction(...)` (`src/database/database.h`). Notifications are batched and
   only sent if the transaction commits.
@@ -157,8 +161,17 @@ fires for that row (or for table-wide changes). Table tags live in `src/database
 
 Models are read-only; all writes go through repositories. Never write SQL in UI code.
 
-- **Form-based (preferred):** the dialog reads its widgets, builds or updates an entity, calls the repository.
-  See `LocationEditorDialog::accept()`.
+- **Form-based (preferred):** the dialog edits a draft and writes it once, on OK.
+  - It keeps the entity as a member: loaded with `findById` for an existing record, default-built for a new one.
+    Nothing is written while the user edits, so Cancel just closes.
+  - On OK it copies the widgets into the entity (fields the form doesn't show keep their loaded value) and calls
+    `insert(entity)` or `update(entity)`.
+  - What the record owns (links and children: participants, citations) is kept in a `PendingList`
+    (`src/utils/pending_list.h`) and committed after the record, in the same `executeInTransaction`, so a new record
+    has its id by then.
+  - Separate entities (a source, a place) are created by their own editor, which saves them when it closes. The
+    dialog only adds the link to its pending list; cancelling leaves the new source or place in place, unlinked.
+  - Example: `EventEditorDialog` (once migrated; see status.md).
 - **Inline:** `ObjectTableModel::setColumn(index, header, extractor, setter)`; the setter lambda updates the row
   and calls the repository, which notifies the broker.
 

@@ -2,7 +2,7 @@
 
 Where I left off. Update at the end of every session, even with one line.
 
-Last updated: 2026-11-07
+Last updated: 2026-11-10
 
 ## Focus
 
@@ -39,11 +39,18 @@ Pull the family into the model more. Decisions (2026-11-08):
 - Membership comes from events, not from a separate table: partners through the relationship event (Marriage),
   children through their Birth. An event needs no date, place or source, so a couple or a child without records
   still gets an event.
-- Rule: an event with parent roles (Father, Mother, adoptive, step, foster) or partner roles (Primary/Partner on a
-  relationship event) always has a `family_id`; other events have none. A person known only by name needs no event.
-  One known parent is a family with one parent. Different parents on Birth and Baptism are two families.
-- The repository enforces the rule on write (creates or reuses a family when a parent or partner role is added),
-  so reads trust `family_id` and never fall back to roles. `families` only holds what events can't: note, external
+- The event is the basic data type: a family exists through its events. "Relationship" is meant broadly, and a
+  Birth alone also makes its parents partners, so a relationship event is possible but not needed.
+- Rule (by type, 2026-11-10): every event of a family type (`relationshipEventsInOrder()` +
+  `birthEventsInOrder()`, later Adoption) has a `family_id`; other events have none. Roles never change the family.
+  A family may have no known partners (siblings, parents unknown). One known parent is a family with one parent.
+  Different parents on Birth and Baptism are two families. Later the user may choose which types count; the
+  `family_members` view would then be generated.
+- The repository enforces the rule on the whole entity (`insertEvent`/`updateEvent`, see Migrations): a family event
+  without a family gets a new one; the repository never guesses an existing family, the caller (family dialog, family
+  picker in the event editor) chooses. Moving an event to another family is an update. Open: delete a family when
+  its last event goes (my preference; warn if it has a note) or keep empty families. Reads trust `family_id` and
+  never fall back to roles. `families` only holds what events can't: note, external
   IDs, later the relationship type.
 - For now, assume `family_id` is set. Only the seed data has it: the event editor doesn't write it
   (`event_editor_dialog.cpp:113`), import writes no families, and `FamilyCreateDialog` is on the old pattern. Data
@@ -81,6 +88,21 @@ Steps:
 - [ ] `ui/editor_dialog.*` (`AbstractEditorDialog`): move `NameEditorDialog`, `PersonCreateDialog`, `FamilyCreateDialog` to form-based editing
 - [ ] `family_create_dialog.cpp:256-260,282-286`: commented-out code that still refers to the deleted
   `PersonDetailViewBirthModel`; rewrite with `EventRepository::findPrimaryBirthEventForPerson` or delete
+
+**Strict form-based editing** (rules in [architecture.md](architecture.md), Editing)
+
+Every repository still takes loose fields, and some insert an empty row that the dialog fills in with an update.
+Per repository: `insert(const T&)`/`update(const T&)`, the dialog keeps the entity, remove the loose-field versions
+and move their test callers over.
+
+- [ ] Events (first, the family rule depends on it): `insertEvent(type)`, `insertFullEvent` (tests only),
+  `insertEventWithRelation` (only `FamilyCreateDialog`) and the loose `updateEvent` go. `findEventById` does not
+  select `family_id` yet: fix this first, or an entity-based update clears the family. `EventEditorDialog` keeps an
+  `EventEntity`; the family picker (issue #62) sets `familyId`.
+- [ ] Locations: `insert(name, type, parentId)` + `update(...)` in `LocationEditorDialog::accept()`.
+- [ ] Sources.
+- [ ] Names: `insertName(personId, sort)` inserts an empty name.
+- [ ] People.
 
 **Clean-up**
 
