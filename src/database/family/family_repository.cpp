@@ -308,24 +308,11 @@ QList<AncestorEntity> FamilyRepository::findAncestorsForPerson(IntegerPrimaryKey
     return fetchAll<AncestorEntity>(ANCESTORS_SQL, {{u":person"_s, personId}});
 }
 
-std::optional<IntegerPrimaryKey> FamilyRepository::createFamily() {
-    QSqlQuery query;
-    if (!query.exec(u"INSERT INTO families DEFAULT VALUES"_s)) {
-        return std::nullopt;
-    }
-    auto id = query.lastInsertId().toLongLong();
-    DataEventBroker::instance().notifyChanged<Schema::Families>(id);
-    return id;
-}
+std::optional<IntegerPrimaryKey> FamilyRepository::createFamily() const {
+    auto newId = QueryHelper::insert(u"INSERT INTO families DEFAULT VALUES"_s, {});
 
-bool FamilyRepository::linkEventToFamily(IntegerPrimaryKey eventId, IntegerPrimaryKey familyId) {
-    QSqlQuery query;
-    query.prepare(u"UPDATE events SET family_id = :fid WHERE id = :eid"_s);
-    query.bindValue(u":fid"_s, familyId);
-    query.bindValue(u":eid"_s, eventId);
-    if (!query.exec()) {
-        return false;
+    if (newId) {
+        DataEventBroker::instance().notifyChanged<Schema::Families>(newId);
     }
-    DataEventBroker::instance().notifyChanged<Schema::Events>(eventId);
-    return true;
+    return newId;
 }

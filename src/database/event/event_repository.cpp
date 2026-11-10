@@ -141,25 +141,6 @@ EventRepository::findPrimaryDeathEventForPerson(const IntegerPrimaryKey personId
     return this->findPrimaryEventForPerson(personId, EventTypes::deathEventsInOrder(), Qt::DescendingOrder);
 }
 
-std::optional<IntegerPrimaryKey> EventRepository::insertEventWithRelation(
-    const QString& type,
-    const IntegerPrimaryKey personId,
-    const QString& role
-) const {
-    return executeInTransaction([&] -> std::optional<IntegerPrimaryKey> {
-        auto eventId = insertEvent({.type = type});
-        if (!eventId) {
-            return std::nullopt;
-        }
-
-        if (!insertEventRelation(*eventId, personId, role).has_value()) {
-            return std::nullopt;
-        }
-
-        return eventId;
-    });
-}
-
 std::optional<IntegerPrimaryKey> EventRepository::insertFullEvent(
     const EventEntity& event,
     const IntegerPrimaryKey personId,

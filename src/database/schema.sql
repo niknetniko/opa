@@ -186,7 +186,7 @@ FROM
         WHEN er.role IN ('Primary', 'Partner')
         AND e.type IN ('Marriage', 'Divorce') THEN 'Partner'
         WHEN er.role = 'Primary'
-        AND e.type IN ('Birth', 'Baptism') THEN 'Child'
+        AND e.type IN ('Birth', 'Baptism', 'Adoption', 'Recognition') THEN 'Child'
       END AS position
     FROM
       events AS e

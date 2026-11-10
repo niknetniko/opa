@@ -44,9 +44,6 @@ public:
     [[nodiscard]] std::optional<PersonEventEntity> findPrimaryDeathEventForPerson(IntegerPrimaryKey personId) const;
 
     [[nodiscard]] std::optional<IntegerPrimaryKey>
-    insertEventWithRelation(const QString& type, IntegerPrimaryKey personId, const QString& role) const;
-
-    [[nodiscard]] std::optional<IntegerPrimaryKey>
     insertFullEvent(const EventEntity& event, IntegerPrimaryKey personId, const QString& role) const;
 
     [[nodiscard]] QList<SourceEntity> findCitationsForEvent(IntegerPrimaryKey eventId) const;

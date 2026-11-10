@@ -33,7 +33,5 @@ public:
 
     [[nodiscard]] QList<AncestorEntity> findAncestorsForPerson(IntegerPrimaryKey personId) const;
 
-    [[nodiscard]] std::optional<IntegerPrimaryKey> createFamily();
-
-    bool linkEventToFamily(IntegerPrimaryKey eventId, IntegerPrimaryKey familyId);
+    [[nodiscard]] std::optional<IntegerPrimaryKey> createFamily() const;
 };

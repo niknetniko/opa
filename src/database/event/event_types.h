@@ -12,7 +12,7 @@
 namespace EventTypes {
 Q_NAMESPACE
 
-enum class Values { Birth, Death, Marriage, Divorce, Baptism, Funeral };
+enum class Values { Birth, Death, Marriage, Divorce, Baptism, Funeral, Adoption, Recognition };
 
 Q_ENUM_NS(Values);
 
@@ -23,6 +23,8 @@ const QHash<Values, KLazyLocalizedString> typeToString {
     {Values::Divorce, kli18n("Divorce")},
     {Values::Baptism, kli18n("Baptism")},
     {Values::Funeral, kli18n("Funeral")},
+    {Values::Adoption, kli18n("Adoption")},
+    {Values::Recognition, kli18n("Recognition")},
 };
 
 const auto toDisplayString = [](const QString& databaseValue) -> QString {
@@ -44,6 +46,11 @@ QList<Values> relationshipEventsInOrder();
  * For example, if there is no birth event, a baptism event may be considered.
  */
 QList<Values> birthEventsInOrder();
+
+/**
+ * Events that support a parent-child relationship.
+ */
+QList<Values> childEventsInOrder();
 
 /**
  * Get the "death" events type in the order they should be considered.

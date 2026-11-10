@@ -13,12 +13,16 @@ QList<EventTypes::Values> EventTypes::birthEventsInOrder() {
     return {Values::Birth, Values::Baptism};
 }
 
+QList<EventTypes::Values> EventTypes::childEventsInOrder() {
+    return birthEventsInOrder() + QList {Values::Adoption, Values::Recognition};
+}
+
 QList<EventTypes::Values> EventTypes::deathEventsInOrder() {
     return {Values::Death, Values::Funeral};
 }
 
 QList<EventTypes::Values> EventTypes::familyEvents() {
-    return relationshipEventsInOrder() + birthEventsInOrder();
+    return relationshipEventsInOrder() + childEventsInOrder();
 }
 
 bool EventTypes::isFamilyEvent(const QString& eventType) {
