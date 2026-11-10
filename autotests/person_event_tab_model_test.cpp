@@ -46,7 +46,8 @@ class TestPersonEventTabModel : public QObject {
     IntegerPrimaryKey insertEvent(IntegerPrimaryKey personId, const QString& role, int year) {
         const EventRepository repo;
         const auto date = dateInYear(year).toDatabaseFormat();
-        const auto eventId = repo.insertFullEvent(u"Birth"_s, date, u"Event %1"_s.arg(year), u""_s, personId, role);
+        const auto eventId =
+            repo.insertFullEvent({.type = u"Birth"_s, .date = date, .name = u"Event %1"_s.arg(year)}, personId, role);
         VERIFY_OR_THROW(eventId.has_value());
         return *eventId;
     }
@@ -69,7 +70,7 @@ class TestPersonEventTabModel : public QObject {
      */
     IntegerPrimaryKey insertTypedEvent(IntegerPrimaryKey personId, const QString& type, const QString& role, int year) {
         const auto date = dateInYear(year).toDatabaseFormat();
-        const auto eventId = EventRepository().insertFullEvent(type, date, u""_s, u""_s, personId, role);
+        const auto eventId = EventRepository().insertFullEvent({.type = type, .date = date}, personId, role);
         VERIFY_OR_THROW(eventId.has_value());
         return *eventId;
     }
@@ -154,7 +155,7 @@ private Q_SLOTS:
         const auto date = dateInYear(1900).toDatabaseFormat();
         QVERIFY(
             EventRepository()
-                .insertFullEvent(u"Birth"_s, date, u""_s, u""_s, personId, u"Primary"_s, locationId)
+                .insertFullEvent({.type = u"Birth"_s, .date = date, .locationId = locationId}, personId, u"Primary"_s)
                 .has_value()
         );
 
@@ -188,7 +189,7 @@ private Q_SLOTS:
     void emptyDateHasNoValueAndSortsLast() {
         const auto personId = insertPerson();
         const EventRepository repo;
-        QVERIFY(repo.insertEventWithRelation(u"Birth"_s, personId, u"Primary"_s).has_value());
+        QVERIFY(repo.insertFullEvent({.type = u"Birth"_s}, personId, u"Primary"_s).has_value());
         insertEvent(personId, u"Primary"_s, 1900);
 
         Model model(personId);
@@ -222,7 +223,7 @@ private Q_SLOTS:
         QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::QtTest);
 
         const EventRepository repo;
-        const auto eventId = repo.insertEvent(u"Marriage"_s);
+        const auto eventId = repo.insertEvent({.type = u"Marriage"_s});
         QVERIFY(eventId.has_value());
         QVERIFY(repo.insertEventRelation(*eventId, personId, u"Witness"_s).has_value());
 

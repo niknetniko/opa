@@ -49,7 +49,7 @@ private Q_SLOTS:
 
     void testInsertAndFindEventById() {
         EventRepository repo;
-        auto id = repo.insertEvent(u"Birth"_s);
+        auto id = repo.insertEvent({.type = u"Birth"_s});
         QVERIFY(id.has_value());
 
         auto result = repo.findEventById(*id);
@@ -63,11 +63,15 @@ private Q_SLOTS:
 
     void testUpdateEvent() {
         EventRepository repo;
-        auto id = repo.insertEvent(u"Birth"_s);
+        auto id = repo.insertEvent({.type = u"Birth"_s});
         QVERIFY(id.has_value());
 
-        bool ok = repo.updateEvent(*id, u"Birth"_s, u"1900-01-01"_s, u"Test event"_s, u"A note"_s);
-        QVERIFY(ok);
+        auto event = repo.findEventById(*id);
+        QVERIFY(event.has_value());
+        event->date = u"1900-01-01"_s;
+        event->name = u"Test event"_s;
+        event->note = u"A note"_s;
+        QVERIFY(repo.updateEvent(*event));
 
         auto result = repo.findEventById(*id);
         QVERIFY(result.has_value());
@@ -76,9 +80,58 @@ private Q_SLOTS:
         QCOMPARE(result->note, u"A note"_s);
     }
 
+    void testInsertAndUpdateKeepAllColumns() {
+        EventRepository repo;
+        const auto locationId = insertQuery(u"INSERT INTO locations (name, type) VALUES ('Gent', 'City')"_s);
+        const auto familyId = insertQuery(u"INSERT INTO families DEFAULT VALUES"_s);
+
+        auto id = repo.insertEvent({
+            .type = u"Marriage"_s,
+            .date = u"1880-05-14"_s,
+            .name = u"Wedding"_s,
+            .note = u"A note"_s,
+            .locationId = locationId,
+            .familyId = familyId,
+        });
+        QVERIFY(id.has_value());
+
+        auto event = repo.findEventById(*id);
+        QVERIFY(event.has_value());
+        QCOMPARE(event->type, u"Marriage"_s);
+        QCOMPARE(event->date, u"1880-05-14"_s);
+        QCOMPARE(event->name, u"Wedding"_s);
+        QCOMPARE(event->note, u"A note"_s);
+        QCOMPARE(event->locationId, std::optional(locationId));
+        QCOMPARE(event->familyId, std::optional(familyId));
+
+        // Writing back what was read changes nothing, the family included.
+        event->name = u"Church wedding"_s;
+        QVERIFY(repo.updateEvent(*event));
+        const auto updated = repo.findEventById(*id);
+        QVERIFY(updated.has_value());
+        QCOMPARE(updated->name, u"Church wedding"_s);
+        QCOMPARE(updated->locationId, std::optional(locationId));
+        QCOMPARE(updated->familyId, std::optional(familyId));
+    }
+
+    void testUpdateMovesEventToOtherFamily() {
+        EventRepository repo;
+        const auto first = insertQuery(u"INSERT INTO families DEFAULT VALUES"_s);
+        const auto second = insertQuery(u"INSERT INTO families DEFAULT VALUES"_s);
+        auto id = repo.insertEvent({.type = u"Birth"_s, .familyId = first});
+        QVERIFY(id.has_value());
+
+        auto event = repo.findEventById(*id);
+        QVERIFY(event.has_value());
+        event->familyId = second;
+        QVERIFY(repo.updateEvent(*event));
+
+        QCOMPARE(repo.findEventById(*id)->familyId, std::optional(second));
+    }
+
     void testDeleteEvent() {
         EventRepository repo;
-        auto id = repo.insertEvent(u"Birth"_s);
+        auto id = repo.insertEvent({.type = u"Birth"_s});
         QVERIFY(id.has_value());
 
         bool ok = repo.deleteEvent(*id);
@@ -99,7 +152,7 @@ private Q_SLOTS:
     void testInsertAndFindRelationsForEvent() {
         auto personId = insertPerson();
         EventRepository repo;
-        auto eventId = repo.insertEvent(u"Birth"_s);
+        auto eventId = repo.insertEvent({.type = u"Birth"_s});
         QVERIFY(eventId.has_value());
 
         auto relationId = repo.insertEventRelation(*eventId, personId, u"Primary"_s);
@@ -116,8 +169,8 @@ private Q_SLOTS:
     void testFindRelationsForPerson() {
         auto personId = insertPerson();
         EventRepository repo;
-        auto eventId1 = repo.insertEvent(u"Birth"_s);
-        auto eventId2 = repo.insertEvent(u"Death"_s);
+        auto eventId1 = repo.insertEvent({.type = u"Birth"_s});
+        auto eventId2 = repo.insertEvent({.type = u"Death"_s});
         QVERIFY(eventId1.has_value());
         QVERIFY(eventId2.has_value());
 
@@ -131,7 +184,7 @@ private Q_SLOTS:
     void testDeleteEventRelation() {
         auto personId = insertPerson();
         EventRepository repo;
-        auto eventId = repo.insertEvent(u"Birth"_s);
+        auto eventId = repo.insertEvent({.type = u"Birth"_s});
         QVERIFY(eventId.has_value());
 
         auto relationId = repo.insertEventRelation(*eventId, personId, u"Primary"_s);
@@ -145,7 +198,7 @@ private Q_SLOTS:
 
     void testFindRelationsForEventEmpty() {
         EventRepository repo;
-        auto eventId = repo.insertEvent(u"Birth"_s);
+        auto eventId = repo.insertEvent({.type = u"Birth"_s});
         QVERIFY(eventId.has_value());
 
         auto relations = repo.findRelationsForEvent(*eventId);
@@ -159,7 +212,7 @@ private Q_SLOTS:
         insertName(personId, 1, u"Jan"_s, u"Dam"_s);
 
         EventRepository repo;
-        auto eventId = repo.insertEvent(u"Birth"_s);
+        auto eventId = repo.insertEvent({.type = u"Birth"_s});
         QVERIFY(eventId.has_value());
         QVERIFY(repo.insertEventRelation(*eventId, personId, u"Primary"_s));
 
@@ -175,7 +228,7 @@ private Q_SLOTS:
         auto personId = insertPerson();
 
         EventRepository repo;
-        auto eventId = repo.insertEvent(u"Birth"_s);
+        auto eventId = repo.insertEvent({.type = u"Birth"_s});
         QVERIFY(eventId.has_value());
         QVERIFY(repo.insertEventRelation(*eventId, personId, u"Primary"_s));
 
@@ -195,7 +248,7 @@ private Q_SLOTS:
         insertName(mother, 1, u"Maria"_s, u"De Smet"_s);
 
         EventRepository repo;
-        auto eventId = repo.insertEvent(u"Birth"_s);
+        auto eventId = repo.insertEvent({.type = u"Birth"_s});
         QVERIFY(eventId.has_value());
         QVERIFY(repo.insertEventRelation(*eventId, child, u"Primary"_s));
         QVERIFY(repo.insertEventRelation(*eventId, mother, u"Mother"_s));
@@ -215,8 +268,8 @@ private Q_SLOTS:
         auto otherId = insertPerson();
 
         EventRepository repo;
-        auto eventId = repo.insertEvent(u"Birth"_s);
-        auto otherEventId = repo.insertEvent(u"Death"_s);
+        auto eventId = repo.insertEvent({.type = u"Birth"_s});
+        auto otherEventId = repo.insertEvent({.type = u"Death"_s});
         QVERIFY(eventId.has_value());
         QVERIFY(otherEventId.has_value());
         QVERIFY(repo.insertEventRelation(*eventId, personId, u"Primary"_s));
@@ -232,7 +285,7 @@ private Q_SLOTS:
         insertName(personId, 1, u"Karel"_s, u"Bauwens"_s);
 
         EventRepository repo;
-        auto eventId = repo.insertEvent(u"Baptism"_s);
+        auto eventId = repo.insertEvent({.type = u"Baptism"_s});
         QVERIFY(eventId.has_value());
         QVERIFY(repo.insertEventRelation(*eventId, personId, u"Witness"_s));
         QVERIFY(repo.insertEventRelation(*eventId, personId, u"Godparent"_s));
@@ -247,7 +300,7 @@ private Q_SLOTS:
     void testUpdateEventRelationRole() {
         auto personId = insertPerson();
         EventRepository repo;
-        auto eventId = repo.insertEvent(u"Birth"_s);
+        auto eventId = repo.insertEvent({.type = u"Birth"_s});
         QVERIFY(eventId.has_value());
 
         auto relationId = repo.insertEventRelation(*eventId, personId, u"Primary"_s);
@@ -267,7 +320,7 @@ private Q_SLOTS:
         auto sourceId = insertQuery(u"INSERT INTO sources (title, type, confidence) VALUES ('Test', '', 3)"_s);
 
         EventRepository repo;
-        auto eventId = repo.insertEvent(u"Birth"_s);
+        auto eventId = repo.insertEvent({.type = u"Birth"_s});
         QVERIFY(eventId.has_value());
 
         auto relationId = repo.insertEventRelation(*eventId, personId, u"Primary"_s);

@@ -29,6 +29,7 @@ ecm_add_tests(
   person_name_tab_model_test.cpp
   list_sidebar_test.cpp
   enum_utils_test.cpp
+  event_types_test.cpp
   transaction_batching_test.cpp
   openai_compatible_service_test.cpp
   LINK_LIBRARIES opa-lib Qt::Test)

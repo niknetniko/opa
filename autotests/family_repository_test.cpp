@@ -231,6 +231,23 @@ private Q_SLOTS:
         );
     }
 
+    void testViewAdoptedChildIsInBothFamilies() {
+        const auto father = addPerson(u"Pieter"_s, u"Peeters"_s, u"Male"_s);
+        const auto adopter = addPerson(u"Anna"_s, u"Claeys"_s, u"Female"_s);
+        const auto child = addPerson(u"Jan"_s, u"Peeters"_s, u"Male"_s);
+        const auto birthFamily = addFamily();
+        const auto birth = addEvent(u"Birth"_s, birthFamily);
+        link(birth, child, u"Primary"_s);
+        link(birth, father, u"Father"_s);
+        const auto adoptiveFamily = addFamily();
+        const auto adoption = addEvent(u"Adoption"_s, adoptiveFamily);
+        link(adoption, child, u"Primary"_s);
+        link(adoption, adopter, u"AdoptiveParent"_s);
+
+        QCOMPARE(viewRows(birthFamily), sorted({row(father, u"Partner"_s), row(child, u"Child"_s)}));
+        QCOMPARE(viewRows(adoptiveFamily), sorted({row(adopter, u"Partner"_s), row(child, u"Child"_s)}));
+    }
+
     void testViewCollapsesRepeatedMembership() {
         const auto father = addPerson(u"Pieter"_s, u"Peeters"_s, u"Male"_s);
         const auto mother = addPerson(u"Maria"_s, u"De Smet"_s, u"Female"_s);
@@ -281,7 +298,7 @@ private Q_SLOTS:
     void testViewMatchesTypeAndRoleLists() {
         const auto person = addPerson(u"Some"_s, u"One"_s, u"Unknown"_s);
 
-        for (const auto type: EventTypes::birthEventsInOrder()) {
+        for (const auto type: EventTypes::childEventsInOrder()) {
             const auto family = addFamily();
             link(addEvent(enumToString(type), family), person, u"Primary"_s);
             QCOMPARE(viewRows(family), QStringList {row(person, u"Child"_s)});
@@ -496,28 +513,6 @@ private Q_SLOTS:
         QVERIFY(id1.has_value());
         QVERIFY(id2.has_value());
         QVERIFY(*id1 != *id2);
-    }
-
-    void testLinkEventToFamilyReturnsTrueOnSuccess() {
-        auto eventId = insertQuery(u"INSERT INTO events (type) VALUES ('Birth')"_s);
-        FamilyRepository repo;
-        auto familyId = repo.createFamily();
-        QVERIFY(familyId.has_value());
-
-        QVERIFY(repo.linkEventToFamily(eventId, *familyId));
-    }
-
-    void testLinkEventToFamilyUpdatesEvent() {
-        auto eventId = insertQuery(u"INSERT INTO events (type) VALUES ('Birth')"_s);
-        FamilyRepository repo;
-        auto familyId = repo.createFamily();
-        QVERIFY(familyId.has_value());
-        repo.linkEventToFamily(eventId, *familyId);
-
-        QSqlQuery q;
-        QVERIFY(q.exec(u"SELECT family_id FROM events WHERE id = %1"_s.arg(eventId)));
-        QVERIFY(q.next());
-        QCOMPARE(q.value(0).toLongLong(), *familyId);
     }
 };
 

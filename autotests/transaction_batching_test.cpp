@@ -238,7 +238,7 @@ private Q_SLOTS:
 
         auto result = executeInTransaction([&]() -> std::optional<IntegerPrimaryKey> {
             EventRepository repo;
-            auto eventId = repo.insertEvent(u"Birth"_s);
+            auto eventId = repo.insertEvent({.type = u"Birth"_s});
             // Notification should be queued, not emitted.
             VERIFY_OR_THROW(spy.count() == 0);
             return eventId;
@@ -255,7 +255,7 @@ private Q_SLOTS:
 
         auto result = executeInTransaction([&]() -> std::optional<IntegerPrimaryKey> {
             EventRepository repo;
-            VERIFY_OR_THROW(repo.insertEvent(u"Birth"_s).has_value());
+            VERIFY_OR_THROW(repo.insertEvent({.type = u"Birth"_s}).has_value());
             // Signal abort — transaction will be rolled back.
             return std::nullopt;
         });
@@ -271,7 +271,7 @@ private Q_SLOTS:
         auto result = executeInTransaction([&]() -> std::optional<bool> {
             // Inner transaction should detect active transaction and skip.
             EventRepository repo;
-            auto eventId = repo.insertEventWithRelation(u"Birth"_s, personId, u"Primary"_s);
+            auto eventId = repo.insertFullEvent({.type = u"Birth"_s}, personId, u"Primary"_s);
             VERIFY_OR_THROW(eventId.has_value());
             return true;
         });
@@ -294,8 +294,8 @@ private Q_SLOTS:
         auto result = executeInTransaction([&]() -> std::optional<bool> {
             EventRepository repo;
 
-            // insertEventWithRelation calls executeInTransaction internally.
-            auto eventId = repo.insertEventWithRelation(u"Birth"_s, personId, u"Primary"_s);
+            // insertFullEvent calls executeInTransaction internally.
+            auto eventId = repo.insertFullEvent({.type = u"Birth"_s}, personId, u"Primary"_s);
             VERIFY_OR_THROW(eventId.has_value());
 
             // Inner transaction's guard destructed, but outer is still active.
@@ -319,8 +319,11 @@ private Q_SLOTS:
         auto result = executeInTransaction([&]() -> std::optional<IntegerPrimaryKey> {
             EventRepository repo;
 
-            auto eventId =
-                repo.insertFullEvent(u"Birth"_s, u"1900-01-01"_s, u"Test"_s, u"Note"_s, personId, u"Primary"_s);
+            auto eventId = repo.insertFullEvent(
+                {.type = u"Birth"_s, .date = u"1900-01-01"_s, .name = u"Test"_s, .note = u"Note"_s},
+                personId,
+                u"Primary"_s
+            );
             VERIFY_OR_THROW(eventId.has_value());
 
             // Nothing should have been emitted yet.
@@ -372,7 +375,7 @@ private Q_SLOTS:
 
         // First transaction.
         auto result1 = executeInTransaction([&]() -> std::optional<IntegerPrimaryKey> {
-            return EventRepository().insertEvent(u"Birth"_s);
+            return EventRepository().insertEvent({.type = u"Birth"_s});
         });
         QVERIFY(result1.has_value());
         auto countAfterFirst = spy.count();
@@ -380,7 +383,7 @@ private Q_SLOTS:
 
         // Second transaction.
         auto result2 = executeInTransaction([&]() -> std::optional<IntegerPrimaryKey> {
-            return EventRepository().insertEvent(u"Death"_s);
+            return EventRepository().insertEvent({.type = u"Death"_s});
         });
         QVERIFY(result2.has_value());
         QVERIFY(spy.count() > countAfterFirst);
@@ -437,7 +440,7 @@ private Q_SLOTS:
         try {
             executeInTransaction([&]() -> std::optional<IntegerPrimaryKey> {
                 EventRepository repo;
-                VERIFY_OR_THROW(repo.insertEvent(u"Birth"_s).has_value());
+                VERIFY_OR_THROW(repo.insertEvent({.type = u"Birth"_s}).has_value());
                 throw std::runtime_error("test failure");
             });
         } catch (const std::runtime_error&) {
@@ -460,7 +463,7 @@ private Q_SLOTS:
             EventRepository repo;
 
             // This nested call queues notifications for Events and EventRelations.
-            auto eventId = repo.insertEventWithRelation(u"Birth"_s, personId, u"Primary"_s);
+            auto eventId = repo.insertFullEvent({.type = u"Birth"_s}, personId, u"Primary"_s);
             VERIFY_OR_THROW(eventId.has_value());
 
             // Signal abort — outer transaction rolls back.
@@ -478,7 +481,7 @@ private Q_SLOTS:
 
         // First transaction with batching.
         executeInTransaction([&]() -> std::optional<IntegerPrimaryKey> {
-            return EventRepository().insertEvent(u"Birth"_s);
+            return EventRepository().insertEvent({.type = u"Birth"_s});
         });
 
         spy.clear();
@@ -490,35 +493,6 @@ private Q_SLOTS:
 
     // ==================== Composite repository methods ====================
 
-    void testInsertEventWithRelationBatchesNotifications() {
-        QSignalSpy spy(&DataEventBroker::instance(), &DataEventBroker::entityChanged);
-        QVERIFY(spy.isValid());
-
-        auto personId = insertPerson();
-        spy.clear();
-
-        auto result = EventRepository().insertEventWithRelation(u"Birth"_s, personId, u"Primary"_s);
-        QVERIFY(result.has_value());
-
-        // Notifications should have been flushed after the transaction.
-        QVERIFY(spy.count() > 0);
-
-        // Check that both Events and EventRelations notifications were emitted.
-        bool hasEventNotification = false;
-        bool hasRelationNotification = false;
-        for (const auto& call: spy) {
-            auto table = call.at(0).toString();
-            if (table == Schema::Events::table) {
-                hasEventNotification = true;
-            }
-            if (table == Schema::EventRelations::table) {
-                hasRelationNotification = true;
-            }
-        }
-        QVERIFY(hasEventNotification);
-        QVERIFY(hasRelationNotification);
-    }
-
     void testInsertFullEventBatchesNotifications() {
         QSignalSpy spy(&DataEventBroker::instance(), &DataEventBroker::entityChanged);
         QVERIFY(spy.isValid());
@@ -526,8 +500,11 @@ private Q_SLOTS:
         auto personId = insertPerson();
         spy.clear();
 
-        auto result =
-            EventRepository().insertFullEvent(u"Birth"_s, u"1900-01-01"_s, u"Test"_s, u""_s, personId, u"Primary"_s);
+        auto result = EventRepository().insertFullEvent(
+            {.type = u"Birth"_s, .date = u"1900-01-01"_s, .name = u"Test"_s},
+            personId,
+            u"Primary"_s
+        );
         QVERIFY(result.has_value());
 
         // Check that Events and EventRelations notifications were emitted.
@@ -550,10 +527,12 @@ private Q_SLOTS:
         auto personId = insertPerson();
 
         auto eventId = EventRepository().insertFullEvent(
-            u"Birth"_s,
-            u"1950-06-15"_s,
-            u"Birth of John"_s,
-            u"<p>Hospital</p>"_s,
+            {
+                .type = u"Birth"_s,
+                .date = u"1950-06-15"_s,
+                .name = u"Birth of John"_s,
+                .note = u"<p>Hospital</p>"_s,
+            },
             personId,
             u"Primary"_s
         );
@@ -586,12 +565,20 @@ private Q_SLOTS:
             EventRepository repo;
 
             // Simulate what EventEditorDialog::accept() does.
-            auto eventId = repo.insertFullEvent(u"Birth"_s, u"1900-01-01"_s, u"Test"_s, u""_s, personId, u"Primary"_s);
+            auto eventId = repo.insertFullEvent(
+                {.type = u"Birth"_s, .date = u"1900-01-01"_s, .name = u"Test"_s},
+                personId,
+                u"Primary"_s
+            );
             VERIFY_OR_THROW(eventId.has_value());
 
             // Additional operations that would fail without batching.
-            bool ok = repo.updateEvent(*eventId, u"Birth"_s, u"1900-02-02"_s, u"Updated"_s, u"New note"_s);
-            VERIFY_OR_THROW(ok);
+            auto event = repo.findEventById(*eventId);
+            VERIFY_OR_THROW(event.has_value());
+            event->date = u"1900-02-02"_s;
+            event->name = u"Updated"_s;
+            event->note = u"New note"_s;
+            VERIFY_OR_THROW(repo.updateEvent(*event));
 
             // All notifications should still be queued.
             VERIFY_OR_THROW(spy.count() == 0);
@@ -618,7 +605,11 @@ private Q_SLOTS:
         auto result = executeInTransaction([&]() -> std::optional<bool> {
             EventRepository repo;
 
-            auto eventId = repo.insertFullEvent(u"Birth"_s, u"1900-01-01"_s, u"Test"_s, u""_s, personId, u"Primary"_s);
+            auto eventId = repo.insertFullEvent(
+                {.type = u"Birth"_s, .date = u"1900-01-01"_s, .name = u"Test"_s},
+                personId,
+                u"Primary"_s
+            );
             VERIFY_OR_THROW(eventId.has_value());
 
             bool ok = repo.addEventCitation(*eventId, sourceId);
@@ -661,7 +652,11 @@ private Q_SLOTS:
         auto result = executeInTransaction([&]() -> std::optional<bool> {
             EventRepository repo;
 
-            auto eventId = repo.insertFullEvent(u"Birth"_s, u"1900-01-01"_s, u"Test"_s, u""_s, personId, u"Primary"_s);
+            auto eventId = repo.insertFullEvent(
+                {.type = u"Birth"_s, .date = u"1900-01-01"_s, .name = u"Test"_s},
+                personId,
+                u"Primary"_s
+            );
             VERIFY_OR_THROW(eventId.has_value());
 
             // Try to add a citation with a non-existent source — fails due to FK constraint.
@@ -703,13 +698,13 @@ private Q_SLOTS:
         auto result = executeInTransaction([&]() -> std::optional<bool> {
             EventRepository repo;
 
-            auto id1 = repo.insertEvent(u"Birth"_s);
+            auto id1 = repo.insertEvent({.type = u"Birth"_s});
             VERIFY_OR_THROW(id1.has_value());
             outerInserts++;
 
             // Nested transaction — should just run the lambda.
             auto innerResult = executeInTransaction([&]() -> std::optional<IntegerPrimaryKey> {
-                auto id2 = repo.insertEvent(u"Death"_s);
+                auto id2 = repo.insertEvent({.type = u"Death"_s});
                 VERIFY_OR_THROW(id2.has_value());
                 innerInserts++;
                 return id2;
@@ -733,7 +728,7 @@ private Q_SLOTS:
         auto result = executeInTransaction([&]() -> std::optional<bool> {
             EventRepository repo;
 
-            auto id1 = repo.insertEvent(u"Birth"_s);
+            auto id1 = repo.insertEvent({.type = u"Birth"_s});
             VERIFY_OR_THROW(id1.has_value());
 
             // Nested call returns nullopt — signals failure.
