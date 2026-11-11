@@ -16,6 +16,7 @@
 #include "utils/enum_utils.h"
 
 #include <QDate>
+#include <QMetaEnum>
 #include <QSqlDatabase>
 #include <QSqlQuery>
 #include <QTest>
@@ -248,43 +249,57 @@ private Q_SLOTS:
         db.close();
     }
 
-    void testFindAncestorsForPersonReturnsAll() {
+    /**
+     * The ancestors as "person child role", with "-" for the person themselves.
+     */
+    static QStringList ancestorRows(
+        const IntegerPrimaryKey person,
+        const QList<ParentKinds::Values>& kinds = {ParentKinds::Values::Biological}
+    ) {
+        QStringList result;
+        for (const auto& ancestor: FamilyRepository().findAncestorsOfPerson(person, kinds)) {
+            result.append(
+                ancestor.childId ? u"%1 %2 %3"_s.arg(ancestor.personId).arg(*ancestor.childId).arg(ancestor.role)
+                                 : u"%1 -"_s.arg(ancestor.personId)
+            );
+        }
+        return result;
+    }
+
+    static QString ancestorRow(const IntegerPrimaryKey person, const IntegerPrimaryKey child, const QString& role) {
+        return u"%1 %2 %3"_s.arg(person).arg(child).arg(role);
+    }
+
+    void testFindAncestorsOfPersonWithoutParents() {
+        const auto person = addPerson(u"Root"_s);
+
+        QCOMPARE(ancestorRows(person), QStringList {u"%1 -"_s.arg(person)});
+    }
+
+    void testFindAncestorsOfPersonStartsWithThePerson() {
         auto [fatherId, motherId, childId] = addParentAndChild();
 
-        FamilyRepository repo;
-        auto ancestors = repo.findAncestorsForPerson(childId);
+        const auto rows = ancestorRows(childId);
 
-        // Child itself plus father and mother.
-        QCOMPARE(ancestors.size(), 3);
+        QCOMPARE(rows.first(), u"%1 -"_s.arg(childId));
+        QCOMPARE(
+            sorted(rows.mid(1)),
+            sorted({ancestorRow(fatherId, childId, u"Father"_s), ancestorRow(motherId, childId, u"Mother"_s)})
+        );
     }
 
-    void testFindAncestorsForPersonWithNoParents() {
-        auto personId = addPerson(u"Root"_s, u"Person"_s, u"Unknown"_s);
-
-        FamilyRepository repo;
-        auto ancestors = repo.findAncestorsForPerson(personId);
-
-        QCOMPARE(ancestors.size(), 1);
-        QCOMPARE(ancestors.first().childId, personId);
-        QVERIFY(!ancestors.first().fatherId.has_value());
-        QVERIFY(!ancestors.first().motherId.has_value());
-    }
-
-    void testFindAncestorsForPersonChildHasCorrectParents() {
+    void testFindAncestorsOfPersonFollowsGenerations() {
         auto [fatherId, motherId, childId] = addParentAndChild();
+        const auto grandmother = addPerson(u"Grandmother"_s);
+        addEventOf(u"Baptism"_s, fatherId, {{grandmother, u"Mother"_s}});
 
-        FamilyRepository repo;
-        auto ancestors = repo.findAncestorsForPerson(childId);
+        const auto rows = ancestorRows(childId);
 
-        // First result should be the child itself.
-        QCOMPARE(ancestors.first().childId, childId);
-        QVERIFY(ancestors.first().fatherId.has_value());
-        QCOMPARE(*ancestors.first().fatherId, fatherId);
-        QVERIFY(ancestors.first().motherId.has_value());
-        QCOMPARE(*ancestors.first().motherId, motherId);
+        QCOMPARE(rows.size(), 4);
+        QVERIFY(rows.contains(ancestorRow(grandmother, fatherId, u"Mother"_s)));
     }
 
-    void testFindAncestorsOnlyUsesChildEvents() {
+    void testFindAncestorsOfPersonOnlyUsesChildEvents() {
         const auto father = addPerson(u"Pieter"_s);
         const auto priest = addPerson(u"Priest"_s);
         const auto child = addPerson(u"Jan"_s);
@@ -292,15 +307,74 @@ private Q_SLOTS:
         // A role typed on another event does not make someone a parent.
         addEventOf(u"Funeral"_s, child, {{priest, u"Father"_s}});
 
-        const auto ancestors = FamilyRepository().findAncestorsForPerson(child);
-
-        QCOMPARE(ancestors.size(), 2);
-        QCOMPARE(ancestors.first().fatherId, std::optional(father));
+        QCOMPARE(ancestorRows(child), QStringList({u"%1 -"_s.arg(child), ancestorRow(father, child, u"Father"_s)}));
     }
 
-    /**
-     * The views have the lists of types and roles in SQL; they must match the lists in C++.
-     */
+    void testFindAncestorsOfPersonOnlyFollowsTheGivenKinds() {
+        const auto mother = addPerson(u"Mother"_s);
+        const auto adoptive = addPerson(u"Adoptive"_s);
+        const auto child = addPerson(u"Child"_s);
+        addEventOf(u"Birth"_s, child, {{mother, u"Mother"_s}});
+        addEventOf(u"Adoption"_s, child, {{adoptive, u"AdoptiveParent"_s}});
+
+        QCOMPARE(ancestorRows(child), QStringList({u"%1 -"_s.arg(child), ancestorRow(mother, child, u"Mother"_s)}));
+        QCOMPARE(
+            ancestorRows(child, {ParentKinds::Values::Biological, ParentKinds::Values::Adoptive}),
+            QStringList({
+                u"%1 -"_s.arg(child),
+                ancestorRow(mother, child, u"Mother"_s),
+                ancestorRow(adoptive, child, u"AdoptiveParent"_s),
+            })
+        );
+    }
+
+    void testFindAncestorsOfPersonUsesTheFirstRoleOfAParent() {
+        const auto father = addPerson(u"Father"_s);
+        const auto child = addPerson(u"Child"_s);
+        addEventOf(u"Birth"_s, child, {{father, u"Father"_s}});
+        addEventOf(u"Recognition"_s, child, {{father, u"RecognizedParent"_s}});
+
+        QCOMPARE(ancestorRows(child), QStringList({u"%1 -"_s.arg(child), ancestorRow(father, child, u"Father"_s)}));
+    }
+
+    void testFindAncestorsOfPersonThroughTwoChildren() {
+        // The parents of the child are cousins: their grandfather is reached through both.
+        const auto grandfather = addPerson(u"Grandfather"_s);
+        const auto uncle = addPerson(u"Uncle"_s);
+        const auto aunt = addPerson(u"Aunt"_s);
+        addEventOf(u"Birth"_s, uncle, {{grandfather, u"Father"_s}});
+        addEventOf(u"Birth"_s, aunt, {{grandfather, u"Father"_s}});
+        const auto father = addPerson(u"Father"_s);
+        const auto mother = addPerson(u"Mother"_s);
+        addEventOf(u"Birth"_s, father, {{uncle, u"Father"_s}});
+        addEventOf(u"Birth"_s, mother, {{aunt, u"Mother"_s}});
+        const auto child = addPerson(u"Child"_s);
+        addEventOf(u"Birth"_s, child, {{father, u"Father"_s}, {mother, u"Mother"_s}});
+
+        const auto rows = ancestorRows(child);
+
+        QCOMPARE(rows.size(), 7);
+        QVERIFY(rows.contains(ancestorRow(grandfather, uncle, u"Father"_s)));
+        QVERIFY(rows.contains(ancestorRow(grandfather, aunt, u"Father"_s)));
+    }
+
+    void testFindAncestorsOfPersonStopsAtACycle() {
+        // Wrong data: two people who are each other's parent.
+        const auto first = addPerson(u"First"_s);
+        const auto second = addPerson(u"Second"_s);
+        addEventOf(u"Birth"_s, first, {{second, u"Father"_s}});
+        addEventOf(u"Birth"_s, second, {{first, u"Father"_s}});
+
+        QCOMPARE(
+            ancestorRows(first),
+            QStringList({
+                u"%1 -"_s.arg(first),
+                ancestorRow(second, first, u"Father"_s),
+                ancestorRow(first, second, u"Father"_s),
+            })
+        );
+    }
+
     void testViewsMatchTypeAndRoleLists() {
         QStringList childTypes;
         for (const auto type: EventTypes::childEventsInOrder()) {
@@ -326,6 +400,13 @@ private Q_SLOTS:
             parentRoles.append(u"%1 %2"_s.arg(enumToString(roles[i])).arg(i));
         }
         QCOMPARE(rows(u"SELECT role || ' ' || sort FROM family_parent_roles"_s), sorted(parentRoles));
+
+        QStringList kinds;
+        const auto kindEnum = QMetaEnum::fromType<ParentKinds::Values>();
+        for (int i = 0; i < kindEnum.keyCount(); ++i) {
+            kinds.append(QString::fromLatin1(kindEnum.key(i)));
+        }
+        QCOMPARE(rows(u"SELECT DISTINCT kind FROM family_parent_roles"_s), sorted(kinds));
 
         const auto inOrder = [](const QList<EventTypes::Values>& types) {
             QStringList result;

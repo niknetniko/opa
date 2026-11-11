@@ -129,3 +129,23 @@ QList<Values> ownRoles();
 
 bool isOwnRole(const QString& databaseValue);
 }
+
+/**
+ * The kinds of parents, the `kind` of the `family_parent_roles` view. Two parents of the same kind on a child event
+ * are a couple.
+ */
+namespace ParentKinds {
+Q_NAMESPACE;
+
+enum class Values {
+    /**
+     * Mother, Father and RecognizedParent: the parents by birth or recognition.
+     */
+    Biological,
+    Adoptive,
+    Foster,
+    Step,
+};
+
+Q_ENUM_NS(Values);
+}

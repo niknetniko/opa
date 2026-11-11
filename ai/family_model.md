@@ -112,7 +112,8 @@ In `schema.sql`:
   `family_relationship_event_types`, `family_partner_roles`, `family_parent_roles (role, sort, kind)`,
   `birth_event_types (type, sort)` and `death_event_types (type, sort)`. A test in `family_repository_test` checks
   them against `EventTypes` and `EventRoles`. Two parents pair as a couple when their `kind` is the same: Father,
-  Mother and RecognizedParent are one kind (`Biological`).
+  Mother and RecognizedParent are one kind (`Biological`). The kinds are the values of `ParentKinds`
+  (`event_roles.h`), which the test also checks.
 - Building blocks: `partner_relations` (a person with two partner roles on one event counts once),
   `parent_roles_on_child_events`, `parent_links` (one row per child event and parent) and `couple_pairs` (the evidence
   for a couple, per event and in both orders; use it in `EXISTS`).
@@ -125,8 +126,9 @@ In `schema.sql`:
 - `families (a, b)` and `family_children (a, b, child_id, role_a, role_b)`: couples and single-parent families
   together, `b` NULL for a single parent. A person with a relationship event without a partner also has a
   single-parent family. Compare `b` with `IS`.
-- `person_summaries`: what a list shows of a person (first name, first birth and death with their places). Join it
-  with JOIN, not LEFT JOIN.
+- `person_summaries`: what a list shows of a person (first name, first birth with its event ID, and death, with their
+  places). Join it with JOIN, not LEFT JOIN.
+- `primary_names`: the first name of each person, without a join, so it can be the right side of a LEFT JOIN.
 
 The views can have `/* */` comments, without `;` in them. `--` comments are not supported by the script runner.
 
@@ -155,8 +157,9 @@ Without statistics, SQLite builds an automatic index on `event_relations.role` o
 `+c.role` in `parent_links` stops it (needed for a database created and filled in one session, which has no
 statistics yet), and `openDatabase` runs `PRAGMA optimize = 0x10002` when it opens an existing database.
 
-Measured on a generated tree of 21 000 people, with statistics: each pane query takes at most about 6 ms; the
-overview of the family list 1.1 s.
+Measured on a generated tree of 21 000 people, with statistics (2026-11-11): each pane query takes at most about
+6 ms, the ancestors of a person at most about 27 ms (the old ancestors query, before `parentage`, took more than
+15 s), the overview of the family list 1.6 s.
 
 ## Consequences
 
@@ -173,7 +176,7 @@ Changed:
   the "Relationship event" part (type, date, place) stays. The existing-parents warning and partner suggestion stay.
 - **Recognition dialog** (when there is one): pre-fills the known mother, so the couple forms on the same event.
 - **Repository queries:** `findFamiliesOfPerson`, `findHalfSiblingsOfPerson`, `FAMILIES_OVERVIEW_SQL` and the family
-  list dock move onto the new views. `ANCESTORS_SQL` already works on roles; check it uses the child-event list.
+  list dock move onto the new views. `ANCESTORS_SQL` moves onto `parentage`.
 - **Family pane:** headings by parents instead of family ID; "adopted" (or another kind) next to a child whose link to
   a parent is not biological; a single-parent family reads "other parent unknown".
 - **Navigation:** a tab or history entry for a family can point to a family that no longer exists after a role

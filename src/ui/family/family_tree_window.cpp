@@ -7,7 +7,6 @@
 #include "family_tree_window.h"
 
 #include "app/main_window.h"
-#include "family_tree_window_ancestor_model.h"
 #include "family_tree_window_graph_model.h"
 #include "widgets/formatted_identifier_delegate.h"
 
@@ -20,10 +19,8 @@
 #include <QtNodes/StyleCollection>
 
 FamilyTreeWindow::FamilyTreeWindow(IntegerPrimaryKey person, QWidget* parent) : QMainWindow(parent) {
-    auto* graphModel = new FamilyTreeWindowGraphModel(person);
-    const auto rootIndex = graphModel->findByChildId(person).constFirst();
-    auto* model = rootIndex.model();
-    const auto name = model->index(rootIndex.row(), FamilyTreeWindowAncestorModel::DISPLAY_NAME).data().toString();
+    auto* graphModel = new FamilyTreeWindowGraphModel(person, {ParentKinds::Values::Biological});
+    const auto name = graphModel->personName(static_cast<NodeId>(person));
     const auto id = format_id(FormattedIdentifierDelegate::PERSON, person);
     setWindowTitle(QStringLiteral("Pedigree for %1 [%2]").arg(name, id));
 

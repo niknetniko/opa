@@ -43,8 +43,9 @@ Families are derived from events; nothing about a family is stored. The model, i
 - `FamilyKey` (`family_entities.h`) identifies a family: two person IDs, or one for a single-parent family.
   `FamilyRepository` only reads: `findFamiliesOfPerson`, `findRelationshipEventsOfPerson` and
   `findHalfSiblingsOfPerson` for the pane (on the views, written so they stay fast for one person; see "Views" in
-  family_model.md), `findAllFamiliesOverview` for the dock (on the views), `findAncestorsForPerson` (parents from
-  child events only; the lowest ID if records disagree).
+  family_model.md), `findAllFamiliesOverview` for the dock (on the views), `findAncestorsOfPerson` for the
+  pedigree window (on `parentage`, one row per parent link, through the parent kinds it is given (`ParentKinds`, the
+  `kind` of `family_parent_roles`); the window passes Biological, so later the graph can offer a choice).
 - Parents dialog (`FamilyCreateDialog`, opened by Add Parent…): writes Father and Mother on the birth and optionally
   a new relationship event. It shows the existing relationship events and the other children of the chosen parents.
 - Family pane: no family IDs; the father before the mother in the card of the parents; one sentence per relationship

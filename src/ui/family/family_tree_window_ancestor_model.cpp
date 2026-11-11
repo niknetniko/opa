@@ -10,23 +10,21 @@
 
 #include <KLocalizedString>
 
-FamilyTreeWindowAncestorModel::FamilyTreeWindowAncestorModel(IntegerPrimaryKey personId, QObject* parent) :
+FamilyTreeWindowAncestorModel::FamilyTreeWindowAncestorModel(
+    IntegerPrimaryKey personId,
+    const QList<ParentKinds::Values>& parentKinds,
+    QObject* parent
+) :
     ObjectTableModel(parent) {
 
+    this->setColumn(PERSON_ID, i18n("Person ID"), &AncestorEntity::personId);
     this->setColumn(CHILD_ID, i18n("Child ID"), &AncestorEntity::childId);
-    this->setColumn(FATHER_ID, i18n("Father ID"), [](const AncestorEntity& e) -> QVariant {
-        return e.fatherId.has_value() ? QVariant(*e.fatherId) : QVariant();
-    });
-    this->setColumn(MOTHER_ID, i18n("Mother ID"), [](const AncestorEntity& e) -> QVariant {
-        return e.motherId.has_value() ? QVariant(*e.motherId) : QVariant();
-    });
-    this->setColumn(VISITED, i18n("Visited"), &AncestorEntity::visited);
-    this->setColumn(LEVEL, i18n("Level"), &AncestorEntity::level);
+    this->setColumn(ROLE, i18n("Role"), [](const AncestorEntity& e) { return EventRoles::toDisplayString(e.role); });
     this->setColumn(DISPLAY_NAME, i18n("Name"), [](const AncestorEntity& e) {
         return construct_display_name(e.titles, e.givenNames, e.prefix, e.surname);
     });
 
-    this->loadAndWatch<Schema::People, Schema::Names, Schema::Events, Schema::EventRelations>([personId] {
-        return FamilyRepository().findAncestorsForPerson(personId);
+    this->loadAndWatch<Schema::People, Schema::Names, Schema::Events, Schema::EventRelations>([personId, parentKinds] {
+        return FamilyRepository().findAncestorsOfPerson(personId, parentKinds);
     });
 }

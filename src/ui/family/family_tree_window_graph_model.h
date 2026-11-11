@@ -6,12 +6,14 @@
 
 #pragma once
 
+#include "database/event/event_roles.h"
 #include "database/schema.h"
 
-#include <QAbstractItemModel>
 #include <QPointF>
 #include <QSizeF>
 #include <QtNodes/AbstractGraphModel>
+#include <unordered_map>
+#include <unordered_set>
 
 using QtNodes::ConnectionId;
 using QtNodes::ConnectionPolicy;
@@ -22,19 +24,21 @@ using QtNodes::PortIndex;
 using QtNodes::PortRole;
 using QtNodes::PortType;
 
+class FamilyTreeWindowAncestorModel;
+
 struct NodeGeometryData {
     QSize size;
     QPointF pos;
 };
 
 /**
- * Maps a normal Qt model from the database to one that graph can use.
+ * The ancestors of a person as a graph: a node per person, a connection from each parent to their child.
  */
 class FamilyTreeWindowGraphModel : public QtNodes::AbstractGraphModel {
     Q_OBJECT
 
 public:
-    explicit FamilyTreeWindowGraphModel(IntegerPrimaryKey person);
+    FamilyTreeWindowGraphModel(IntegerPrimaryKey person, const QList<ParentKinds::Values>& parentKinds);
 
     [[nodiscard]] QtNodes::NodeFlags nodeFlags(NodeId nodeId) const override;
 
@@ -60,11 +64,19 @@ public:
     bool deleteConnection(ConnectionId connectionId) override;
     bool deleteNode(NodeId nodeId) override;
 
-    QModelIndexList findByChildId(NodeId childId) const;
+    /**
+     * The display name of a person in the graph.
+     */
+    [[nodiscard]] QString personName(NodeId nodeId) const;
 
 private:
-    QAbstractItemModel* sourceModel_;
-    mutable std::unordered_map<NodeId, NodeGeometryData> _nodeGeometryData;
+    FamilyTreeWindowAncestorModel* sourceModel_;
+    std::unordered_map<NodeId, QString> names_;
+    std::unordered_set<ConnectionId> connections_;
+    std::unordered_map<NodeId, NodeGeometryData> geometry_;
 
-    void calculateNodePositions() const;
+    /**
+     * Rebuilds the nodes, connections and positions from the ancestor model.
+     */
+    void rebuild();
 };

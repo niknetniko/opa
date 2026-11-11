@@ -6,6 +6,7 @@
 #pragma once
 
 #include "database/base_repository.h"
+#include "database/event/event_roles.h"
 #include "database/schema.h"
 #include "family_entities.h"
 
@@ -44,5 +45,10 @@ public:
      */
     [[nodiscard]] QList<FamilyOverviewRow> findAllFamiliesOverview() const;
 
-    [[nodiscard]] QList<AncestorEntity> findAncestorsForPerson(IntegerPrimaryKey personId) const;
+    /**
+     * The ancestors of a person, through the parents of the given kinds (from `parentage`, so the first role of a
+     * parent counts), as one row per parent link. The person comes first, as the only row without a child.
+     */
+    [[nodiscard]] QList<AncestorEntity>
+    findAncestorsOfPerson(IntegerPrimaryKey personId, const QList<ParentKinds::Values>& parentKinds) const;
 };

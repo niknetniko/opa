@@ -40,112 +40,50 @@ private Q_SLOTS:
         db.close();
     }
 
+    /**
+     * The rows of the model as "person child", with "-" for the person whose ancestors these are.
+     */
+    static QStringList rows(const IntegerPrimaryKey person) {
+        FamilyTreeWindowAncestorModel model {person, {ParentKinds::Values::Biological}};
+        QAbstractItemModelTester tester {&model};
+        QStringList result;
+        for (int row = 0; row < model.rowCount(); ++row) {
+            const auto child = model.index(row, FamilyTreeWindowAncestorModel::CHILD_ID).data();
+            result.append(u"%1 %2"_s.arg(model.index(row, FamilyTreeWindowAncestorModel::PERSON_ID).data().toString())
+                              .arg(child.isNull() ? u"-"_s : child.toString()));
+        }
+        return result;
+    }
+
     void testRootPersonGetsAllAncestors() {
-        FamilyTreeWindowAncestorModel model {1};
-
-        QCOMPARE(model.rowCount(), 8);
-
-        QCOMPARE(model.index(0, FamilyTreeWindowAncestorModel::CHILD_ID).data(), 1);
-        QCOMPARE(model.index(0, FamilyTreeWindowAncestorModel::FATHER_ID).data(), 3);
-        QCOMPARE(model.index(0, FamilyTreeWindowAncestorModel::MOTHER_ID).data(), 4);
-
-        QCOMPARE(model.index(1, FamilyTreeWindowAncestorModel::CHILD_ID).data(), 3);
-        QCOMPARE(model.index(1, FamilyTreeWindowAncestorModel::FATHER_ID).data(), 5);
-        QCOMPARE(model.index(1, FamilyTreeWindowAncestorModel::MOTHER_ID).data(), 6);
-
-        QCOMPARE(model.index(2, FamilyTreeWindowAncestorModel::CHILD_ID).data(), 4);
-        QCOMPARE(model.index(2, FamilyTreeWindowAncestorModel::FATHER_ID).data(), 7);
-        QCOMPARE(model.index(2, FamilyTreeWindowAncestorModel::MOTHER_ID).data(), 8);
-
-        QCOMPARE(model.index(3, FamilyTreeWindowAncestorModel::CHILD_ID).data(), 5);
-        QVERIFY(model.index(3, FamilyTreeWindowAncestorModel::FATHER_ID).data().isNull());
-        QVERIFY(model.index(3, FamilyTreeWindowAncestorModel::MOTHER_ID).data().isNull());
-
-        QCOMPARE(model.index(4, FamilyTreeWindowAncestorModel::CHILD_ID).data(), 6);
-        QCOMPARE(model.index(4, FamilyTreeWindowAncestorModel::FATHER_ID).data(), 9);
-        QVERIFY(model.index(4, FamilyTreeWindowAncestorModel::MOTHER_ID).data().isNull());
-
-        QCOMPARE(model.index(5, FamilyTreeWindowAncestorModel::CHILD_ID).data(), 7);
-        QCOMPARE(model.index(5, FamilyTreeWindowAncestorModel::FATHER_ID).data(), 9);
-        QVERIFY(model.index(5, FamilyTreeWindowAncestorModel::MOTHER_ID).data().isNull());
-
-        QCOMPARE(model.index(6, FamilyTreeWindowAncestorModel::CHILD_ID).data(), 8);
-        QVERIFY(model.index(6, FamilyTreeWindowAncestorModel::FATHER_ID).data().isNull());
-        QVERIFY(model.index(6, FamilyTreeWindowAncestorModel::MOTHER_ID).data().isNull());
-
-        QCOMPARE(model.index(7, FamilyTreeWindowAncestorModel::CHILD_ID).data(), 9);
-        QVERIFY(model.index(7, FamilyTreeWindowAncestorModel::FATHER_ID).data().isNull());
-        QVERIFY(model.index(7, FamilyTreeWindowAncestorModel::MOTHER_ID).data().isNull());
+        // Person 9 is the father of both 6 and 7, so a great-grandfather through two grandparents.
+        QCOMPARE(
+            rows(1),
+            QStringList({u"1 -"_s, u"3 1"_s, u"4 1"_s, u"5 3"_s, u"6 3"_s, u"7 4"_s, u"8 4"_s, u"9 6"_s, u"9 7"_s})
+        );
     }
 
     void testSiblingGetsAllAncestors() {
-        FamilyTreeWindowAncestorModel model {2};
-
-        QCOMPARE(model.rowCount(), 8);
-
-        QCOMPARE(model.index(0, FamilyTreeWindowAncestorModel::CHILD_ID).data(), 2);
-        QCOMPARE(model.index(0, FamilyTreeWindowAncestorModel::FATHER_ID).data(), 3);
-        QCOMPARE(model.index(0, FamilyTreeWindowAncestorModel::MOTHER_ID).data(), 4);
-
-        QCOMPARE(model.index(1, FamilyTreeWindowAncestorModel::CHILD_ID).data(), 3);
-        QCOMPARE(model.index(1, FamilyTreeWindowAncestorModel::FATHER_ID).data(), 5);
-        QCOMPARE(model.index(1, FamilyTreeWindowAncestorModel::MOTHER_ID).data(), 6);
-
-        QCOMPARE(model.index(2, FamilyTreeWindowAncestorModel::CHILD_ID).data(), 4);
-        QCOMPARE(model.index(2, FamilyTreeWindowAncestorModel::FATHER_ID).data(), 7);
-        QCOMPARE(model.index(2, FamilyTreeWindowAncestorModel::MOTHER_ID).data(), 8);
-
-        QCOMPARE(model.index(3, FamilyTreeWindowAncestorModel::CHILD_ID).data(), 5);
-        QVERIFY(model.index(3, FamilyTreeWindowAncestorModel::FATHER_ID).data().isNull());
-        QVERIFY(model.index(3, FamilyTreeWindowAncestorModel::MOTHER_ID).data().isNull());
-
-        QCOMPARE(model.index(4, FamilyTreeWindowAncestorModel::CHILD_ID).data(), 6);
-        QCOMPARE(model.index(4, FamilyTreeWindowAncestorModel::FATHER_ID).data(), 9);
-        QVERIFY(model.index(4, FamilyTreeWindowAncestorModel::MOTHER_ID).data().isNull());
-
-        QCOMPARE(model.index(5, FamilyTreeWindowAncestorModel::CHILD_ID).data(), 7);
-        QCOMPARE(model.index(5, FamilyTreeWindowAncestorModel::FATHER_ID).data(), 9);
-        QVERIFY(model.index(5, FamilyTreeWindowAncestorModel::MOTHER_ID).data().isNull());
-
-        QCOMPARE(model.index(6, FamilyTreeWindowAncestorModel::CHILD_ID).data(), 8);
-        QVERIFY(model.index(6, FamilyTreeWindowAncestorModel::FATHER_ID).data().isNull());
-        QVERIFY(model.index(6, FamilyTreeWindowAncestorModel::MOTHER_ID).data().isNull());
-
-        QCOMPARE(model.index(7, FamilyTreeWindowAncestorModel::CHILD_ID).data(), 9);
-        QVERIFY(model.index(7, FamilyTreeWindowAncestorModel::FATHER_ID).data().isNull());
-        QVERIFY(model.index(7, FamilyTreeWindowAncestorModel::MOTHER_ID).data().isNull());
+        QCOMPARE(
+            rows(2),
+            QStringList({u"2 -"_s, u"3 2"_s, u"4 2"_s, u"5 3"_s, u"6 3"_s, u"7 4"_s, u"8 4"_s, u"9 6"_s, u"9 7"_s})
+        );
     }
 
     void testParentGetsLessAncestors() {
-        FamilyTreeWindowAncestorModel model {3};
-
-        QCOMPARE(model.rowCount(), 4);
-
-        QCOMPARE(model.index(0, FamilyTreeWindowAncestorModel::CHILD_ID).data(), 3);
-        QCOMPARE(model.index(0, FamilyTreeWindowAncestorModel::FATHER_ID).data(), 5);
-        QCOMPARE(model.index(0, FamilyTreeWindowAncestorModel::MOTHER_ID).data(), 6);
-
-        QCOMPARE(model.index(1, FamilyTreeWindowAncestorModel::CHILD_ID).data(), 5);
-        QVERIFY(model.index(1, FamilyTreeWindowAncestorModel::FATHER_ID).data().isNull());
-        QVERIFY(model.index(1, FamilyTreeWindowAncestorModel::MOTHER_ID).data().isNull());
-
-        QCOMPARE(model.index(2, FamilyTreeWindowAncestorModel::CHILD_ID).data(), 6);
-        QCOMPARE(model.index(2, FamilyTreeWindowAncestorModel::FATHER_ID).data(), 9);
-        QVERIFY(model.index(2, FamilyTreeWindowAncestorModel::MOTHER_ID).data().isNull());
-
-        QCOMPARE(model.index(3, FamilyTreeWindowAncestorModel::CHILD_ID).data(), 9);
-        QVERIFY(model.index(3, FamilyTreeWindowAncestorModel::FATHER_ID).data().isNull());
-        QVERIFY(model.index(3, FamilyTreeWindowAncestorModel::MOTHER_ID).data().isNull());
+        QCOMPARE(rows(3), QStringList({u"3 -"_s, u"5 3"_s, u"6 3"_s, u"9 6"_s}));
     }
 
     void testGrandParentGetsNoAncestors() {
-        FamilyTreeWindowAncestorModel model {5};
+        QCOMPARE(rows(5), QStringList({u"5 -"_s}));
+    }
 
-        QCOMPARE(model.rowCount(), 1);
+    void testShowsTheNameAndRole() {
+        const FamilyTreeWindowAncestorModel model {3, {ParentKinds::Values::Biological}};
 
-        QCOMPARE(model.index(0, FamilyTreeWindowAncestorModel::CHILD_ID).data(), 5);
-        QVERIFY(model.index(0, FamilyTreeWindowAncestorModel::FATHER_ID).data().isNull());
-        QVERIFY(model.index(0, FamilyTreeWindowAncestorModel::MOTHER_ID).data().isNull());
+        QVERIFY(!model.index(0, FamilyTreeWindowAncestorModel::DISPLAY_NAME).data().toString().isEmpty());
+        QVERIFY(model.index(0, FamilyTreeWindowAncestorModel::ROLE).data().toString().isEmpty());
+        QVERIFY(!model.index(1, FamilyTreeWindowAncestorModel::ROLE).data().toString().isEmpty());
     }
 };
 

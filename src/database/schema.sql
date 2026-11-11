@@ -170,14 +170,15 @@ VALUES
   ('Primary'),
   ('Partner');
 
+/* The kinds are the values of ParentKinds. */
 CREATE VIEW family_parent_roles (role, sort, kind) AS
 VALUES
   ('Mother', 0, 'Biological'),
   ('Father', 1, 'Biological'),
   ('RecognizedParent', 2, 'Biological'),
-  ('AdoptiveParent', 3, 'AdoptiveParent'),
-  ('FosterParent', 4, 'FosterParent'),
-  ('Stepparent', 5, 'Stepparent');
+  ('AdoptiveParent', 3, 'Adoptive'),
+  ('FosterParent', 4, 'Foster'),
+  ('Stepparent', 5, 'Step');
 
 /* One row per partner role on any event: a person with two partner roles on one event counts once. */
 CREATE VIEW partner_relations AS
@@ -407,6 +408,33 @@ VALUES
   ('Funeral', 1);
 
 /*
+The first name of each person. Without a join, so it can be the right side of a LEFT JOIN.
+*/
+CREATE VIEW primary_names AS
+SELECT
+  n.person_id,
+  n.titles,
+  n.given_names,
+  n.prefix,
+  n.surname
+FROM
+  names AS n
+WHERE
+  n.id = (
+    SELECT
+      f.id
+    FROM
+      names AS f
+    WHERE
+      f.person_id = n.person_id
+    ORDER BY
+      f.sort,
+      f.id
+    LIMIT
+      1
+  );
+
+/*
 What a list shows of a person: the first name, and the first birth and death event (by type, then date).
 Join it with JOIN, not LEFT JOIN: SQLite cannot merge a view with joins into the right side of a LEFT JOIN.
 */
@@ -418,25 +446,14 @@ SELECT
   n.given_names,
   n.prefix,
   n.surname,
+  be.id AS born_event_id,
   be.date AS born_date,
   bl.name AS born_place,
   de.date AS died_date,
   dl.name AS died_place
 FROM
   people AS p
-  LEFT JOIN names AS n ON n.id = (
-    SELECT
-      id
-    FROM
-      names
-    WHERE
-      person_id = p.id
-    ORDER BY
-      sort,
-      id
-    LIMIT
-      1
-  )
+  LEFT JOIN primary_names AS n ON n.person_id = p.id
   LEFT JOIN events AS be ON be.id = (
     SELECT
       e.id
