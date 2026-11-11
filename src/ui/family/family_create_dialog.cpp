@@ -6,287 +6,480 @@
 
 #include "family_create_dialog.h"
 
-#include "app/welcome_view.h"
 #include "database/database.h"
 #include "database/event/event_repository.h"
+#include "database/event/event_roles.h"
+#include "database/event/event_types.h"
 #include "database/family/family_repository.h"
-#include "database/person/person_sex.h"
-#include "family_create_dialog_person_model.h"
+#include "database/name/names.h"
+#include "database/person/person_repository.h"
+#include "dates/date_formatter.h"
 #include "ui/person/person_chooser.h"
 #include "ui/person/person_create_dialog.h"
+#include "ui/person/person_label.h"
 #include "ui_family_create_dialog.h"
+#include "utils/enum_utils.h"
+#include "widgets/form_spacing.h"
 #include "widgets/formatted_identifier_delegate.h"
 
-#include <QCompleter>
-#include <QDataWidgetMapper>
+#include <KLocalizedString>
+#include <KMessageWidget>
+#include <QAction>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QSignalBlocker>
+#include <algorithm>
+
+using namespace Qt::StringLiterals;
 
 namespace {
-struct BirthEventDetails {
-    QVariant eventId;
-    bool isNew;
-};
+/**
+ * A date and a place, as in "14 May 1880, Gent", leaving out what is missing.
+ */
+QString dateAndPlace(const GenealogicalDate& date, const QString& place) {
+    QStringList parts;
+    if (const auto text = formatDate(date); !text.isEmpty()) {
+        parts.append(text);
+    }
+    if (!place.isEmpty()) {
+        parts.append(place);
+    }
+    return parts.join(i18nc("@item separator between a date and a place", ", "));
+}
 
-BirthEventDetails getOrCreateBirthEvent(IntegerPrimaryKey personId) {
-    const EventRepository repo;
-    const auto birthEvent = repo.findPrimaryBirthEventForPerson(personId);
+QString displayName(const PersonFamilyMemberEntity& member) {
+    return personLabel(
+        member.personId,
+        construct_display_name(member.titles, member.givenNames, member.prefix, member.surname)
+    );
+}
 
-    if (!birthEvent) {
-        const auto newEventId =
-            repo.insertEventWithRelation(QStringLiteral("Birth"), personId, QStringLiteral("Primary"));
-        return {.eventId = newEventId ? QVariant(*newEventId) : QVariant {}, .isNew = true};
+/**
+ * A person as shown in a parent field, so people with the same name can be told apart: "Pieter Peeters [P0007] ·
+ * 1820–1849 · Gent".
+ */
+QString personSummary(const IntegerPrimaryKey personId) {
+    const auto person = PersonRepository().findDisplayById(personId);
+    const auto name = person
+                          ? construct_display_name(person->titles, person->givenNames, person->prefix, person->surname)
+                          : QString();
+    QStringList parts {personLabel(personId, name)};
+
+    const EventRepository events;
+    const auto born = events.findPrimaryBirthEventForPerson(personId);
+    const auto died = events.findPrimaryDeathEventForPerson(personId);
+    if (const auto span =
+            formatLifeSpan(born ? born->date : GenealogicalDate(), died ? died->date : GenealogicalDate());
+        !span.isEmpty()) {
+        parts.append(span);
+    }
+    if (born && !born->place.isEmpty()) {
+        parts.append(born->place);
+    }
+    return parts.join(i18nc("@item separator between the parts of a person summary", " · "));
+}
+
+/**
+ * The other partners of a person, over all families where they are a partner.
+ */
+QList<IntegerPrimaryKey> partnersOf(const QList<PersonFamilyMemberEntity>& members, const IntegerPrimaryKey personId) {
+    QList<IntegerPrimaryKey> partners;
+    for (const auto& member: members) {
+        if (member.personPosition == FamilyPosition::Partner && member.position == FamilyPosition::Partner &&
+            member.personId != personId && !partners.contains(member.personId)) {
+            partners.append(member.personId);
+        }
+    }
+    return partners;
+}
+}
+
+FamilyCreateDialog::FamilyCreateDialog(const IntegerPrimaryKey personId, QWidget* parent) :
+    QDialog(parent),
+    form(new Ui::NewFamilyEditorForm),
+    childId(personId) {
+    // Replaced by the loaded birth below, if the child has one.
+    birth.type = enumToString(EventTypes::Values::Birth);
+    form->setupUi(this);
+    setAttribute(Qt::WA_DeleteOnClose);
+    applyFormSpacing(form->formLayout);
+
+    if (const auto person = PersonRepository().findDisplayById(childId)) {
+        childName = construct_display_name(person->titles, person->givenNames, person->prefix, person->surname);
+    }
+    setWindowTitle(
+        i18nc("@title:window %1 is a person with their ID", "Add Parents of %1", personLabel(childId, childName))
+    );
+    const EventRepository events;
+    if (const auto found = events.findPrimaryBirthEventForPerson(childId)) {
+        if (auto loaded = events.findEventById(found->id)) {
+            birth = std::move(*loaded);
+        }
     }
 
-    const IntegerPrimaryKey birthEventId = birthEvent->id;
-    return {.eventId = birthEventId, .isNew = false};
-}
-}
+    showExistingParents();
 
-FamilyCreateDialog::FamilyCreateDialog(IntegerPrimaryKey personId, QWidget* parent) :
-    QDialog(parent),
-    form(new Ui::NewFamilyEditorForm) {
-    form->setupUi(this);
+    form->partnerMessage->setMessageType(KMessageWidget::Information);
+    form->partnerMessage->hide();
+    auto* usePartner = new QAction(form->partnerMessage);
+    form->partnerMessage->addAction(usePartner);
+    connect(usePartner, &QAction::triggered, this, [this] {
+        if (!suggestedPartner) {
+            return;
+        }
+        if (suggestAsFather) {
+            setParent(fatherId, form->fatherEdit, *suggestedPartner);
+        } else {
+            setParent(motherId, form->motherEdit, *suggestedPartner);
+        }
+    });
 
-    data.childId = personId;
+    setupParentRow(form->fatherEdit, fatherId);
+    setupParentRow(form->motherEdit, motherId);
+    connect(form->fatherSelectButton, &QPushButton::clicked, this, [this] {
+        if (const auto id = PersonChooser::selectPerson(this); id.isValid()) {
+            setParent(fatherId, form->fatherEdit, id.toLongLong());
+        }
+    });
+    connect(form->motherSelectButton, &QPushButton::clicked, this, [this] {
+        if (const auto id = PersonChooser::selectPerson(this); id.isValid()) {
+            setParent(motherId, form->motherEdit, id.toLongLong());
+        }
+    });
+    connect(form->fatherNewButton, &QPushButton::clicked, this, [this] {
+        PersonCreateDialog addDialog(this);
+        addDialog.exec();
+        if (addDialog.addedPersonId.isValid()) {
+            setParent(fatherId, form->fatherEdit, addDialog.addedPersonId.toLongLong());
+        }
+    });
+    connect(form->motherNewButton, &QPushButton::clicked, this, [this] {
+        PersonCreateDialog addDialog(this);
+        addDialog.exec();
+        if (addDialog.addedPersonId.isValid()) {
+            setParent(motherId, form->motherEdit, addDialog.addedPersonId.toLongLong());
+        }
+    });
 
-    auto [birthEventId, hasNewBirthEvent] = getOrCreateBirthEvent(personId);
-    data.hasNewBirthEvent = hasNewBirthEvent;
-    Q_ASSERT(birthEventId.isValid());
-    data.birthEventId = birthEventId;
+    updateBirthDetails();
 
-    connect(form->motherExistingPerson, &QPushButton::clicked, this, &FamilyCreateDialog::onSelectExistingMother);
-    connect(form->fatherExistingPerson, &QPushButton::clicked, this, &FamilyCreateDialog::onSelectExistingFather);
-    connect(form->motherNewPerson, &QPushButton::clicked, this, &FamilyCreateDialog::onSelectNewMother);
-    connect(form->fatherNewPerson, &QPushButton::clicked, this, &FamilyCreateDialog::onSelectNewFather);
+    connect(form->relationshipComboBox, &QComboBox::currentIndexChanged, this, [this] { updateRelationshipDetails(); });
 
-    // TODO: populate
-    auto* parentRolesModel = new QStringListModel(this);
-
-    form->motherRelation->setEnabled(false);
-    motherIdMapper = new QDataWidgetMapper(this);
-    motherBirthMapper = new QDataWidgetMapper(this);
-    motherNameMapper = new QDataWidgetMapper(this);
-    motherRelationMapper = new QDataWidgetMapper(this);
-
-    // TODO: Support translatable enums in the QComboxBox.
-    // Issue URL: https://github.com/niknetniko/opa/issues/59
-    form->motherRelation->setModel(parentRolesModel);
-
-    form->fatherRelation->setEnabled(false);
-    fatherIdMapper = new QDataWidgetMapper(this);
-    fatherBirthMapper = new QDataWidgetMapper(this);
-    fatherNameMapper = new QDataWidgetMapper(this);
-    fatherRelationMapper = new QDataWidgetMapper(this);
-
-    form->fatherRelation->setModel(parentRolesModel);
-
-    parentRelationMapper = new QDataWidgetMapper(this);
-    form->parentRelationRole->setEnabled(false);
-    // TODO: populate
-    auto* relationshipEventTypes = new QStringListModel(this);
-    form->parentRelationRole->setModel(relationshipEventTypes);
-
-    this->setAttribute(Qt::WA_DeleteOnClose);
+    updateCouple();
 }
 
 FamilyCreateDialog::~FamilyCreateDialog() {
     delete form;
 }
 
+void FamilyCreateDialog::setupParentRow(QLineEdit* edit, std::optional<IntegerPrimaryKey>& parent) {
+    // The field is read-only, so the clear button of QLineEdit does not show; this action does the same.
+    auto* clear = edit->addAction(QIcon::fromTheme(u"edit-clear"_s), QLineEdit::TrailingPosition);
+    clear->setToolTip(i18nc("@info:tooltip", "Clear"));
+    clear->setVisible(false);
+    connect(clear, &QAction::triggered, this, [this, edit, clear, &parent] {
+        parent.reset();
+        edit->clear();
+        clear->setVisible(false);
+        updateCouple();
+    });
+    connect(edit, &QLineEdit::textChanged, clear, [clear](const QString& text) { clear->setVisible(!text.isEmpty()); });
+}
+
+void FamilyCreateDialog::setParent(
+    std::optional<IntegerPrimaryKey>& parent,
+    QLineEdit* edit,
+    const IntegerPrimaryKey personId
+) {
+    parent = personId;
+    edit->setText(personSummary(personId));
+    edit->setCursorPosition(0);
+    updateCouple();
+}
+
+void FamilyCreateDialog::showExistingParents() {
+    form->existingParentsMessage->hide();
+    if (birth.id < 0) {
+        return;
+    }
+
+    QStringList parents;
+    for (const auto& participant: EventRepository().findRelationsForEvent(birth.id)) {
+        if (EventRoles::isParentRole(participant.role)) {
+            parents.append(i18nc(
+                "@item %1 is a person with their ID, %2 their role",
+                "%1 (%2)",
+                personLabel(
+                    participant.personId,
+                    construct_display_name(
+                        participant.titles,
+                        participant.givenNames,
+                        participant.prefix,
+                        participant.surname
+                    )
+                ),
+                EventRoles::toDisplayString(participant.role)
+            ));
+        }
+    }
+    if (parents.isEmpty()) {
+        return;
+    }
+
+    form->existingParentsMessage->setMessageType(KMessageWidget::Warning);
+    form->existingParentsMessage->setText(i18ncp(
+        "@info %2 is an event type with its ID, %3 a list of people with their role",
+        "%2 already has a parent: %3. The parents chosen here are added to it as well.",
+        "%2 already has parents: %3. The parents chosen here are added to it as well.",
+        parents.size(),
+        i18nc(
+            "@item %1 is an event type, %2 its ID",
+            "%1 [%2]",
+            EventTypes::toDisplayString(birth.type),
+            format_id(FormattedIdentifierDelegate::EVENT, birth.id)
+        ),
+        parents.join(i18nc("@item separator between people", ", "))
+    ));
+    form->existingParentsMessage->show();
+}
+
+void FamilyCreateDialog::updateBirthDetails() {
+    if (birth.id < 0) {
+        form->birthDetails->setText(i18nc("@info", "None yet. An undated Birth is added for the parents."));
+        return;
+    }
+
+    const auto type = EventTypes::toDisplayString(birth.type);
+    const auto id = format_id(FormattedIdentifierDelegate::EVENT, birth.id);
+    const auto found = EventRepository().findPrimaryBirthEventForPerson(childId);
+    const auto when = found ? dateAndPlace(found->date, found->place) : QString();
+    if (when.isEmpty()) {
+        form->birthDetails->setText(
+            i18nc("@info %1 is an event type, %2 its ID", "%1 [%2]. The parents are added to it.", type, id)
+        );
+    } else {
+        form->birthDetails->setText(i18nc(
+            "@info %1 is an event type, %2 its ID, %3 its date and place",
+            "%1 [%2], %3. The parents are added to it.",
+            type,
+            id,
+            when
+        ));
+    }
+}
+
+void FamilyCreateDialog::updateCouple() {
+    relationshipChoices.clear();
+    siblings.clear();
+    familyEvents.clear();
+
+    if (fatherId || motherId) {
+        const auto parent = fatherId ? *fatherId : *motherId;
+        const auto family = FamilyKey::of(parent, fatherId && motherId ? motherId : std::nullopt);
+        const FamilyRepository families;
+        for (const auto& member: families.findFamiliesOfPerson(parent)) {
+            if (member.family == family && member.position == FamilyPosition::Child && member.personId != childId) {
+                siblings.append(member);
+            }
+        }
+        for (const auto& event: families.findRelationshipEventsOfPerson(parent)) {
+            if (event.family == family) {
+                familyEvents.append(event);
+            }
+        }
+    }
+
+    QStringList labels;
+    labels.append(
+        familyEvents.isEmpty() ? i18nc("@item:inlistbox no relationship event between the parents", "Not recorded")
+                               : i18nc("@item:inlistbox no new relationship event between the parents", "No new event")
+    );
+    relationshipChoices.append(QString());
+
+    if (fatherId && motherId) {
+        for (const auto type: EventTypes::relationshipEventsInOrder()) {
+            const auto value = enumToString(type);
+            labels.append(i18nc("@item:inlistbox %1 is an event type", "New %1", EventTypes::toDisplayString(value)));
+            relationshipChoices.append(value);
+        }
+    }
+
+    {
+        const QSignalBlocker blocker(form->relationshipComboBox);
+        form->relationshipComboBox->clear();
+        form->relationshipComboBox->addItems(labels);
+        form->relationshipComboBox->setCurrentIndex(0);
+    }
+    updateRelationshipDetails();
+    updatePartnerMessage();
+
+    form->buttonBox->button(QDialogButtonBox::Ok)->setEnabled(fatherId || motherId);
+}
+
+void FamilyCreateDialog::updatePartnerMessage() {
+    suggestedPartner.reset();
+    if (fatherId.has_value() != motherId.has_value()) {
+        const auto known = fatherId ? *fatherId : *motherId;
+        const auto partners = partnersOf(FamilyRepository().findFamiliesOfPerson(known), known);
+        if (partners.size() == 1) {
+            suggestedPartner = partners.first();
+            suggestAsFather = !fatherId;
+        }
+    }
+
+    if (!suggestedPartner) {
+        form->partnerMessage->animatedHide();
+        return;
+    }
+
+    const auto knownId = fatherId ? *fatherId : *motherId;
+    const auto knownPerson = PersonRepository().findDisplayById(knownId);
+    const auto knownName = knownPerson ? construct_display_name(
+                                             knownPerson->titles,
+                                             knownPerson->givenNames,
+                                             knownPerson->prefix,
+                                             knownPerson->surname
+                                         )
+                                       : format_id(FormattedIdentifierDelegate::PERSON, knownId);
+    form->partnerMessage->setText(i18nc(
+        "@info %1 is the name of a parent, %2 their partner with ID",
+        "%1 has one partner: %2.",
+        knownName,
+        personSummary(*suggestedPartner)
+    ));
+    form->partnerMessage->actions().constFirst()->setText(
+        suggestAsFather ? i18nc("@action:button", "Use as Father") : i18nc("@action:button", "Use as Mother")
+    );
+    form->partnerMessage->animatedShow();
+}
+
+void FamilyCreateDialog::updateRelationshipDetails() {
+    const auto newEventType = relationshipChoices.value(form->relationshipComboBox->currentIndex());
+
+    QStringList hints;
+    if (!familyEvents.isEmpty()) {
+        QStringList events;
+        for (const auto& event: familyEvents) {
+            const auto type = EventTypes::toDisplayString(event.type);
+            const auto id = format_id(FormattedIdentifierDelegate::EVENT, event.eventId);
+            const auto when = dateAndPlace(event.date, event.place);
+            events.append(
+                when.isEmpty() ? i18nc("@item %1 is an event type, %2 its ID", "%1 [%2]", type, id)
+                               : i18nc(
+                                     "@item %1 is an event type, %2 its ID, %3 its date and place",
+                                     "%1 [%2], %3",
+                                     type,
+                                     id,
+                                     when
+                                 )
+            );
+        }
+        hints.append(i18nc(
+            "@info %1 is a list of events",
+            "Already recorded: %1.",
+            events.join(i18nc("@item separator between events", "; "))
+        ));
+    }
+    if (!fatherId || !motherId) {
+        hints.append(i18nc("@info", "Choose both parents to add an event between them."));
+    } else if (!newEventType.isEmpty()) {
+        hints.append(i18nc(
+            "@info %1 is an event type",
+            "An undated %1 is added between the parents.",
+            EventTypes::toDisplayString(newEventType)
+        ));
+    } else if (familyEvents.isEmpty()) {
+        hints.append(i18nc("@info", "A shared child already makes the parents a couple; no event is needed."));
+    }
+    form->relationshipHint->setHint(hints.join(u' '));
+
+    QStringList names;
+    for (const auto& member: siblings) {
+        names.append(displayName(member));
+    }
+    const auto list = names.join(i18nc("@item separator between people", ", "));
+    if (names.isEmpty()) {
+        form->siblings->setText(i18nc("@info no other children of these parents", "None recorded"));
+    } else if (fatherId && motherId) {
+        form->siblings->setText(i18nc("@info %1 is a list of people", "Also children of this couple: %1", list));
+    } else {
+        form->siblings->setText(i18nc(
+            "@info %1 is a list of people",
+            "Also children of this parent, without another known parent: %1",
+            list
+        ));
+    }
+}
+
 void FamilyCreateDialog::accept() {
-    const auto result = executeInTransaction([&] -> std::optional<bool> {
-        if (!saveNewFamily()) {
+    if (!fatherId && !motherId) {
+        return;
+    }
+
+    const auto saved = executeInTransaction([this] -> std::optional<bool> {
+        if (!saveParents()) {
             return std::nullopt;
         }
         return true;
     });
 
-    if (result) {
+    if (saved) {
         QDialog::accept();
     } else {
-        qWarning() << "Something went wrong while saving a family.";
+        qWarning() << "Failed to save the parents of person" << childId;
+        QMessageBox::critical(
+            this,
+            i18nc("@title:window", "Save Failed"),
+            i18n("Could not save the parents. Please try again.")
+        );
     }
 }
 
-void FamilyCreateDialog::reject() {
-    if (data.hasNewBirthEvent) {
-        Q_ASSERT(data.birthEventId.isValid());
-        const auto birthEventId = data.birthEventId.toLongLong();
+bool FamilyCreateDialog::saveParents() const {
+    const EventRepository events;
 
-        const EventRepository repo;
-        // Delete all relations for this birth event, then delete the event itself.
-        const auto relations = repo.findRelationsForEvent(birthEventId);
-        for (const auto& relation: relations) {
-            if (!repo.deleteEventRelation(relation.id)) {
-                qWarning() << "Could not remove birth event relation" << relation.id;
-            }
+    IntegerPrimaryKey birthId = birth.id;
+    QList<EventParticipantEntity> participants;
+    if (birthId < 0) {
+        const auto newId = events.insertEvent(birth);
+        if (!newId || !events.insertEventRelation(*newId, childId, enumToString(EventRoles::Values::Primary))) {
+            qWarning() << "Could not add a birth event for person" << childId;
+            return false;
         }
+        birthId = *newId;
+    } else {
+        participants = events.findRelationsForEvent(birthId);
+    }
 
-        if (!repo.deleteEvent(birthEventId)) {
-            qWarning() << "Could not remove birth event";
+    // The parent roles are all it takes: the family of the child follows from them.
+    const auto addParent = [&](const std::optional<IntegerPrimaryKey> parent, const EventRoles::Values roleValue) {
+        if (!parent) {
+            return true;
         }
-    }
-
-    QDialog::reject();
-}
-
-void FamilyCreateDialog::onSelectExistingMother() {
-    const auto motherId = PersonChooser::selectPerson(this);
-    if (motherId.isValid()) {
-        setMother(motherId.toLongLong());
-    }
-}
-
-void FamilyCreateDialog::onSelectExistingFather() {
-    const auto fatherId = PersonChooser::selectPerson(this);
-    if (fatherId.isValid()) {
-        setFather(fatherId.toLongLong());
-    }
-}
-
-void FamilyCreateDialog::onSelectNewMother() {
-    PersonCreateDialog addDialog(this);
-    addDialog.exec();
-
-    if (addDialog.addedPersonId.isValid()) {
-        setMother(addDialog.addedPersonId.toLongLong());
-    }
-}
-
-void FamilyCreateDialog::onSelectNewFather() {
-    PersonCreateDialog addDialog(this);
-    addDialog.exec();
-
-    if (addDialog.addedPersonId.isValid()) {
-        setFather(addDialog.addedPersonId.toLongLong());
-    }
-}
-void FamilyCreateDialog::setMother(const QVariant& motherId) {
-    if (!motherId.isValid()) {
-        return;
-    }
-    form->motherRelation->setEnabled(true);
-    data.motherId = motherId;
-
-    auto* motherDetailsModel = new FamilyCreateDialogPersonModel(motherId.toLongLong(), this);
-    motherIdMapper->setModel(motherDetailsModel);
-    motherIdMapper->addMapping(form->motherId, FamilyCreateDialogPersonModel::ID, "text");
-    motherIdMapper->setItemDelegate(new FormattedIdentifierDelegate(this, FormattedIdentifierDelegate::PERSON));
-    motherIdMapper->toFirst();
-
-    motherNameMapper->setModel(motherDetailsModel);
-    motherNameMapper->addMapping(form->motherName, FamilyCreateDialogPersonModel::DISPLAY_NAME, "text");
-    motherNameMapper->toFirst();
-
-    // TODO: replace by just querying
-    // auto* birthEvent = new PersonDetailViewBirthModel(motherId.toLongLong(), this);
-    // motherBirthMapper->setModel(birthEvent);
-    // motherBirthMapper->addMapping(form->motherBirth, PersonDetailViewBirthModel::DATE, "text");
-    // motherBirthMapper->toFirst();
-
-    setParentRelationIfPossible();
-}
-
-void FamilyCreateDialog::setFather(const QVariant& fatherId) {
-    if (!fatherId.isValid()) {
-        return;
-    }
-    form->fatherRelation->setEnabled(true);
-    data.fatherId = fatherId;
-
-    auto* fatherDetailsModel = new FamilyCreateDialogPersonModel(fatherId.toLongLong(), this);
-    fatherIdMapper->setModel(fatherDetailsModel);
-    fatherIdMapper->addMapping(form->fatherId, FamilyCreateDialogPersonModel::ID, "text");
-    fatherIdMapper->setItemDelegate(new FormattedIdentifierDelegate(this, FormattedIdentifierDelegate::PERSON));
-    fatherIdMapper->toFirst();
-
-    fatherNameMapper->setModel(fatherDetailsModel);
-    fatherNameMapper->addMapping(form->fatherName, FamilyCreateDialogPersonModel::DISPLAY_NAME, "text");
-    fatherNameMapper->toFirst();
-
-    // TODO: replace by just querying
-    // auto* birthEvent = new PersonDetailViewBirthModel(fatherId.toLongLong(), this);
-    // fatherBirthMapper->setModel(birthEvent);
-    // fatherBirthMapper->addMapping(form->fatherBirth, PersonDetailViewBirthModel::DATE, "text");
-    // fatherBirthMapper->toFirst();
-
-    setParentRelationIfPossible();
-}
-
-void FamilyCreateDialog::setParentRelationIfPossible() const {
-    form->parentRelationRole->setEnabled(data.motherId.isValid() && data.fatherId.isValid());
-}
-
-bool FamilyCreateDialog::saveNewFamily() const {
-    // TODO: allow linking parents without adding a new marriage.
-    // Issue URL: https://github.com/niknetniko/opa/issues/63
-    Q_ASSERT(data.birthEventId.isValid());
-
-    FamilyRepository familyRepo;
-    auto familyId = familyRepo.createFamily();
-    if (!familyId.has_value()) {
-        qWarning() << "Could not create family record";
+        const auto role = enumToString(roleValue);
+        const bool known = std::ranges::any_of(participants, [&](const EventParticipantEntity& p) {
+            return p.personId == *parent && p.role == role;
+        });
+        return known || events.insertEventRelation(birthId, *parent, role).has_value();
+    };
+    if (!addParent(fatherId, EventRoles::Values::Father) || !addParent(motherId, EventRoles::Values::Mother)) {
+        qWarning() << "Could not add the parents to birth event" << birthId;
         return false;
     }
 
-    const EventRepository repo;
-
-    const auto chosenMotherId = data.motherId;
-    const auto chosenFatherId = data.fatherId;
-
-    if (chosenMotherId.isValid() && chosenFatherId.isValid()) {
-        const auto selectedTypeRow = form->parentRelationRole->currentIndex();
-        const auto chosenTypeId = form->parentRelationRole->model()->index(selectedTypeRow, 0).data().toString();
-
-        auto eventId = repo.insertEvent(chosenTypeId);
-        if (!eventId.has_value()) {
-            qWarning() << "Could not insert relationship event";
+    const auto newEventType = relationshipChoices.value(form->relationshipComboBox->currentIndex());
+    if (!newEventType.isEmpty() && fatherId && motherId) {
+        EventEntity relationship;
+        relationship.type = newEventType;
+        const auto relationshipId = events.insertEvent(relationship);
+        // By convention, the partner with the lowest ID is the primary.
+        const auto [primary, partner] = std::minmax(*fatherId, *motherId);
+        if (!relationshipId ||
+            !events.insertEventRelation(*relationshipId, primary, enumToString(EventRoles::Values::Primary)) ||
+            !events.insertEventRelation(*relationshipId, partner, enumToString(EventRoles::Values::Partner))) {
+            qWarning() << "Could not add a relationship event between" << *fatherId << "and" << *motherId;
             return false;
         }
-
-        if (!repo.insertEventRelation(*eventId, chosenMotherId.toLongLong(), QStringLiteral("Primary")).has_value()) {
-            qWarning() << "Could not insert mother to relationship event";
-            return false;
-        }
-
-        if (!repo.insertEventRelation(*eventId, chosenFatherId.toLongLong(), QStringLiteral("Partner")).has_value()) {
-            qWarning() << "Could not insert father to relationship event";
-            return false;
-        }
-
-        if (!familyRepo.linkEventToFamily(*eventId, *familyId)) {
-            qWarning() << "Could not link relationship event to family";
-            return false;
-        }
-    }
-
-    // Now, link the parents to the child.
-    if (chosenMotherId.isValid()) {
-        if (!repo.insertEventRelation(
-                     data.birthEventId.toLongLong(),
-                     chosenMotherId.toLongLong(),
-                     QStringLiteral("Mother")
-            )
-                 .has_value()) {
-            qWarning() << "Could not insert mother to birth event relationship";
-            return false;
-        }
-    }
-
-    if (chosenFatherId.isValid()) {
-        if (!repo.insertEventRelation(
-                     data.birthEventId.toLongLong(),
-                     chosenFatherId.toLongLong(),
-                     QStringLiteral("Father")
-            )
-                 .has_value()) {
-            qWarning() << "Could not insert father to birth event relationship";
-            return false;
-        }
-    }
-
-    if (!familyRepo.linkEventToFamily(data.birthEventId.toLongLong(), *familyId)) {
-        qWarning() << "Could not link birth event to family";
-        return false;
     }
 
     return true;

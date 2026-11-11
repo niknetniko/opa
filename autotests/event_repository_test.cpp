@@ -83,7 +83,6 @@ private Q_SLOTS:
     void testInsertAndUpdateKeepAllColumns() {
         EventRepository repo;
         const auto locationId = insertQuery(u"INSERT INTO locations (name, type) VALUES ('Gent', 'City')"_s);
-        const auto familyId = insertQuery(u"INSERT INTO families DEFAULT VALUES"_s);
 
         auto id = repo.insertEvent({
             .type = u"Marriage"_s,
@@ -91,7 +90,6 @@ private Q_SLOTS:
             .name = u"Wedding"_s,
             .note = u"A note"_s,
             .locationId = locationId,
-            .familyId = familyId,
         });
         QVERIFY(id.has_value());
 
@@ -102,31 +100,14 @@ private Q_SLOTS:
         QCOMPARE(event->name, u"Wedding"_s);
         QCOMPARE(event->note, u"A note"_s);
         QCOMPARE(event->locationId, std::optional(locationId));
-        QCOMPARE(event->familyId, std::optional(familyId));
 
-        // Writing back what was read changes nothing, the family included.
+        // Writing back what was read changes nothing.
         event->name = u"Church wedding"_s;
         QVERIFY(repo.updateEvent(*event));
         const auto updated = repo.findEventById(*id);
         QVERIFY(updated.has_value());
         QCOMPARE(updated->name, u"Church wedding"_s);
         QCOMPARE(updated->locationId, std::optional(locationId));
-        QCOMPARE(updated->familyId, std::optional(familyId));
-    }
-
-    void testUpdateMovesEventToOtherFamily() {
-        EventRepository repo;
-        const auto first = insertQuery(u"INSERT INTO families DEFAULT VALUES"_s);
-        const auto second = insertQuery(u"INSERT INTO families DEFAULT VALUES"_s);
-        auto id = repo.insertEvent({.type = u"Birth"_s, .familyId = first});
-        QVERIFY(id.has_value());
-
-        auto event = repo.findEventById(*id);
-        QVERIFY(event.has_value());
-        event->familyId = second;
-        QVERIFY(repo.updateEvent(*event));
-
-        QCOMPARE(repo.findEventById(*id)->familyId, std::optional(second));
     }
 
     void testDeleteEvent() {

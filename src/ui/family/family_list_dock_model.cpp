@@ -9,13 +9,16 @@
 #include "database/family/family_repository.h"
 #include "database/name/names.h"
 #include "dates/date_columns.h"
+#include "ui/family/family_label.h"
 
 #include <KLocalizedString>
 
 FamilyListDockModel::FamilyListDockModel(QObject* parent) :
     ObjectTreeModel(
         [](const FamilyOverviewRow&) { return std::nullopt; },
-        [](const FamilyOverviewRow& row) { return Group {.name = row.familyDisplayName, .key = row.familyId}; },
+        [](const FamilyOverviewRow& row) {
+            return Group {.name = familyLabel(row.first, row.second), .key = row.family.toString()};
+        },
         parent
     ) {
 
@@ -26,12 +29,31 @@ FamilyListDockModel::FamilyListDockModel(QObject* parent) :
         return EventTypes::toDisplayString(row.eventType);
     });
     this->setColumn(DATE, i18n("Date"), localizedDate(&FamilyOverviewRow::eventDate));
-    this->setColumn(ROLE, i18n("Role"), &FamilyOverviewRow::role);
+    this->setColumn(ROLE, i18n("Role"), [](const FamilyOverviewRow& row) {
+        if (row.position == FamilyPosition::Partner) {
+            return i18nc("@item the position of a person in a family", "Partner");
+        }
+        // The names of the parents are in the row of the family, so they are not repeated here.
+        const auto link = childLinkDescription(
+            row.roleOfFirst,
+            {},
+            row.roleOfSecond,
+            row.second ? std::optional(QString()) : std::nullopt
+        );
+        return link.isEmpty()
+                   ? i18nc("@item the position of a person in a family", "Child")
+                   : i18nc("@item the position of a person in a family, %1 how, such as 'adopted'", "Child, %1", link);
+    });
     this->setColumn(PERSON_ID, i18n("Person ID"), &FamilyOverviewRow::personId);
-    this->setColumn(EVENT_ID, i18n("Event ID"), &FamilyOverviewRow::eventId);
-    this->setKeyExtractor([](const FamilyOverviewRow& row) { return u"%1:%2"_s.arg(row.eventId).arg(row.personId); });
+    this->setColumn(EVENT_ID, i18n("Event ID"), [](const FamilyOverviewRow& row) {
+        return row.eventId ? QVariant(*row.eventId) : QVariant();
+    });
+    // A child of two families (after an adoption) has a row in both.
+    this->setKeyExtractor([](const FamilyOverviewRow& row) {
+        return u"%1:%2:%3"_s.arg(row.family.toString()).arg(row.eventId.value_or(0)).arg(row.personId);
+    });
 
-    this->loadAndWatch<Schema::Families, Schema::Events, Schema::EventRelations, Schema::Names>(
+    this->loadAndWatch<Schema::People, Schema::Events, Schema::EventRelations, Schema::Names>(
         &FamilyRepository::findAllFamiliesOverview
     );
 }

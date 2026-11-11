@@ -36,8 +36,7 @@ const auto toDisplayString = [](const QString& databaseValue) -> QString {
 
 /**
  * The event types of a relationship between partners, in the order they should be considered.
- * Their primary and partner are the partners of the family of the event.
- * Must match the `family_members` view in schema.sql.
+ * Must match the `family_relationship_event_types` view in schema.sql.
  */
 QList<Values> relationshipEventsInOrder();
 
@@ -48,7 +47,8 @@ QList<Values> relationshipEventsInOrder();
 QList<Values> birthEventsInOrder();
 
 /**
- * Events that support a parent-child relationship.
+ * Events that support a parent-child relationship: a parent role on one of these makes someone a parent of the primary.
+ * Must match the `family_child_event_types` view in schema.sql.
  */
 QList<Values> childEventsInOrder();
 
@@ -57,11 +57,4 @@ QList<Values> childEventsInOrder();
  * For example, if there is no death event, a burial event may be considered.
  */
 QList<Values> deathEventsInOrder();
-
-/**
- * The event types that must belong to a family.
- */
-QList<Values> familyEvents();
-
-bool isFamilyEvent(const QString& eventType);
 }

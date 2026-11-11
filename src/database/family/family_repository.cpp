@@ -5,184 +5,187 @@
  */
 #include "family_repository.h"
 
-#include "database/data_event_broker.h"
 #include "database/event/event_types.h"
 #include "utils/enum_utils.h"
 
+#include <QRegularExpression>
 #include <QSqlQuery>
 
 using namespace Qt::StringLiterals;
 
-static const auto PERSON_DETAILS_CTES = QStringLiteral(R"-(
-primary_names AS (
-    SELECT n.person_id, n.titles, n.given_names, n.prefix, n.surname
-    FROM names AS n
-    WHERE n.sort = (SELECT MIN(n2.sort) FROM names AS n2 WHERE n2.person_id = n.person_id)
-),
-births AS (
-    SELECT p.person_id,
-           (SELECT e.id
-            FROM events AS e
-            JOIN event_relations AS er ON er.event_id = e.id
-            JOIN json_each(:birth_types) AS t ON t.value = e.type
-            WHERE er.person_id = p.person_id AND er.role = 'Primary'
-            ORDER BY t.key, %1, e.id
-            LIMIT 1) AS event_id
-    FROM (SELECT DISTINCT person_id FROM members) AS p
-),
-deaths AS (
-    SELECT p.person_id,
-           (SELECT e.id
-            FROM events AS e
-            JOIN event_relations AS er ON er.event_id = e.id
-            JOIN json_each(:death_types) AS t ON t.value = e.type
-            WHERE er.person_id = p.person_id AND er.role = 'Primary'
-            ORDER BY t.key, %1, e.id
-            LIMIT 1) AS event_id
-    FROM (SELECT DISTINCT person_id FROM members) AS p
+/**
+ * The families the person is in, as a child or as a partner. `a` and `b` are two lookups: with an OR, SQLite computes
+ * the whole view.
+ */
+static const auto PERSON_FAMILIES_CTE = uR"-(
+person_families AS (
+    SELECT a, b, 'Child' AS person_position FROM family_children WHERE child_id = :person
+    UNION
+    SELECT a, b, 'Partner' FROM families WHERE a = :person
+    UNION
+    SELECT a, b, 'Partner' FROM families WHERE b = :person
 )
-)-")
-                                            .arg(QueryHelper::dateOrderBy(u"e.date"_s));
+)-"_s;
 
-static const auto PERSON_DETAILS_COLUMNS = QStringLiteral(R"-(
-       p.sex,
-       n.titles,
-       n.given_names,
-       n.prefix,
-       n.surname,
-       be.date  AS born_date,
-       bl.name  AS born_place,
-       de.date  AS died_date,
-       dl.name  AS died_place
-)-");
+/**
+ * Fills in the placeholders of the queries below: `{person_families}` and `{date:column}`, the order of a date column
+ * (QueryHelper::dateOrderBy).
+ */
+static QString familyQuery(QString sql) {
+    static const QRegularExpression datePlaceholder(uR"(\{date:([\w.]+)\})"_s);
+    sql.replace(u"{person_families}"_s, PERSON_FAMILIES_CTE);
+    for (auto match = datePlaceholder.match(sql); match.hasMatch(); match = datePlaceholder.match(sql)) {
+        sql.replace(match.capturedStart(), match.capturedLength(), QueryHelper::dateOrderBy(match.captured(1)));
+    }
+    return sql;
+}
 
-static const auto PERSON_DETAILS_JOINS = QStringLiteral(R"-(
-JOIN people AS p ON p.id = m.person_id
-LEFT JOIN primary_names AS n ON n.person_id = m.person_id
-LEFT JOIN births AS b ON b.person_id = m.person_id
-LEFT JOIN events AS be ON be.id = b.event_id
-LEFT JOIN locations AS bl ON bl.id = be.location_id
-LEFT JOIN deaths AS d ON d.person_id = m.person_id
-LEFT JOIN events AS de ON de.id = d.event_id
-LEFT JOIN locations AS dl ON dl.id = de.location_id
-)-");
+// Speed, for the queries below: the CROSS JOINs make SQLite start from the few families of the person instead of from
+// the view; without them, a query takes seconds. The children come from `couple_children` and
+// `single_parent_children`, because SQLite cannot push a join condition into the UNION ALL of `family_children`.
 
-static const auto FAMILIES_OF_PERSON_SQL = QStringLiteral(R"-(
-WITH mine AS (
-    SELECT family_id, position AS person_position
-    FROM family_members
-    WHERE person_id = :person
-),
+static const auto FAMILIES_OF_PERSON_SQL = familyQuery(uR"-(
+WITH {person_families},
 members AS (
-    SELECT fm.family_id, fm.person_id, fm.position, mine.person_position
-    FROM family_members AS fm
-    JOIN mine USING (family_id)
+    SELECT a, b, person_position, a AS person_id, 'Partner' AS position, NULL AS role_a, NULL AS role_b
+    FROM person_families
+    UNION ALL
+    SELECT a, b, person_position, b, 'Partner', NULL, NULL
+    FROM person_families
+    WHERE b IS NOT NULL
+    UNION ALL
+    SELECT f.a, f.b, f.person_position, cc.child_id, 'Child', cc.role_a, cc.role_b
+    FROM person_families AS f
+    CROSS JOIN couple_children AS cc ON cc.a = f.a AND cc.b = f.b
+    UNION ALL
+    SELECT f.a, NULL, f.person_position, sc.child_id, 'Child', sc.role, NULL
+    FROM person_families AS f
+    CROSS JOIN single_parent_children AS sc ON sc.parent_id = f.a AND f.b IS NULL
 ),
-%1,
-relationships AS (
-    SELECT f.family_id,
-           (SELECT e.id
-            FROM events AS e
-            JOIN json_each(:relationship_types) AS t ON t.value = e.type
-            WHERE e.family_id = f.family_id
-            ORDER BY t.key, %2, e.id
-            LIMIT 1) AS event_id
-    FROM (SELECT DISTINCT family_id FROM mine) AS f
+family_dates AS (
+    SELECT f.a,
+           f.b,
+           (SELECT e.date
+            FROM family_relationship_events AS fe
+            JOIN events AS e ON e.id = fe.event_id
+            WHERE fe.a = f.a AND fe.b IS f.b
+            ORDER BY {date:e.date}, e.id
+            LIMIT 1) AS date
+    FROM person_families AS f
 )
-SELECT m.family_id,
+SELECT m.a AS family_a,
+       m.b AS family_b,
        m.person_id,
        m.position,
        m.person_position,
-       %3,
-       re.id    AS relationship_event_id,
-       re.type  AS relationship_type,
-       re.date  AS relationship_date,
-       rl.name  AS relationship_place
+       m.role_a,
+       m.role_b,
+       s.sex,
+       s.titles,
+       s.given_names,
+       s.prefix,
+       s.surname,
+       s.born_date,
+       s.born_place,
+       s.died_date,
+       s.died_place
 FROM members AS m
-%4
-LEFT JOIN relationships AS r ON r.family_id = m.family_id
-LEFT JOIN events AS re ON re.id = r.event_id
-LEFT JOIN locations AS rl ON rl.id = re.location_id
+JOIN person_summaries AS s ON s.person_id = m.person_id
+JOIN family_dates AS fd ON fd.a = m.a AND fd.b IS m.b
 ORDER BY m.person_position = 'Partner',
-         %5,
-         m.family_id,
+         {date:fd.date},
+         m.a,
+         m.b,
          m.position = 'Child',
-         %6,
+         {date:s.born_date},
          m.person_id;
-)-")
-                                               .arg(
-                                                   PERSON_DETAILS_CTES,
-                                                   QueryHelper::dateOrderBy(u"e.date"_s),
-                                                   PERSON_DETAILS_COLUMNS,
-                                                   PERSON_DETAILS_JOINS,
-                                                   QueryHelper::dateOrderBy(u"re.date"_s),
-                                                   QueryHelper::dateOrderBy(u"be.date"_s)
-                                               );
+)-"_s);
 
-static const auto HALF_SIBLINGS_SQL =
-    QStringLiteral(R"-(
-WITH parents_families AS (
-    SELECT family_id
-    FROM family_members
-    WHERE person_id = :person AND position = 'Child'
+static const auto RELATIONSHIP_EVENTS_OF_PERSON_SQL = familyQuery(uR"-(
+WITH {person_families}
+SELECT fe.a AS family_a, fe.b AS family_b, e.id AS event_id, e.type, e.date, l.name AS place
+FROM person_families AS f
+CROSS JOIN family_relationship_events AS fe ON fe.a = f.a AND fe.b IS f.b
+JOIN events AS e ON e.id = fe.event_id
+LEFT JOIN locations AS l ON l.id = e.location_id
+ORDER BY {date:e.date}, e.id;
+)-"_s);
+
+/**
+ * The other children of the parents of the person: per parent, the children in that parent's other families.
+ */
+static const auto HALF_SIBLINGS_SQL = familyQuery(uR"-(
+WITH {person_families},
+parents AS (
+    SELECT a AS parents_a, b AS parents_b, a AS parent_id FROM person_families WHERE person_position = 'Child'
+    UNION ALL
+    SELECT a, b, b FROM person_families WHERE person_position = 'Child' AND b IS NOT NULL
 ),
-shared_parents AS (
-    SELECT fm.family_id AS parents_family_id, fm.person_id AS parent_id
-    FROM family_members AS fm
-    JOIN parents_families USING (family_id)
-    WHERE fm.position = 'Partner'
+children_of_parents AS (
+    SELECT p.*, cc.a, cc.b, cc.child_id
+    FROM parents AS p
+    CROSS JOIN couple_children AS cc ON cc.a = p.parent_id
+    UNION ALL
+    SELECT p.*, cc.a, cc.b, cc.child_id
+    FROM parents AS p
+    CROSS JOIN couple_children AS cc ON cc.b = p.parent_id
+    UNION ALL
+    SELECT p.*, sc.parent_id, NULL, sc.child_id
+    FROM parents AS p
+    CROSS JOIN single_parent_children AS sc ON sc.parent_id = p.parent_id
 ),
-full_siblings AS (
-    SELECT fm.person_id
-    FROM family_members AS fm
-    JOIN parents_families USING (family_id)
-    WHERE fm.position = 'Child'
-),
-members AS (
-    SELECT sp.parents_family_id,
-           MIN(sp.parent_id) AS shared_parent_id,
-           child.family_id,
-           child.person_id
-    FROM shared_parents AS sp
-    JOIN family_members AS other ON other.person_id = sp.parent_id AND other.position = 'Partner'
-    JOIN family_members AS child ON child.family_id = other.family_id AND child.position = 'Child'
-    WHERE other.family_id NOT IN (SELECT family_id FROM parents_families)
-      AND child.person_id NOT IN (SELECT person_id FROM full_siblings)
-    GROUP BY sp.parents_family_id, child.family_id, child.person_id
-),
-%1
-SELECT m.parents_family_id,
-       m.shared_parent_id,
-       m.family_id,
-       m.person_id,
-       'Child'  AS position,
-       'Child'  AS person_position,
-       %2,
-       NULL     AS relationship_event_id,
-       NULL     AS relationship_type,
-       NULL     AS relationship_date,
-       NULL     AS relationship_place
-FROM members AS m
-%3
-ORDER BY m.parents_family_id,
-         m.shared_parent_id,
-         %4,
-         m.person_id;
-)-")
-        .arg(PERSON_DETAILS_CTES, PERSON_DETAILS_COLUMNS, PERSON_DETAILS_JOINS, QueryHelper::dateOrderBy(u"be.date"_s));
+half_siblings AS (
+    SELECT parents_a, parents_b, parent_id, MIN(a) AS a, b, child_id
+    FROM children_of_parents AS c
+    WHERE child_id <> :person
+      AND NOT (a = parents_a AND b IS parents_b)
+      AND NOT EXISTS (SELECT 1
+                      FROM couple_children AS own
+                      WHERE own.a = c.parents_a AND own.b = c.parents_b AND own.child_id = c.child_id)
+      AND NOT EXISTS (SELECT 1
+                      FROM single_parent_children AS own
+                      WHERE c.parents_b IS NULL AND own.parent_id = c.parents_a AND own.child_id = c.child_id)
+    GROUP BY parents_a, parents_b, parent_id, child_id
+)
+SELECT h.parents_a,
+       h.parents_b,
+       h.parent_id AS shared_parent_id,
+       h.a         AS family_a,
+       h.b         AS family_b,
+       h.child_id  AS person_id,
+       'Child'     AS position,
+       'Child'     AS person_position,
+       NULL        AS role_a,
+       NULL        AS role_b,
+       s.sex,
+       s.titles,
+       s.given_names,
+       s.prefix,
+       s.surname,
+       s.born_date,
+       s.born_place,
+       s.died_date,
+       s.died_place
+FROM half_siblings AS h
+JOIN person_summaries AS s ON s.person_id = h.child_id
+ORDER BY h.parents_a, h.parents_b, h.parent_id, {date:s.born_date}, h.child_id;
+)-"_s);
 
 static const auto ANCESTORS_SQL = QStringLiteral(R"-(
 WITH RECURSIVE
   parent_of(child_id, father_id, mother_id) AS
-    (SELECT child_relation.person_id  AS child_id,
-            father_relation.person_id AS father_id,
-            mother_relation.person_id AS mother_id
+    (SELECT child_relation.person_id       AS child_id,
+            MIN(father_relation.person_id) AS father_id,
+            MIN(mother_relation.person_id) AS mother_id
      FROM event_relations AS child_relation
+            LEFT JOIN events AS child_event
+                      ON child_event.id = child_relation.event_id
+                        AND child_event.type IN (SELECT type FROM family_child_event_types)
             LEFT JOIN event_relations AS father_relation
-                      ON child_relation.event_id = father_relation.event_id
+                      ON father_relation.event_id = child_event.id
                         AND father_relation.role = 'Father'
             LEFT JOIN event_relations AS mother_relation
-                      ON child_relation.event_id = mother_relation.event_id
+                      ON mother_relation.event_id = child_event.id
                         AND mother_relation.role = 'Mother'
      WHERE child_relation.role = 'Primary'
      GROUP BY child_relation.person_id
@@ -237,82 +240,93 @@ ORDER BY level, child_id
 )-");
 
 static const auto FAMILIES_OVERVIEW_SQL = QStringLiteral(R"-(
-WITH parent_surnames AS (
-    SELECT e.family_id, er.person_id, n.surname
-    FROM events e
-    JOIN event_relations er ON e.id = er.event_id
-    JOIN names n ON er.person_id = n.person_id
-    WHERE e.type = 'Birth'
-      AND er.role IN ('Father', 'Mother')
-      AND (n.sort = (SELECT MIN(n2.sort) FROM names n2 WHERE n2.person_id = er.person_id) OR n.sort IS NULL)
-    GROUP BY e.family_id, er.person_id
+WITH primary_names AS (
+    SELECT n.person_id, n.titles, n.given_names, n.prefix, n.surname
+    FROM names AS n
+    WHERE n.sort = (SELECT MIN(n2.sort) FROM names AS n2 WHERE n2.person_id = n.person_id)
 ),
-parent_names AS (
-    SELECT family_id, GROUP_CONCAT(surname, ' — ') AS display_name
-    FROM (SELECT family_id, person_id, surname FROM parent_surnames ORDER BY family_id, person_id)
-    GROUP BY family_id
+members AS (
+    SELECT fe.a, fe.b, er.person_id, 'Partner' AS position, NULL AS role_a, NULL AS role_b, fe.event_id
+    FROM family_relationship_events AS fe
+    JOIN event_relations AS er ON er.event_id = fe.event_id AND er.person_id IN (fe.a, fe.b)
+    WHERE er.role IN (SELECT role FROM family_partner_roles)
+    GROUP BY fe.event_id, fe.a, fe.b, er.person_id
+    UNION ALL
+    SELECT fc.a,
+           fc.b,
+           fc.child_id,
+           'Child',
+           fc.role_a,
+           fc.role_b,
+           (SELECT e.id
+            FROM events AS e
+            JOIN event_relations AS er ON er.event_id = e.id
+            JOIN json_each(:birth_types) AS t ON t.value = e.type
+            WHERE er.person_id = fc.child_id AND er.role = 'Primary'
+            ORDER BY t.key, %1, e.id
+            LIMIT 1)
+    FROM family_children AS fc
 )
-SELECT f.id                                           AS family_id,
-       COALESCE(pn.display_name, 'Family #' || f.id)  AS family_display_name,
-       e.id                                           AS event_id,
-       e.type                                         AS event_type,
-       e.date                                         AS event_date,
-       er.person_id                                   AS person_id,
-       er.role                                        AS role,
-       n.titles                                       AS titles,
-       n.given_names                                  AS given_names,
-       n.prefix                                       AS prefix,
-       n.surname                                      AS surname
-FROM families f
-LEFT JOIN parent_names pn ON f.id = pn.family_id
-JOIN events e ON e.family_id = f.id
-JOIN event_relations er ON e.id = er.event_id
-LEFT JOIN names n ON er.person_id = n.person_id
-WHERE ((e.type = 'Birth' AND er.role = 'Primary')
-    OR (e.type = 'Marriage' AND er.role IN ('Primary', 'Partner')))
-  AND (n.sort = (SELECT MIN(n2.sort) FROM names n2 WHERE n2.person_id = er.person_id) OR n.sort IS NULL)
-ORDER BY f.id,
-         CASE WHEN e.type = 'Marriage' THEN 0 ELSE 1 END,
-         %1
+SELECT m.a            AS family_a,
+       m.b            AS family_b,
+       pa.id          AS a_id,
+       pa.sex         AS a_sex,
+       na.titles      AS a_titles,
+       na.given_names AS a_given_names,
+       na.prefix      AS a_prefix,
+       na.surname     AS a_surname,
+       pb.id          AS b_id,
+       pb.sex         AS b_sex,
+       nb.titles      AS b_titles,
+       nb.given_names AS b_given_names,
+       nb.prefix      AS b_prefix,
+       nb.surname     AS b_surname,
+       m.person_id,
+       m.position,
+       m.role_a,
+       m.role_b,
+       n.titles,
+       n.given_names,
+       n.prefix,
+       n.surname,
+       e.id           AS event_id,
+       e.type         AS event_type,
+       e.date         AS event_date
+FROM members AS m
+JOIN people AS pa ON pa.id = m.a
+LEFT JOIN primary_names AS na ON na.person_id = m.a
+LEFT JOIN people AS pb ON pb.id = m.b
+LEFT JOIN primary_names AS nb ON nb.person_id = m.b
+LEFT JOIN primary_names AS n ON n.person_id = m.person_id
+LEFT JOIN events AS e ON e.id = m.event_id
+ORDER BY m.a,
+         m.b,
+         m.position = 'Child',
+         %1,
+         e.id,
+         m.person_id
 )-")
                                               .arg(QueryHelper::dateOrderBy(u"e.date"_s));
 
 QList<PersonFamilyMemberEntity> FamilyRepository::findFamiliesOfPerson(const IntegerPrimaryKey personId) const {
-    return fetchAll<PersonFamilyMemberEntity>(
-        FAMILIES_OF_PERSON_SQL,
-        {
-            {u":person"_s, personId},
-            {u":birth_types"_s, enumsToJsonString(EventTypes::birthEventsInOrder())},
-            {u":death_types"_s, enumsToJsonString(EventTypes::deathEventsInOrder())},
-            {u":relationship_types"_s, enumsToJsonString(EventTypes::relationshipEventsInOrder())},
-        }
-    );
+    return fetchAll<PersonFamilyMemberEntity>(FAMILIES_OF_PERSON_SQL, {{u":person"_s, personId}});
+}
+
+QList<FamilyEventEntity> FamilyRepository::findRelationshipEventsOfPerson(const IntegerPrimaryKey personId) const {
+    return fetchAll<FamilyEventEntity>(RELATIONSHIP_EVENTS_OF_PERSON_SQL, {{u":person"_s, personId}});
 }
 
 QList<HalfSiblingEntity> FamilyRepository::findHalfSiblingsOfPerson(const IntegerPrimaryKey personId) const {
-    return fetchAll<HalfSiblingEntity>(
-        HALF_SIBLINGS_SQL,
-        {
-            {u":person"_s, personId},
-            {u":birth_types"_s, enumsToJsonString(EventTypes::birthEventsInOrder())},
-            {u":death_types"_s, enumsToJsonString(EventTypes::deathEventsInOrder())},
-        }
-    );
+    return fetchAll<HalfSiblingEntity>(HALF_SIBLINGS_SQL, {{u":person"_s, personId}});
 }
 
 QList<FamilyOverviewRow> FamilyRepository::findAllFamiliesOverview() const {
-    return fetchAll<FamilyOverviewRow>(FAMILIES_OVERVIEW_SQL, {});
+    return fetchAll<FamilyOverviewRow>(
+        FAMILIES_OVERVIEW_SQL,
+        {{u":birth_types"_s, enumsToJsonString(EventTypes::birthEventsInOrder())}}
+    );
 }
 
 QList<AncestorEntity> FamilyRepository::findAncestorsForPerson(IntegerPrimaryKey personId) const {
     return fetchAll<AncestorEntity>(ANCESTORS_SQL, {{u":person"_s, personId}});
-}
-
-std::optional<IntegerPrimaryKey> FamilyRepository::createFamily() const {
-    auto newId = QueryHelper::insert(u"INSERT INTO families DEFAULT VALUES"_s, {});
-
-    if (newId) {
-        DataEventBroker::instance().notifyChanged<Schema::Families>(newId);
-    }
-    return newId;
 }

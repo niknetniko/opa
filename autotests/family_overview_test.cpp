@@ -18,6 +18,30 @@ using namespace Qt::Literals::StringLiterals;
 class TestFamilyOverview : public QObject {
     Q_OBJECT
 
+    static QList<FamilyOverviewRow> rowsOf(const QList<FamilyOverviewRow>& rows, const FamilyKey& family) {
+        QList<FamilyOverviewRow> result;
+        for (const auto& row: rows) {
+            if (row.family == family) {
+                result.append(row);
+            }
+        }
+        return result;
+    }
+
+    static IntegerPrimaryKey addPerson() {
+        return insertQuery(u"INSERT INTO people (root, sex) VALUES (false, 'Unknown')"_s);
+    }
+
+    static IntegerPrimaryKey addEvent(const QString& type) {
+        return insertQuery(u"INSERT INTO events (type) VALUES ('%1')"_s.arg(type));
+    }
+
+    static void link(const IntegerPrimaryKey event, const IntegerPrimaryKey person, const QString& role) {
+        insertQuery(u"INSERT INTO event_relations (event_id, person_id, role) VALUES (%1, %2, '%3')"_s.arg(event)
+                        .arg(person)
+                        .arg(role));
+    }
+
 private Q_SLOTS:
     void init() {
         QVERIFY(QSqlDatabase::isDriverAvailable(u"QSQLITE"_s));
@@ -29,158 +53,127 @@ private Q_SLOTS:
     }
 
     void testReturnsRowsForAllFamilies() {
-        FamilyRepository repo;
-        auto rows = repo.findAllFamiliesOverview();
+        // The seed has three couples (each married, with children) and one father whose two children have no known
+        // mother.
+        const auto rows = FamilyRepository().findAllFamiliesOverview();
+
+        QStringList families;
+        for (const auto& row: rows) {
+            if (!families.contains(row.family.toString())) {
+                families.append(row.family.toString());
+            }
+        }
+        QCOMPARE(families, (QStringList {u"3+4"_s, u"5+6"_s, u"7+8"_s, u"9"_s}));
+    }
+
+    void testPartnersOfACouple() {
+        const auto rows = rowsOf(FamilyRepository().findAllFamiliesOverview(), FamilyKey::of(3, 4));
+
+        // Michael Doe (person 3) and Emily Smith (person 4), on every row of the family.
         QVERIFY(!rows.isEmpty());
-
-        QSet<IntegerPrimaryKey> familyIds;
         for (const auto& row: rows) {
-            familyIds.insert(row.familyId);
+            QCOMPARE(row.first.id, 3);
+            QCOMPARE(row.first.givenNames, u"Michael"_s);
+            QCOMPARE(row.first.surname, u"Doe"_s);
+            QCOMPARE(row.first.sex, u"Male"_s);
+            QVERIFY(row.second.has_value());
+            QCOMPARE(row.second->id, 4);
+            QCOMPARE(row.second->surname, u"Smith"_s);
         }
-        QCOMPARE(familyIds.size(), 4);
     }
 
-    void testFamilyIdsAreFromSeed() {
-        FamilyRepository repo;
-        auto rows = repo.findAllFamiliesOverview();
+    void testPartnerOfASingleParentFamily() {
+        const auto rows = rowsOf(FamilyRepository().findAllFamiliesOverview(), FamilyKey::of(9));
 
-        QSet<IntegerPrimaryKey> familyIds;
+        // Ebenezer (person 9) is the father of Elizabeth and George; their mother is not known.
+        QCOMPARE(rows.size(), 2);
         for (const auto& row: rows) {
-            familyIds.insert(row.familyId);
+            QCOMPARE(row.first.id, 9);
+            QVERIFY(!row.second.has_value());
+            QCOMPARE(row.position, FamilyPosition::Child);
+            QCOMPARE(row.roleOfFirst, u"Father"_s);
+            QVERIFY(row.roleOfSecond.isEmpty());
         }
-        QVERIFY(familyIds.contains(1));
-        QVERIFY(familyIds.contains(2));
-        QVERIFY(familyIds.contains(3));
-        QVERIFY(familyIds.contains(4));
     }
 
-    void testDisplayNameForTwoParentFamily() {
-        FamilyRepository repo;
-        auto rows = repo.findAllFamiliesOverview();
+    void testPartnersOnTheRelationshipEventThenChildrenWithTheirBirth() {
+        const auto rows = rowsOf(FamilyRepository().findAllFamiliesOverview(), FamilyKey::of(3, 4));
 
-        // Family 1: Michael Doe (person 3) + Emily Smith (person 4), sorted by person_id
-        QString displayName;
-        for (const auto& row: rows) {
-            if (row.familyId == 1) {
-                displayName = row.familyDisplayName;
-                break;
-            }
+        // The marriage of Michael and Emily (event 3), then the births of John and Jane.
+        QCOMPARE(rows.size(), 4);
+        for (const auto& row: {rows[0], rows[1]}) {
+            QCOMPARE(row.position, FamilyPosition::Partner);
+            QCOMPARE(row.eventType, u"Marriage"_s);
+            QCOMPARE(row.eventId, std::optional<IntegerPrimaryKey>(3));
         }
-        QVERIFY(!displayName.isEmpty());
-        QVERIFY(displayName.contains(u"Doe"_s));
-        QVERIFY(displayName.contains(u"Smith"_s));
-        // Exactly "Doe — Smith" in person_id order (person 3 before person 4)
-        QCOMPARE(displayName, u"Doe — Smith"_s);
+        QCOMPARE(QSet({rows[0].personId, rows[1].personId}), QSet<IntegerPrimaryKey>({3, 4}));
+        for (const auto& row: {rows[2], rows[3]}) {
+            QCOMPARE(row.position, FamilyPosition::Child);
+            QCOMPARE(row.eventType, u"Birth"_s);
+            QVERIFY(row.eventId.has_value());
+            QCOMPARE(row.roleOfFirst, u"Father"_s);
+            QCOMPARE(row.roleOfSecond, u"Mother"_s);
+        }
+        QCOMPARE(QSet({rows[2].personId, rows[3].personId}), QSet<IntegerPrimaryKey>({1, 2}));
+        QCOMPARE(rows[2].surname, u"Doe"_s);
     }
 
-    void testDisplayNameForSingleParentFamily() {
-        FamilyRepository repo;
-        auto rows = repo.findAllFamiliesOverview();
-
-        // Family 4: only Ebenezer (person 9, surname "No name")
-        QString displayName;
-        for (const auto& row: rows) {
-            if (row.familyId == 4) {
-                displayName = row.familyDisplayName;
-                break;
-            }
-        }
-        QCOMPARE(displayName, u"No name"_s);
-    }
-
-    void testDisplayNameFallbackForFamilyWithNoParents() {
-        // Create a family with a marriage event but no birth events, so no Father/Mother roles exist.
-        auto p1 = insertQuery(u"INSERT INTO people (root, sex) VALUES (false, 'Male')"_s);
-        auto p2 = insertQuery(u"INSERT INTO people (root, sex) VALUES (false, 'Female')"_s);
-        auto familyId = insertQuery(u"INSERT INTO families DEFAULT VALUES"_s);
-        auto marriageEvent =
-            insertQuery(u"INSERT INTO events (type, family_id) VALUES ('Marriage', %1)"_s.arg(familyId));
-
-        QSqlQuery q;
-        QVERIFY(q.exec(u"INSERT INTO event_relations (event_id, person_id, role) VALUES (%1, %2, 'Primary')"_s
-                           .arg(marriageEvent)
-                           .arg(p1)));
-        QVERIFY(q.exec(u"INSERT INTO event_relations (event_id, person_id, role) VALUES (%1, %2, 'Partner')"_s
-                           .arg(marriageEvent)
-                           .arg(p2)));
-
-        FamilyRepository repo;
-        auto rows = repo.findAllFamiliesOverview();
-
-        QString displayName;
-        for (const auto& row: rows) {
-            if (row.familyId == familyId) {
-                displayName = row.familyDisplayName;
-                break;
-            }
-        }
-        QCOMPARE(displayName, u"Family #%1"_s.arg(familyId));
-    }
-
-    void testOnlyBirthAndMarriageEventsReturned() {
-        FamilyRepository repo;
-        auto rows = repo.findAllFamiliesOverview();
-
-        for (const auto& row: rows) {
+    void testOtherEventsNotReturned() {
+        // The seed has deaths as well.
+        for (const auto& row: FamilyRepository().findAllFamiliesOverview()) {
             QVERIFY(row.eventType == u"Birth"_s || row.eventType == u"Marriage"_s);
-        }
-    }
-
-    void testDeathEventsNotReturned() {
-        FamilyRepository repo;
-        auto rows = repo.findAllFamiliesOverview();
-
-        for (const auto& row: rows) {
-            QVERIFY(row.eventType != u"Death"_s);
-        }
-    }
-
-    void testPersonIdsArePopulated() {
-        FamilyRepository repo;
-        auto rows = repo.findAllFamiliesOverview();
-
-        for (const auto& row: rows) {
             QVERIFY(row.personId > 0);
         }
     }
 
-    void testEventIdsArePopulated() {
-        FamilyRepository repo;
-        auto rows = repo.findAllFamiliesOverview();
+    void testChildWithoutBirthHasNoEvent() {
+        QSqlDatabase::database().close();
+        openDatabase(u":memory:"_s, false);
+        const auto parent = addPerson();
+        const auto child = addPerson();
+        const auto adoption = addEvent(u"Adoption"_s);
+        link(adoption, child, u"Primary"_s);
+        link(adoption, parent, u"AdoptiveParent"_s);
 
-        for (const auto& row: rows) {
-            QVERIFY(row.eventId > 0);
-        }
+        const auto rows = FamilyRepository().findAllFamiliesOverview();
+
+        QCOMPARE(rows.size(), 1);
+        QCOMPARE(rows[0].family, FamilyKey::of(parent));
+        QCOMPARE(rows[0].personId, child);
+        QCOMPARE(rows[0].roleOfFirst, u"AdoptiveParent"_s);
+        QVERIFY(!rows[0].eventId.has_value());
+        QVERIFY(rows[0].eventType.isEmpty());
     }
 
-    void testMarriageEventAppearsBeforeBirthsWithinFamily() {
-        FamilyRepository repo;
-        auto rows = repo.findAllFamiliesOverview();
+    void testChildOfTwoFamiliesHasARowInBoth() {
+        QSqlDatabase::database().close();
+        openDatabase(u":memory:"_s, false);
+        const auto mother = addPerson();
+        const auto father = addPerson();
+        const auto adopter = addPerson();
+        const auto child = addPerson();
+        const auto birth = addEvent(u"Birth"_s);
+        link(birth, child, u"Primary"_s);
+        link(birth, mother, u"Mother"_s);
+        link(birth, father, u"Father"_s);
+        const auto marriage = addEvent(u"Marriage"_s);
+        link(marriage, mother, u"Primary"_s);
+        link(marriage, adopter, u"Partner"_s);
+        const auto adoption = addEvent(u"Adoption"_s);
+        link(adoption, child, u"Primary"_s);
+        link(adoption, adopter, u"AdoptiveParent"_s);
 
-        // Within each family, collect event types in order.
-        QHash<IntegerPrimaryKey, QStringList> eventTypesByFamily;
-        for (const auto& row: rows) {
-            if (!eventTypesByFamily[row.familyId].contains(row.eventType)) {
-                eventTypesByFamily[row.familyId].append(row.eventType);
-            }
-        }
+        const auto rows = FamilyRepository().findAllFamiliesOverview();
 
-        // For families that have both marriages and births, marriages come first.
-        for (auto it = eventTypesByFamily.constBegin(); it != eventTypesByFamily.constEnd(); ++it) {
-            const auto& types = it.value();
-            if (types.contains(u"Marriage"_s) && types.contains(u"Birth"_s)) {
-                QCOMPARE(types.first(), u"Marriage"_s);
-            }
-        }
-    }
-
-    void testRoleIsPopulated() {
-        FamilyRepository repo;
-        auto rows = repo.findAllFamiliesOverview();
-
-        for (const auto& row: rows) {
-            QVERIFY(!row.role.isEmpty());
-        }
+        const auto byBirth = rowsOf(rows, FamilyKey::of(mother, father));
+        QCOMPARE(byBirth.size(), 1);
+        QCOMPARE(byBirth[0].personId, child);
+        const auto byAdoption = rowsOf(rows, FamilyKey::of(mother, adopter));
+        QCOMPARE(byAdoption.size(), 3);
+        QCOMPARE(byAdoption[2].personId, child);
+        QCOMPARE(byAdoption[2].roleOfFirst, u"Mother"_s);
+        QCOMPARE(byAdoption[2].roleOfSecond, u"AdoptiveParent"_s);
+        QCOMPARE(byAdoption[2].eventId, std::optional(birth));
     }
 
     void testEmptyDatabaseReturnsNoRows() {

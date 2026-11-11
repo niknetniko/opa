@@ -12,6 +12,7 @@
 #include "database/person/person_sex.h"
 #include "dates/date_formatter.h"
 #include "ui/family/family_create_dialog.h"
+#include "ui/family/family_label.h"
 #include "ui/family/family_tree_window.h"
 #include "widgets/formatted_identifier_delegate.h"
 
@@ -124,10 +125,6 @@ protected:
 };
 }
 
-const PersonFamilyMemberEntity& PersonFamily::anyMember() const {
-    return partners.isEmpty() ? children.first() : partners.first();
-}
-
 PersonFamilyPane::PersonFamilyPane(const IntegerPrimaryKey person, QWidget* parent) : QWidget(parent), person(person) {
     scrollArea = new QScrollArea(this);
     scrollArea->setWidgetResizable(true);
@@ -161,7 +158,6 @@ PersonFamilyPane::PersonFamilyPane(const IntegerPrimaryKey person, QWidget* pare
 
     connectToTable<Schema::People>(this, [this] { scheduleReload(); });
     connectToTable<Schema::Names>(this, [this] { scheduleReload(); });
-    connectToTable<Schema::Families>(this, [this] { scheduleReload(); });
     connectToTable<Schema::Events>(this, [this] { scheduleReload(); });
     connectToTable<Schema::EventRelations>(this, [this] { scheduleReload(); });
     connectToTable<Schema::Locations>(this, [this] { scheduleReload(); });
@@ -173,11 +169,11 @@ QList<PersonFamily> PersonFamilyPane::groupByFamily(const QList<PersonFamilyMemb
     QList<PersonFamily> families;
     for (const auto& member: members) {
         auto it = std::ranges::find_if(families, [&member](const PersonFamily& family) {
-            return family.familyId == member.familyId;
+            return family.key == member.family;
         });
         if (it == families.end()) {
             PersonFamily family;
-            family.familyId = member.familyId;
+            family.key = member.family;
             family.personPosition = member.personPosition;
             families.append(family);
             it = std::prev(families.end());
@@ -215,9 +211,17 @@ void PersonFamilyPane::reload() {
 
     const FamilyRepository repository;
     auto families = groupByFamily(repository.findFamiliesOfPerson(person));
+    for (const auto& event: repository.findRelationshipEventsOfPerson(person)) {
+        const auto it = std::ranges::find_if(families, [&event](const PersonFamily& family) {
+            return family.key == event.family;
+        });
+        if (it != families.end()) {
+            it->events.append(event);
+        }
+    }
     for (const auto& halfSibling: repository.findHalfSiblingsOfPerson(person)) {
         const auto it = std::ranges::find_if(families, [&halfSibling](const PersonFamily& family) {
-            return family.familyId == halfSibling.parentsFamilyId;
+            return family.personPosition == FamilyPosition::Child && family.key == halfSibling.parentsFamily;
         });
         if (it != families.end()) {
             it->halfSiblings.append(halfSibling);
@@ -247,14 +251,15 @@ QWidget* PersonFamilyPane::createFamilyCard(const PersonFamily& family, QWidget*
     auto* sectionLayout = new QVBoxLayout(section);
     sectionLayout->setContentsMargins({});
 
-    // The couple: the person first in their own families, otherwise the order of the query.
+    // The couple: the person first in their own families, otherwise the father before the mother.
     QList<const PersonFamilyMemberEntity*> partners;
     for (const auto& partner: family.partners) {
-        if (partner.personId == person) {
-            partners.prepend(&partner);
-        } else {
-            partners.append(&partner);
-        }
+        partners.append(&partner);
+    }
+    if (partners.size() == 2 &&
+        (partners[1]->personId == person ||
+         (partners[0]->personId != person && showSecondPartnerFirst(partners[0]->sex, partners[1]->sex)))) {
+        partners.swapItemsAt(0, 1);
     }
 
     QString title;
@@ -271,7 +276,6 @@ QWidget* PersonFamilyPane::createFamilyCard(const PersonFamily& family, QWidget*
     }
     auto* heading = new QHBoxLayout;
     heading->addWidget(createBoldLabel(title, section));
-    heading->addWidget(createInactiveLabel(format_id(FormattedIdentifierDelegate::FAMILY, family.familyId), section));
     heading->addStretch();
     sectionLayout->addLayout(heading);
 
@@ -287,12 +291,18 @@ QWidget* PersonFamilyPane::createFamilyCard(const PersonFamily& family, QWidget*
 
     // The couple, one partner per row; the ⚭ marks the second one.
     for (qsizetype i = 0; i < partners.size(); ++i) {
-        addPersonRow(grid, row++, *partners[i], i > 0, card);
+        addPersonRow(grid, row++, *partners[i], i > 0, {}, card);
     }
     if (partners.size() == 1) {
+        // A single-parent family: the children have no other known parent, or a marriage names no partner.
         auto* unknown = new QHBoxLayout;
         unknown->addWidget(createMarriageSymbol(card));
-        auto* label = createInactiveLabel(i18nc("@info a partner who is not known", "unknown"), card);
+        auto* label = createInactiveLabel(
+            family.children.isEmpty()
+                ? i18nc("@info a partner who is not known", "partner unknown")
+                : i18nc("@info the other parent of the children is not known", "other parent unknown"),
+            card
+        );
         auto font = label->font();
         font.setItalic(true);
         label->setFont(font);
@@ -301,16 +311,23 @@ QWidget* PersonFamilyPane::createFamilyCard(const PersonFamily& family, QWidget*
         grid->addLayout(unknown, row++, NameColumn);
     }
 
-    if (const auto& member = family.anyMember(); member.relationshipEventId) {
-        addFullRow(new QLabel(relationshipText(member), card));
+    // One sentence per relationship event: a couple that married, divorced and remarried is one family.
+    for (const auto& event: family.events) {
+        addFullRow(new QLabel(relationshipText(event), card));
     }
 
     if (!family.children.isEmpty()) {
-        if (!partners.isEmpty()) {
-            addFullRow(new CardLine(card));
-        }
+        addFullRow(new CardLine(card));
+        const auto nameOf = [&family](const IntegerPrimaryKey partnerId) {
+            const auto it = std::ranges::find(family.partners, partnerId, &PersonFamilyMemberEntity::personId);
+            return it == family.partners.end() ? QString() : displayName(*it);
+        };
+        const auto nameOfSecond = family.key.second ? std::optional(nameOf(*family.key.second)) : std::nullopt;
         for (const auto& child: family.children) {
-            addPersonRow(grid, row++, child, false, card);
+            // How the child is linked to the couple if not by birth, such as "adopted".
+            const auto note =
+                childLinkDescription(child.roleOfFirst, nameOf(family.key.first), child.roleOfSecond, nameOfSecond);
+            addPersonRow(grid, row++, child, false, note, card);
         }
     }
 
@@ -336,7 +353,7 @@ QWidget* PersonFamilyPane::createFamilyCard(const PersonFamily& family, QWidget*
             heading->setWordWrap(true);
             addFullRow(heading);
         }
-        addPersonRow(grid, row++, halfSibling.member, false, card);
+        addPersonRow(grid, row++, halfSibling.member, false, {}, card);
     }
 
     return section;
@@ -347,6 +364,7 @@ void PersonFamilyPane::addPersonRow(
     const int row,
     const PersonFamilyMemberEntity& member,
     const bool partner,
+    const QString& note,
     QWidget* parent
 ) {
     auto* name = new QHBoxLayout;
@@ -354,6 +372,9 @@ void PersonFamilyPane::addPersonRow(
         name->addWidget(createMarriageSymbol(parent));
     }
     name->addLayout(createNameLine(member, parent));
+    if (!note.isEmpty()) {
+        name->addWidget(createInactiveLabel(note, parent));
+    }
     name->addStretch();
     grid->addLayout(name, row, NameColumn);
     grid->addWidget(new QLabel(formatLifeSpan(member.bornDate, member.diedDate), parent), row, YearsColumn);
@@ -369,10 +390,10 @@ QLabel* PersonFamilyPane::createMarriageSymbol(QWidget* parent) {
     return label;
 }
 
-QString PersonFamilyPane::relationshipText(const PersonFamilyMemberEntity& member) {
-    const auto when = dateAndPlace(member.relationshipDate, member.relationshipPlace);
-    if (isValidEnum<EventTypes::Values>(member.relationshipType)) {
-        switch (enumFromString<EventTypes::Values>(member.relationshipType)) {
+QString PersonFamilyPane::relationshipText(const FamilyEventEntity& event) {
+    const auto when = dateAndPlace(event.date, event.place);
+    if (isValidEnum<EventTypes::Values>(event.type)) {
+        switch (enumFromString<EventTypes::Values>(event.type)) {
             case EventTypes::Values::Marriage:
                 return when.isEmpty() ? i18nc("@info a marriage without date or place", "Married")
                                       : i18nc("@info %1 the date and place of the marriage", "Married %1", when);
@@ -384,7 +405,7 @@ QString PersonFamilyPane::relationshipText(const PersonFamilyMemberEntity& membe
         }
     }
     // Another type of relationship event: its name, then when and where.
-    const auto type = EventTypes::toDisplayString(member.relationshipType);
+    const auto type = EventTypes::toDisplayString(event.type);
     return when.isEmpty() ? type : i18nc("@info %1 an event type, %2 its date and place", "%1, %2", type, when);
 }
 

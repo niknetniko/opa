@@ -18,8 +18,6 @@ add_library(
   database/person/person_repository.cpp
   ui/person/person_display_model.h
   ui/person/person_display_model.cpp
-  ui/family/family_create_dialog_person_model.h
-  ui/family/family_create_dialog_person_model.cpp
   database/name/name_entities.h
   database/name/name_repository.h
   database/name/name_repository.cpp
@@ -138,6 +136,8 @@ add_library(
   ui/editor_dialog.h
   ui/person/person_create_dialog.cpp
   ui/person/person_create_dialog.h
+  ui/family/family_label.cpp
+  ui/family/family_label.h
   ui/family/family_create_dialog.cpp
   ui/family/family_create_dialog.h
   ui/source/source_editor_dialog.h
@@ -164,7 +164,6 @@ add_library(
   database/data_event_broker.cpp
   database/base_repository.h
   database/query_utils.h
-  ui/family/family_create_dialog_person_model.cpp
   database/event/event_roles.h
   database/event/event_roles.cpp
   ui/source/source.h

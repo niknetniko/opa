@@ -67,8 +67,8 @@ All SQL lives here. Inherit `BaseRepository` (`src/database/base_repository.h`).
 - Dynamic filtering/sorting: `QueryHelper::SqlQueryBuilder` (`src/database/query_helper.h`). Complex queries: raw SQL
   with CTEs.
 - Write a record: `insert(const T&)` returns the new id (ignores `entity.id`), `update(const T&)` writes every
-  column of the entity. No insert of an empty row that is filled in later. Rules about the record (e.g. which event
-  types need a family) are checked here, on the whole entity. Narrow functions that change one thing on purpose
+  column of the entity. No insert of an empty row that is filled in later. Rules about the record are checked here,
+  on the whole entity. Narrow functions that change one thing on purpose
   (`updateNameSort`, `updateEventRelationRole`) are fine, as long as they cannot break such a rule.
 - Notify: after a successful INSERT/UPDATE/DELETE, call
   `DataEventBroker::instance().notifyChanged<Schema::Table>(id)`, or use `QueryHelper::executeAndNotify<T>`.
@@ -79,6 +79,18 @@ All SQL lives here. Inherit `BaseRepository` (`src/database/base_repository.h`).
   binding and joined with `json_each`: `JOIN json_each(:types) AS preferred ON preferred.value = events.type`, with
   `enumsToJsonString(EventTypes::birthEventsInOrder())` as the value. `preferred.key` is the position in the list,
   so it can be used in `ORDER BY`. See `EventRepository::findPrimaryEventForPerson`.
+
+## Families
+
+A family is not stored; it follows from the events (rules and views in [family_model.md](family_model.md)). So:
+
+- There is nothing to write for a family. Adding a parent, a partner or a child is a write on an event
+  (`EventRepository`); `FamilyRepository` only reads.
+- A family is identified by `FamilyKey` (`database/family/family_entities.h`): its two partners, or one parent. Use
+  `FamilyKey::toString()` where a key must be text (model keys, links).
+- Name a family with `familyLabel` (`ui/family/family_label.h`); there is no family ID to show.
+- Don't read parents or partners from roles in new queries: use the views (`parentage`, `couples`,
+  `family_children`, …), which hold the lists of types and roles that count.
 
 ## Models
 
@@ -118,7 +130,7 @@ loadAndWatch<Schema::Events, Schema::EventRelations>([personId] {
   virtual group). Real parents and groups can be mixed; see `ui/person/detail/person_family_tab_members_model.cpp`.
 
 Groups are identified by `Group::key` and shown with `Group::name`, so two groups with the same name stay apart
-(`ui/family/family_list_dock_model.cpp` groups by family id). Groups are always top-level rows, after the items.
+(`ui/family/family_list_dock_model.cpp` groups by the key of the family). Groups are always top-level rows, after the items.
 An item whose parent key is missing, or that is its own parent, is shown at the top level.
 
 ### Using a model in a view

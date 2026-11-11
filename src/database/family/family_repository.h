@@ -11,16 +11,25 @@
 
 #include <QList>
 
+/**
+ * Reads families. A family is not stored: it follows from the events (see ai/family_model.md), so there is nothing to
+ * write here; adding a parent or a partner is a write on an event.
+ */
 class FamilyRepository : public BaseRepository {
 public:
     /**
      * All members of all families the person is in, the person included, as a partner or as a child.
      *
      * Ordered for the family pane: families where the person is a child first, then the families where the
-     * person is a partner by the date of their relationship event. In each family, partners come before
+     * person is a partner; both by the date of their first relationship event. In each family, partners come before
      * children, and children are ordered by birth.
      */
     [[nodiscard]] QList<PersonFamilyMemberEntity> findFamiliesOfPerson(IntegerPrimaryKey personId) const;
+
+    /**
+     * The relationship events (marriage, divorce) of the families of findFamiliesOfPerson(), ordered by date.
+     */
+    [[nodiscard]] QList<FamilyEventEntity> findRelationshipEventsOfPerson(IntegerPrimaryKey personId) const;
 
     /**
      * The half-siblings of a person: the children of the other families of their parents.
@@ -29,9 +38,11 @@ public:
      */
     [[nodiscard]] QList<HalfSiblingEntity> findHalfSiblingsOfPerson(IntegerPrimaryKey personId) const;
 
+    /**
+     * All families with their partners (once per relationship event) and children, ordered by family; in a family,
+     * the relationship events come before the children.
+     */
     [[nodiscard]] QList<FamilyOverviewRow> findAllFamiliesOverview() const;
 
     [[nodiscard]] QList<AncestorEntity> findAncestorsForPerson(IntegerPrimaryKey personId) const;
-
-    [[nodiscard]] std::optional<IntegerPrimaryKey> createFamily() const;
 };

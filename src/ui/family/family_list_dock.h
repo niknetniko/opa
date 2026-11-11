@@ -5,6 +5,7 @@
  */
 #pragma once
 
+#include "database/family/family_entities.h"
 #include "database/schema.h"
 #include <kddockwidgets/qtwidgets/views/DockWidget.h>
 
@@ -26,7 +27,7 @@ public Q_SLOTS:
     void handleSelectedNewRow(const QItemSelection& selected);
 
 Q_SIGNALS:
-    void familySelected(IntegerPrimaryKey familyId);
+    void familySelected(const FamilyKey& family);
     void personSelected(IntegerPrimaryKey personId);
 
 private:
@@ -41,6 +42,6 @@ public:
     explicit FamilyListDock();
 
 Q_SIGNALS:
-    void familySelected(IntegerPrimaryKey familyId);
+    void familySelected(const FamilyKey& family);
     void personSelected(IntegerPrimaryKey personId);
 };

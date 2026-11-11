@@ -2,7 +2,7 @@
 
 Where I left off. Update at the end of every session, even with one line.
 
-Last updated: 2026-11-10
+Last updated: 2026-11-11
 
 ## Focus
 
@@ -19,8 +19,8 @@ model, calendars and the date dialog are done; the parser and formatter are plac
    (`KTitleWidget`), tab order and counts, events list (ID, Date sorted on `date_sort`, Event, Place, Role,
    Description; grouped by role (default), by type or flat, optionally only Primary/Partner events, in a View menu that is also merged into the global View menu while the tab is
    active), English names
-   tab without the order column. The View options are not remembered yet. Left: Add Partner… (no dialog creates a partner
-   relationship; events made in the event editor get no `family_id`), the age and source-count columns, the place
+   tab without the order column. The View options are not remembered yet. Left: Add Partner… (no dialog creates a
+   relationship event with a partner; the event editor can), the age and source-count columns, the place
    path instead of the place name, "Son of … · Married to …" line, Edit Person…, Sources tab, family events.
    The Relationships tab is replaced by the family pane (see Families below).
 1. Extractors per role: done (`BaseObjectModel::setExtractorFor`). Left: use the sort role for dates in the
@@ -34,60 +34,37 @@ model, calendars and the date dialog are done; the parser and formatter are plac
 
 ## Families
 
-Pull the family into the model more. Decisions (2026-11-08):
+Families are derived from events; nothing about a family is stored. The model, its views and what is left are in
+[family_model.md](family_model.md). Built on 2026-11-11:
 
-- Membership comes from events, not from a separate table: partners through the relationship event (Marriage),
-  children through their Birth. An event needs no date, place or source, so a couple or a child without records
-  still gets an event.
-- The event is the basic data type: a family exists through its events. "Relationship" is meant broadly, and a
-  Birth alone also makes its parents partners, so a relationship event is possible but not needed.
-- Rule (by type, 2026-11-10): every event of a family type (`relationshipEventsInOrder()` +
-  `birthEventsInOrder()`, later Adoption) has a `family_id`; other events have none. Roles never change the family.
-  A family may have no known partners (siblings, parents unknown). One known parent is a family with one parent.
-  Different parents on Birth and Baptism are two families. Later the user may choose which types count; the
-  `family_members` view would then be generated.
-- The repository enforces the rule on the whole entity (`insertEvent`/`updateEvent`, see Migrations): a family event
-  without a family gets a new one; the repository never guesses an existing family, the caller (family dialog, family
-  picker in the event editor) chooses. Moving an event to another family is an update. Open: delete a family when
-  its last event goes (my preference; warn if it has a note) or keep empty families. Reads trust `family_id` and
-  never fall back to roles. `families` only holds what events can't: note, external
-  IDs, later the relationship type.
-- For now, assume `family_id` is set. Only the seed data has it: the event editor doesn't write it
-  (`event_editor_dialog.cpp:113`), import writes no families, and `FamilyCreateDialog` is on the old pattern. Data
-  entered through the app will not show in family views until that is fixed.
+- Schema: `events.family_id`, `families` and `family_external_ids` are gone. Family views (`parentage`, `couples`,
+  `families`, `family_children`, … and their building blocks), the lists of types and roles they use, and
+  `person_summaries`. An index on `names (person_id, sort)`.
+- `FamilyKey` (`family_entities.h`) identifies a family: two person IDs, or one for a single-parent family.
+  `FamilyRepository` only reads: `findFamiliesOfPerson`, `findRelationshipEventsOfPerson` and
+  `findHalfSiblingsOfPerson` for the pane (on the views, written so they stay fast for one person; see "Views" in
+  family_model.md), `findAllFamiliesOverview` for the dock (on the views), `findAncestorsForPerson` (parents from
+  child events only; the lowest ID if records disagree).
+- Parents dialog (`FamilyCreateDialog`, opened by Add Parent…): writes Father and Mother on the birth and optionally
+  a new relationship event. It shows the existing relationship events and the other children of the chosen parents.
+- Family pane: no family IDs; the father before the mother in the card of the parents; one sentence per relationship
+  event; "adopted", "adopted by …", "recognized", "foster child", "stepchild" after a child
+  (`childLinkDescription` in `ui/family/family_label.h`); "other parent unknown" or "partner unknown" in a
+  single-parent family. A person with two families of parents (after an adoption) gets two cards titled "Parents".
+- Family list dock: families named after their parents with IDs (`familyLabel`), group key `FamilyKey::toString()`;
+  the Role column says Partner, Child or "Child, adopted".
 
-Steps:
+Not tried in the running app yet, only through the tests.
 
-1. Queries on `family_id`, all from one definition. Done: the `family_members` view in schema.sql (family,
-   person, position Partner/Child; its type and role lists must match `EventTypes::birthEventsInOrder()`,
-   `relationshipEventsInOrder()` and `EventRoles::familyParentRoles()`, checked by a test) and
-   `FamilyRepository::findFamiliesOfPerson` for the pane. Left: move `ANCESTORS_SQL` (pedigree chart; uses the
-   Father/Mother roles directly, and groups by child so different parents on Birth and Baptism give an undefined
-   result) and `FAMILIES_OVERVIEW_SQL` onto the view. A setting for which roles count would make the view generated
-   (recreated from C++); not needed yet.
-2. The family pane (`PersonFamilyPane`, left of the tabs in a splitter): mockup "D2 · Cards with person IDs" in the
-   canvas, restyled after a design review. Plain widgets, no view or model. Toolbar on top (Add Parent…, still the
-   old `FamilyCreateDialog`; Pedigree Chart). Per family a bold heading ("Parents", "Family with Anna Claeys", plus
-   the family ID) and a card (Base background, thin rounded border in the faded text colour) with one grid, so all
-   years line up: the couple one per row ("Name [P0012] ♂", the second partner after a ⚭ at 1.5× size, "unknown"
-   if missing), the relationship event as a sentence ("Married 14 May 1880, Gent", "Divorced …"), the children, and
-   in the parents' card the half-siblings per shared parent ("Half-siblings through Pieter Peeters";
-   `FamilyRepository::findHalfSiblingsOfPerson`). All text in the default font and colour; only IDs in KDE's
-   InactiveText. The person themselves is bold and not a link. Rebuilt (once per event loop pass) when the data or
-   the palette changes; names are links that ask to open the person. Left: Add Partner…, Add Child per family (as a
-   button in the family heading), Edit Family, context menus, keyboard navigation between relatives, remembering the
-   splitter width, long names (no word wrap). `RelationKind`/`RelativeEntity` in `family_entities.h` are unused.
-3. Write side: the family dialog redone (Add Parent, Add Partner, Add Child, creating the undated event when
-   missing), the event editor choosing a family, the repository rule above.
-4. Later: the family group view as its own tab kind.
+Left for the pane: Add Partner…, Add Child per family (as a button in the family heading), context menus, keyboard
+navigation between relatives, remembering the splitter width, long names (no word wrap). Later: the family group
+view as its own tab kind.
 
 ## Migrations
 
 **Old `QSqlTableModel`/mapper code → repositories**
 
-- [ ] `ui/editor_dialog.*` (`AbstractEditorDialog`): move `NameEditorDialog`, `PersonCreateDialog`, `FamilyCreateDialog` to form-based editing
-- [ ] `family_create_dialog.cpp:256-260,282-286`: commented-out code that still refers to the deleted
-  `PersonDetailViewBirthModel`; rewrite with `EventRepository::findPrimaryBirthEventForPerson` or delete
+- [ ] `ui/editor_dialog.*` (`AbstractEditorDialog`): move `NameEditorDialog`, `PersonCreateDialog` to form-based editing
 
 **Strict form-based editing** (rules in [architecture.md](architecture.md), Editing)
 
@@ -95,10 +72,9 @@ Every repository still takes loose fields, and some insert an empty row that the
 Per repository: `insert(const T&)`/`update(const T&)`, the dialog keeps the entity, remove the loose-field versions
 and move their test callers over.
 
-- [ ] Events (first, the family rule depends on it): `insertEvent(type)`, `insertFullEvent` (tests only),
-  `insertEventWithRelation` (only `FamilyCreateDialog`) and the loose `updateEvent` go. `findEventById` does not
-  select `family_id` yet: fix this first, or an entity-based update clears the family. `EventEditorDialog` keeps an
-  `EventEntity`; the family picker (issue #62) sets `familyId`.
+- [ ] Events: `insertEvent(const EventEntity&)` and `updateEvent(const EventEntity&)` are in, and
+  `EventEditorDialog` keeps an `EventEntity`. Left: `insertFullEvent` (tests only). Issue #62 (choosing a family in
+  the event editor) can be closed: an event has no family to choose.
 - [ ] Locations: `insert(name, type, parentId)` + `update(...)` in `LocationEditorDialog::accept()`.
 - [ ] Sources.
 - [ ] Names: `insertName(personId, sort)` inserts an empty name.
@@ -148,9 +124,6 @@ and move their test callers over.
   Groups compare on `Group::key` with `QVariant::operator==`, so `1`, `1LL` and `"1"` are one group, and groups without
   a key all merge into one. A group gets its name from its first item. `rowCount`/`columnCount` narrow `qsizetype` to
   `int` implicitly.
-- Family dock: families are groups, so a family without events doesn't appear.
-- The "Children with no other parent" group in the person family tab means "no partner row for that family"; the
-  child may still have a second parent on its birth event.
 - Import writes raw SQL on its own connection (repositories are main-thread only); never removes that connection.
 - Import errors aren't shown to the user; leftover `QThread::msleep(10)` in `parseGrampsData`.
 - Failed queries log a warning and return empty results, so bugs look like "no data".

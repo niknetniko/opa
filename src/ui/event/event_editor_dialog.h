@@ -5,6 +5,7 @@
  */
 #pragma once
 
+#include "database/event/event_entities.h"
 #include "database/schema.h"
 #include "database/source/source_entities.h"
 #include "utils/pending_list.h"
@@ -26,7 +27,7 @@ class EventEditorDialog : public QDialog {
 public:
     EventEditorDialog(IntegerPrimaryKey personId, QWidget* parent);
     EventEditorDialog(
-        IntegerPrimaryKey eventId,
+        const EventEntity& event,
         const QString& role,
         IntegerPrimaryKey relationId,
         IntegerPrimaryKey personId,
@@ -54,13 +55,21 @@ private:
     void setupSourcesTab();
 
     void updateWindowTitle();
-    void updateTabTitles();
+    void updateTabTitles() const;
     void updateOthersLink();
     void selectLocation(IntegerPrimaryKey locationId);
     [[nodiscard]] std::optional<IntegerPrimaryKey> selectedLocationId() const;
+    /**
+     * The ID of the event, or empty for a new event that has not been saved yet.
+     */
+    [[nodiscard]] std::optional<IntegerPrimaryKey> existingEventId() const;
 
     Ui::EventEditorForm* form;
-    std::optional<IntegerPrimaryKey> eventId;
+    /**
+     * The event being edited: loaded from the database, or default-built for a new event (with id -1).
+     * The form is copied into it on accept; fields the form doesn't show keep their value.
+     */
+    EventEntity event;
     IntegerPrimaryKey personId;
     QString role;
     std::optional<IntegerPrimaryKey> relationId;

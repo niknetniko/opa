@@ -33,11 +33,10 @@
 #include <QLabel>
 #include <QMessageBox>
 #include <QSignalBlocker>
-#include <QVBoxLayout>
 
 using namespace Qt::StringLiterals;
 
-EventEditorDialog::EventEditorDialog(IntegerPrimaryKey personId, QWidget* parent) :
+EventEditorDialog::EventEditorDialog(const IntegerPrimaryKey personId, QWidget* parent) :
     QDialog(parent),
     form(new Ui::EventEditorForm),
     personId(personId),
@@ -47,91 +46,86 @@ EventEditorDialog::EventEditorDialog(IntegerPrimaryKey personId, QWidget* parent
 }
 
 EventEditorDialog::EventEditorDialog(
-    IntegerPrimaryKey eventId,
+    const EventEntity& event,
     const QString& role,
     IntegerPrimaryKey relationId,
-    IntegerPrimaryKey personId,
+    const IntegerPrimaryKey personId,
     QWidget* parent
 ) :
     QDialog(parent),
     form(new Ui::EventEditorForm),
-    eventId(eventId),
+    event(event),
     personId(personId),
     role(role),
     relationId(relationId),
-    eventCitationsPending(EventRepository().findCitationsForEvent(eventId)) {
+    eventCitationsPending(EventRepository().findCitationsForEvent(event.id)) {
     setupUi();
 
-    if (const auto event = EventRepository().findEventById(eventId); event) {
-        form->eventDateEdit->setDate(GenealogicalDate::fromDatabase(event->date));
-        form->eventNameEdit->setText(event->name);
-        form->noteEdit->setTextOrHtml(event->note);
-        form->eventTypeComboBox->setCurrentText(event->type);
-        if (event->locationId) {
-            selectLocation(*event->locationId);
-        }
-    } else {
-        qWarning() << "Event" << eventId << "not found in database — form will open with empty fields";
+    form->eventDateEdit->setDate(GenealogicalDate::fromDatabase(event.date));
+    form->eventNameEdit->setText(event.name);
+    form->noteEdit->setTextOrHtml(event.note);
+    form->eventTypeComboBox->setCurrentText(event.type);
+    if (event.locationId) {
+        selectLocation(*event.locationId);
     }
 
     updateWindowTitle();
 }
 
-void EventEditorDialog::showDialogForNewEvent(IntegerPrimaryKey personId, QWidget* parent) {
+void EventEditorDialog::showDialogForNewEvent(const IntegerPrimaryKey personId, QWidget* parent) {
     auto* dialog = new EventEditorDialog(personId, parent);
     dialog->setAttribute(Qt::WA_DeleteOnClose);
     dialog->show();
 }
 
 void EventEditorDialog::showDialogForExistingEvent(
-    IntegerPrimaryKey eventId,
+    const IntegerPrimaryKey eventId,
     const QString& role,
-    IntegerPrimaryKey relationId,
-    IntegerPrimaryKey personId,
+    const IntegerPrimaryKey relationId,
+    const IntegerPrimaryKey personId,
     QWidget* parent
 ) {
-    auto* dialog = new EventEditorDialog(eventId, role, relationId, personId, parent);
+    auto event = EventRepository().findEventById(eventId);
+
+    if (!event) {
+        qWarning() << "Event" << eventId << "not found in database";
+        return;
+    }
+    auto* dialog = new EventEditorDialog(*event, role, relationId, personId, parent);
     dialog->setAttribute(Qt::WA_DeleteOnClose);
     dialog->show();
 }
 
 void EventEditorDialog::accept() {
-    const auto type = form->eventTypeComboBox->currentText();
-    const auto date = form->eventDateEdit->date().toDatabaseFormat();
-    const auto name = form->eventNameEdit->text();
-    const auto note = form->noteEdit->textOrHtml();
-    const auto locationId = selectedLocationId();
+    event.type = form->eventTypeComboBox->currentText();
+    event.date = form->eventDateEdit->date().toDatabaseFormat();
+    event.name = form->eventNameEdit->text();
+    event.note = form->noteEdit->textOrHtml();
+    event.locationId = selectedLocationId();
 
-    // Only stored in the dialog once the transaction succeeded, so a retry after a rollback starts over.
-    auto savedEventId = eventId;
-
-    const auto result = executeInTransaction([&] -> std::optional<bool> {
+    const auto savedId = executeInTransaction([&] -> std::optional<IntegerPrimaryKey> {
         const EventRepository repo;
 
-        if (!savedEventId) {
-            // The participants, including the person this editor was opened for, are added below.
-            // TODO: allow assigning the new event to a family (family_id) so that marriage and
-            // birth events created here participate in explicit family grouping.
-            // Issue URL: https://github.com/niknetniko/opa/issues/62
-            savedEventId = repo.insertEvent(type);
-        }
-        if (!savedEventId || !repo.updateEvent(*savedEventId, type, date, name, note, locationId)) {
+        // The participants, including the person this editor was opened for, are added below.
+        const auto id = existingEventId() ? (repo.updateEvent(event) ? std::optional(event.id) : std::nullopt)
+                                          : repo.insertEvent(event);
+        if (!id) {
             return std::nullopt;
         }
-        if (!participantsWidget->save(*savedEventId)) {
+        if (!participantsWidget->save(*id)) {
             return std::nullopt;
         }
         if (!eventCitationsPending.commit(
-                [&](SourceEntity& source) { return repo.addEventCitation(*savedEventId, source.id); },
-                [&](const SourceEntity& source) { return repo.removeEventCitation(*savedEventId, source.id); }
+                [&](const SourceEntity& source) { return repo.addEventCitation(*id, source.id); },
+                [&](const SourceEntity& source) { return repo.removeEventCitation(*id, source.id); }
             )) {
             return std::nullopt;
         }
-        return true;
+        return id;
     });
 
-    if (result) {
-        eventId = savedEventId;
+    if (savedId) {
+        event.id = *savedId;
         QDialog::accept();
     } else {
         qWarning() << "Failed to save event for person" << personId;
@@ -171,12 +165,12 @@ void EventEditorDialog::setupGeneralTab() {
 
     form->eventDateEdit->setContextProvider([this] {
         const auto type = EventTypes::toDisplayString(form->eventTypeComboBox->currentText());
-        if (eventId) {
+        if (const auto id = existingEventId()) {
             return i18nc(
                 "%1 is the event type, %2 its ID",
                 "Date of %1 [%2]",
                 type,
-                format_id(FormattedIdentifierDelegate::EVENT, *eventId)
+                format_id(FormattedIdentifierDelegate::EVENT, *id)
             );
         }
         return i18nc("%1 is the event type", "Date of %1", type);
@@ -212,7 +206,7 @@ void EventEditorDialog::setupGeneralTab() {
 }
 
 void EventEditorDialog::setupParticipantsTab() {
-    participantsWidget = new EventParticipantsWidget(eventId, personId, relationId, role);
+    participantsWidget = new EventParticipantsWidget(existingEventId(), personId, relationId, role);
     form->tabWidget->addTab(participantsWidget, QString());
 
     connect(participantsWidget, &EventParticipantsWidget::countChanged, this, [this] {
@@ -252,8 +246,8 @@ void EventEditorDialog::setupSourcesTab() {
 
     eventCitationsWidget = new CitationListWidget(
         [this] { return eventCitationsPending.items(); },
-        [this](IntegerPrimaryKey sourceId) { addPendingCitation(eventCitationsPending, sourceId); },
-        [this](IntegerPrimaryKey sourceId) { removePendingCitation(eventCitationsPending, sourceId); },
+        [this](const IntegerPrimaryKey sourceId) { addPendingCitation(eventCitationsPending, sourceId); },
+        [this](const IntegerPrimaryKey sourceId) { removePendingCitation(eventCitationsPending, sourceId); },
         sourcesTab
     );
     connect(eventCitationsWidget, &CitationListWidget::reloaded, this, &EventEditorDialog::updateTabTitles);
@@ -265,7 +259,8 @@ void EventEditorDialog::setupSourcesTab() {
 }
 
 void EventEditorDialog::updateWindowTitle() {
-    if (!eventId) {
+    const auto id = existingEventId();
+    if (!id) {
         setWindowTitle(
             i18nc("@title:window %1 is a person with their ID", "New Event for %1", personLabel(personId, personName))
         );
@@ -278,11 +273,11 @@ void EventEditorDialog::updateWindowTitle() {
         "Edit %1 of %2 [%3]",
         EventTypes::toDisplayString(form->eventTypeComboBox->currentText()),
         person,
-        format_id(FormattedIdentifierDelegate::EVENT, *eventId)
+        format_id(FormattedIdentifierDelegate::EVENT, *id)
     ));
 }
 
-void EventEditorDialog::updateTabTitles() {
+void EventEditorDialog::updateTabTitles() const {
     auto* tabs = form->tabWidget;
     tabs->setTabText(
         tabs->indexOf(participantsWidget),
@@ -301,7 +296,7 @@ void EventEditorDialog::updateOthersLink() {
     form->othersLabel->setText(u"<a href=\"#participants\">%1</a>"_s.arg(text.toHtmlEscaped()));
 }
 
-void EventEditorDialog::selectLocation(IntegerPrimaryKey locationId) {
+void EventEditorDialog::selectLocation(const IntegerPrimaryKey locationId) {
     for (int row = 0; row < locationsModel->rowCount(); ++row) {
         if (const auto* location = locationsModel->itemAt(locationsModel->index(row, 0));
             location && location->id == locationId) {
@@ -317,4 +312,11 @@ std::optional<IntegerPrimaryKey> EventEditorDialog::selectedLocationId() const {
         return location->id;
     }
     return std::nullopt;
+}
+
+std::optional<IntegerPrimaryKey> EventEditorDialog::existingEventId() const {
+    if (event.id < 0) {
+        return std::nullopt;
+    }
+    return event.id;
 }

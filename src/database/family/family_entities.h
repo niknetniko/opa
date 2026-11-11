@@ -11,26 +11,80 @@
 
 #include <QSqlQuery>
 #include <QString>
+#include <algorithm>
 #include <optional>
 
 using namespace Qt::StringLiterals;
 
-struct FamilyEntity {
-    IntegerPrimaryKey id = -1;
-    std::optional<QString> note;
+/**
+ * Identifies a family. A family is derived from the events and thus not stored.
+ * So its key is the pair of person IDs, or one person ID.
+ */
+struct FamilyKey {
+    /**
+     * The partner with the lowest ID, or the only parent.
+     */
+    IntegerPrimaryKey first = -1;
+    /**
+     * The other partner; empty for a single-parent family.
+     */
+    std::optional<IntegerPrimaryKey> second;
 
-    static FamilyEntity fromSql(const QSqlQuery& query) {
+    bool operator==(const FamilyKey&) const = default;
+
+    [[nodiscard]] bool isCouple() const {
+        return second.has_value();
+    }
+
+    [[nodiscard]] bool contains(const IntegerPrimaryKey personId) const {
+        return first == personId || second == personId;
+    }
+
+    /**
+     * A family of one or two people, in any order.
+     */
+    static FamilyKey of(const IntegerPrimaryKey person, const std::optional<IntegerPrimaryKey> other = std::nullopt) {
+        if (!other) {
+            return {.first = person, .second = std::nullopt};
+        }
+        return {.first = std::min(person, *other), .second = std::max(person, *other)};
+    }
+
+    /**
+     * The key as text, for links, model keys and saved state: "7+8", or "7" for a single-parent family.
+     */
+    [[nodiscard]] QString toString() const {
+        return second ? u"%1+%2"_s.arg(first).arg(*second) : QString::number(first);
+    }
+
+    static std::optional<FamilyKey> fromString(const QString& text) {
+        const auto parts = text.split(u'+');
+        bool ok = false;
+        const auto first = parts.first().toLongLong(&ok);
+        if (!ok || parts.size() > 2) {
+            return std::nullopt;
+        }
+        if (parts.size() == 1) {
+            return FamilyKey {.first = first, .second = std::nullopt};
+        }
+        const auto second = parts.last().toLongLong(&ok);
+        if (!ok) {
+            return std::nullopt;
+        }
+        return of(first, second);
+    }
+
+    /**
+     * Reads the columns `<prefix>_a` and `<prefix>_b`, created by the views/queries.
+     */
+    static FamilyKey fromSql(const QSqlQuery& query, const QString& prefix = u"family"_s) {
         return {
-            .id = query.value(u"id"_s).toLongLong(),
-            .note = validOrOptional<QString>(query.value(u"note"_s)),
+            .first = query.value(prefix + u"_a"_s).toLongLong(),
+            .second = validOrOptional<IntegerPrimaryKey>(query.value(prefix + u"_b"_s)),
         };
     }
 };
 
-/**
- * The position of a person in a family: one of the partners (the parents) or one of the children.
- * Stored as text in the `family_members` view.
- */
 enum class FamilyPosition { Partner, Child };
 
 inline FamilyPosition familyPositionFromSql(const QVariant& value) {
@@ -46,7 +100,7 @@ inline FamilyPosition familyPositionFromSql(const QVariant& value) {
  * partner is a partner and the children are the children.
  */
 struct PersonFamilyMemberEntity {
-    IntegerPrimaryKey familyId = -1;
+    FamilyKey family;
     IntegerPrimaryKey personId = -1;
     /**
      * The position of this member in the family.
@@ -56,6 +110,12 @@ struct PersonFamilyMemberEntity {
      * The position of the person whose families these are, in this family.
      */
     FamilyPosition personPosition = FamilyPosition::Partner;
+    /**
+     * For a child: the parent role of the first and of the second partner of the family for this child, such as
+     * "Father" or "AdoptiveParent". Empty for a partner, and `roleOfSecond` also in a single-parent family.
+     */
+    QString roleOfFirst;
+    QString roleOfSecond;
     QString sex;
     QString titles;
     QString givenNames;
@@ -67,20 +127,14 @@ struct PersonFamilyMemberEntity {
     GenealogicalDate diedDate;
     QString diedPlace;
 
-    /**
-     * The first relationship event of the family (a marriage, then a divorce), the same on every row of the family.
-     */
-    std::optional<IntegerPrimaryKey> relationshipEventId;
-    QString relationshipType;
-    GenealogicalDate relationshipDate;
-    QString relationshipPlace;
-
     static PersonFamilyMemberEntity fromSql(const QSqlQuery& query) {
         return {
-            .familyId = query.value(u"family_id"_s).toLongLong(),
+            .family = FamilyKey::fromSql(query),
             .personId = query.value(u"person_id"_s).toLongLong(),
             .position = familyPositionFromSql(query.value(u"position"_s)),
             .personPosition = familyPositionFromSql(query.value(u"person_position"_s)),
+            .roleOfFirst = query.value(u"role_a"_s).toString(),
+            .roleOfSecond = query.value(u"role_b"_s).toString(),
             .sex = query.value(u"sex"_s).toString(),
             .titles = query.value(u"titles"_s).toString(),
             .givenNames = query.value(u"given_names"_s).toString(),
@@ -90,22 +144,41 @@ struct PersonFamilyMemberEntity {
             .bornPlace = query.value(u"born_place"_s).toString(),
             .diedDate = GenealogicalDate::fromDatabase(query.value(u"died_date"_s).toString()),
             .diedPlace = query.value(u"died_place"_s).toString(),
-            .relationshipEventId = validOrOptional<IntegerPrimaryKey>(query.value(u"relationship_event_id"_s)),
-            .relationshipType = query.value(u"relationship_type"_s).toString(),
-            .relationshipDate = GenealogicalDate::fromDatabase(query.value(u"relationship_date"_s).toString()),
-            .relationshipPlace = query.value(u"relationship_place"_s).toString(),
         };
     }
 };
 
 /**
- * A half-sibling of a person: a child of another family of one of their parents.
+ * A relationship event of a family (a marriage, a divorce): of a couple, or with only one partner, which then belongs
+ * to the single-parent family of that partner.
+ */
+struct FamilyEventEntity {
+    FamilyKey family;
+    IntegerPrimaryKey eventId = -1;
+    QString type;
+    GenealogicalDate date;
+    QString place;
+
+    static FamilyEventEntity fromSql(const QSqlQuery& query) {
+        return {
+            .family = FamilyKey::fromSql(query),
+            .eventId = query.value(u"event_id"_s).toLongLong(),
+            .type = query.value(u"type"_s).toString(),
+            .date = GenealogicalDate::fromDatabase(query.value(u"date"_s).toString()),
+            .place = query.value(u"place"_s).toString(),
+        };
+    }
+};
+
+/**
+ * A half-sibling of a person: a child of another family of one of their parents. In a single-parent family the other
+ * parent is not known, so these may also be full siblings.
  */
 struct HalfSiblingEntity {
     /**
      * The family of the parents of the person, in which the shared parent is a partner.
      */
-    IntegerPrimaryKey parentsFamilyId = -1;
+    FamilyKey parentsFamily;
     IntegerPrimaryKey sharedParentId = -1;
     /**
      * The half-sibling, as a child of the other family of the shared parent.
@@ -114,40 +187,89 @@ struct HalfSiblingEntity {
 
     static HalfSiblingEntity fromSql(const QSqlQuery& query) {
         return {
-            .parentsFamilyId = query.value(u"parents_family_id"_s).toLongLong(),
+            .parentsFamily = FamilyKey::fromSql(query, u"parents"_s),
             .sharedParentId = query.value(u"shared_parent_id"_s).toLongLong(),
             .member = PersonFamilyMemberEntity::fromSql(query),
         };
     }
 };
 
-struct FamilyOverviewRow {
-    IntegerPrimaryKey familyId = -1;
-    QString familyDisplayName;
-    IntegerPrimaryKey eventId = -1;
-    QString eventType;
-    GenealogicalDate eventDate;
-    IntegerPrimaryKey personId = -1;
-    QString role;
+/**
+ * One of the partners of a family, with what is needed to name the family after them.
+ */
+struct FamilyPartnerEntity {
+    IntegerPrimaryKey id = -1;
+    QString sex;
     QString titles;
     QString givenNames;
     QString prefix;
     QString surname;
 
+    /**
+     * Reads the columns `<prefix>_id`, `<prefix>_sex`, `<prefix>_titles`, and so on.
+     */
+    static FamilyPartnerEntity fromSql(const QSqlQuery& query, const QString& prefix) {
+        return {
+            .id = query.value(prefix + u"_id"_s).toLongLong(),
+            .sex = query.value(prefix + u"_sex"_s).toString(),
+            .titles = query.value(prefix + u"_titles"_s).toString(),
+            .givenNames = query.value(prefix + u"_given_names"_s).toString(),
+            .prefix = query.value(prefix + u"_prefix"_s).toString(),
+            .surname = query.value(prefix + u"_surname"_s).toString(),
+        };
+    }
+};
+
+/**
+ * A row of the overview of all families: a partner on one of the relationship events of the family, or a child with
+ * their birth.
+ */
+struct FamilyOverviewRow {
+    FamilyKey family;
+    FamilyPartnerEntity first;
+    /**
+     * Empty for a single-parent family.
+     */
+    std::optional<FamilyPartnerEntity> second;
+
+    IntegerPrimaryKey personId = -1;
+    FamilyPosition position = FamilyPosition::Partner;
+    /**
+     * For a child, as in PersonFamilyMemberEntity.
+     */
+    QString roleOfFirst;
+    QString roleOfSecond;
+    QString titles;
+    QString givenNames;
+    QString prefix;
+    QString surname;
+
+    /**
+     * The relationship event for a partner; the birth for a child, if they have one.
+     */
+    std::optional<IntegerPrimaryKey> eventId;
+    QString eventType;
+    GenealogicalDate eventDate;
+
     static FamilyOverviewRow fromSql(const QSqlQuery& query) {
-        FamilyOverviewRow e;
-        e.familyId = query.value(u"family_id"_s).toLongLong();
-        e.familyDisplayName = query.value(u"family_display_name"_s).toString();
-        e.eventId = query.value(u"event_id"_s).toLongLong();
-        e.eventType = query.value(u"event_type"_s).toString();
-        e.eventDate = GenealogicalDate::fromDatabase(query.value(u"event_date"_s).toString());
-        e.personId = query.value(u"person_id"_s).toLongLong();
-        e.role = query.value(u"role"_s).toString();
-        e.titles = query.value(u"titles"_s).toString();
-        e.givenNames = query.value(u"given_names"_s).toString();
-        e.prefix = query.value(u"prefix"_s).toString();
-        e.surname = query.value(u"surname"_s).toString();
-        return e;
+        FamilyOverviewRow row;
+        row.family = FamilyKey::fromSql(query);
+        row.first = FamilyPartnerEntity::fromSql(query, u"a"_s);
+        if (row.family.isCouple()) {
+            row.second = FamilyPartnerEntity::fromSql(query, u"b"_s);
+        }
+        row.personId = query.value(u"person_id"_s).toLongLong();
+        row.position = familyPositionFromSql(query.value(u"position"_s));
+        row.roleOfFirst = query.value(u"role_a"_s).toString();
+        row.roleOfSecond = query.value(u"role_b"_s).toString();
+        row.titles = query.value(u"titles"_s).toString();
+        row.givenNames = query.value(u"given_names"_s).toString();
+        row.prefix = query.value(u"prefix"_s).toString();
+        row.surname = query.value(u"surname"_s).toString();
+        row.eventId = validOrOptional<IntegerPrimaryKey>(query.value(u"event_id"_s));
+        row.eventType = query.value(u"event_type"_s).toString();
+        row.eventDate = GenealogicalDate::fromDatabase(query.value(u"event_date"_s).toString());
+        return row;
     }
 };
 
@@ -177,30 +299,4 @@ struct AncestorEntity {
         e.surname = query.value(u"surname"_s).toString();
         return e;
     }
-};
-
-enum RelationKind {
-    PARENT,
-    SIBLING,
-    CHILD,
-    PARTNER,
-};
-
-struct RelativeEntity {
-    RelationKind kind = PARENT;
-
-    IntegerPrimaryKey familyId = -1;
-    QString familyDisplayName;
-
-    IntegerPrimaryKey eventId = -1;
-    QString eventType;
-    GenealogicalDate eventDate;
-
-    IntegerPrimaryKey personId = -1;
-    QString role;
-    QString titles;
-    QString givenNames;
-    QString prefix;
-    QString surname;
-    QString sex;
 };

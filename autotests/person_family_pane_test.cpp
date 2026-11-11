@@ -38,11 +38,10 @@ class TestPersonFamilyPane : public QObject {
         return GenealogicalDate::create(GenealogicalDate::MOMENT, point, point)->toDatabaseFormat();
     }
 
-    IntegerPrimaryKey addEvent(const QString& type, const std::optional<IntegerPrimaryKey> familyId, const int year) {
+    IntegerPrimaryKey addEvent(const QString& type, const int year) {
         QSqlQuery query;
-        query.prepare(u"INSERT INTO events (type, family_id, date) VALUES (:type, :family, :date)"_s);
+        query.prepare(u"INSERT INTO events (type, date) VALUES (:type, :date)"_s);
         query.bindValue(u":type"_s, type);
-        query.bindValue(u":family"_s, familyId ? QVariant(*familyId) : QVariant());
         query.bindValue(u":date"_s, inYear(year));
         VERIFY_OR_THROW2(query.exec(), query);
         return query.lastInsertId().toLongLong();
@@ -54,13 +53,9 @@ class TestPersonFamilyPane : public QObject {
                         .arg(role));
     }
 
-    IntegerPrimaryKey addFamily() {
-        return insertQuery(u"INSERT INTO families DEFAULT VALUES"_s);
-    }
-
     /**
-     * Jan, with his parents and a sister, married to Anna in 1880 with a son Karel, and a second family with only a
-     * child and no other parent.
+     * Jan, with his parents and a sister, married to Anna in 1880 with a son Karel, and a daughter Rosalie whose
+     * mother is not known.
      */
     struct Peeters {
         IntegerPrimaryKey jan;
@@ -70,9 +65,6 @@ class TestPersonFamilyPane : public QObject {
         IntegerPrimaryKey anna;
         IntegerPrimaryKey karel;
         IntegerPrimaryKey rosalie;
-        IntegerPrimaryKey parents;
-        IntegerPrimaryKey firstFamily;
-        IntegerPrimaryKey secondFamily;
     };
 
     Peeters addPeeters() {
@@ -85,25 +77,22 @@ class TestPersonFamilyPane : public QObject {
         p.karel = addPerson(u"Karel"_s, u"Peeters"_s, u"Male"_s);
         p.rosalie = addPerson(u"Rosalie"_s, u"Peeters"_s, u"Female"_s);
 
-        p.parents = addFamily();
         for (const auto& [child, year]: {std::pair {p.jan, 1854}, std::pair {p.sophie, 1851}}) {
-            const auto birth = addEvent(u"Birth"_s, p.parents, year);
+            const auto birth = addEvent(u"Birth"_s, year);
             link(birth, child, u"Primary"_s);
             link(birth, p.pieter, u"Father"_s);
             link(birth, p.maria, u"Mother"_s);
         }
 
-        p.firstFamily = addFamily();
-        const auto marriage = addEvent(u"Marriage"_s, p.firstFamily, 1880);
+        const auto marriage = addEvent(u"Marriage"_s, 1880);
         link(marriage, p.jan, u"Primary"_s);
         link(marriage, p.anna, u"Partner"_s);
-        const auto karelBirth = addEvent(u"Birth"_s, p.firstFamily, 1881);
+        const auto karelBirth = addEvent(u"Birth"_s, 1881);
         link(karelBirth, p.karel, u"Primary"_s);
         link(karelBirth, p.jan, u"Father"_s);
         link(karelBirth, p.anna, u"Mother"_s);
 
-        p.secondFamily = addFamily();
-        const auto rosalieBirth = addEvent(u"Birth"_s, p.secondFamily, 1878);
+        const auto rosalieBirth = addEvent(u"Birth"_s, 1878);
         link(rosalieBirth, p.rosalie, u"Primary"_s);
         link(rosalieBirth, p.jan, u"Father"_s);
 
@@ -111,11 +100,11 @@ class TestPersonFamilyPane : public QObject {
     }
 
     /**
-     * A half-sister of Jan: Pieter remarried after Maria.
+     * A half-sister of Jan: a daughter of Pieter with another, unknown mother.
      */
     IntegerPrimaryKey addHalfSister(const Peeters& p) {
         const auto halfSister = addPerson(u"Leonie"_s, u"Peeters"_s, u"Female"_s);
-        const auto birth = addEvent(u"Birth"_s, addFamily(), 1875);
+        const auto birth = addEvent(u"Birth"_s, 1875);
         link(birth, halfSister, u"Primary"_s);
         link(birth, p.pieter, u"Father"_s);
         return halfSister;
@@ -149,29 +138,31 @@ private Q_SLOTS:
     }
 
     void testGroupByFamilyKeepsOrderAndSplitsPartnersAndChildren() {
-        const auto member = [](IntegerPrimaryKey family, IntegerPrimaryKey person, FamilyPosition position) {
+        const auto parents = FamilyKey::of(10, 11);
+        const auto own = FamilyKey::of(12);
+        const auto member = [&](const FamilyKey& family, IntegerPrimaryKey person, FamilyPosition position) {
             PersonFamilyMemberEntity entity;
-            entity.familyId = family;
+            entity.family = family;
             entity.personId = person;
             entity.position = position;
-            entity.personPosition = family == 1 ? FamilyPosition::Child : FamilyPosition::Partner;
+            entity.personPosition = family == parents ? FamilyPosition::Child : FamilyPosition::Partner;
             return entity;
         };
 
         const auto families = PersonFamilyPane::groupByFamily({
-            member(1, 10, FamilyPosition::Partner),
-            member(1, 11, FamilyPosition::Partner),
-            member(1, 12, FamilyPosition::Child),
-            member(2, 12, FamilyPosition::Partner),
-            member(2, 13, FamilyPosition::Child),
+            member(parents, 10, FamilyPosition::Partner),
+            member(parents, 11, FamilyPosition::Partner),
+            member(parents, 12, FamilyPosition::Child),
+            member(own, 12, FamilyPosition::Partner),
+            member(own, 13, FamilyPosition::Child),
         });
 
         QCOMPARE(families.size(), 2);
-        QCOMPARE(families[0].familyId, 1LL);
+        QCOMPARE(families[0].key, parents);
         QCOMPARE(families[0].personPosition, FamilyPosition::Child);
         QCOMPARE(families[0].partners.size(), 2);
         QCOMPARE(families[0].children.size(), 1);
-        QCOMPARE(families[1].familyId, 2LL);
+        QCOMPARE(families[1].key, own);
         QCOMPARE(families[1].personPosition, FamilyPosition::Partner);
         QCOMPARE(families[1].partners.size(), 1);
         QCOMPARE(families[1].children.first().personId, 13LL);
@@ -183,20 +174,15 @@ private Q_SLOTS:
         const PersonFamilyPane pane(p.jan, nullptr);
         const auto texts = labelTexts(pane);
 
-        const auto familyId = [](IntegerPrimaryKey id) { return format_id(FormattedIdentifierDelegate::FAMILY, id); };
         QVERIFY(texts.contains(u"Parents"_s));
         QVERIFY(texts.contains(u"Family with Anna Claeys"_s));
-        // The second family has no other parent, so there is no name for its heading.
+        // Rosalie has no other known parent, so there is no name for the heading of her family.
         QVERIFY(texts.contains(u"Family"_s));
-        for (const auto family: {p.parents, p.firstFamily, p.secondFamily}) {
-            QVERIFY(texts.contains(familyId(family)));
-        }
         QVERIFY(labelContaining(pane, u">Pieter Peeters<"_s) != nullptr);
         QVERIFY(labelContaining(pane, u">Anna Claeys<"_s) != nullptr);
         QVERIFY(labelContaining(pane, u">Karel Peeters<"_s) != nullptr);
         QVERIFY(labelContaining(pane, u">Rosalie Peeters<"_s) != nullptr);
-        // The second family has no other parent.
-        QVERIFY(texts.contains(u"unknown"_s));
+        QVERIFY(texts.contains(u"other parent unknown"_s));
         QVERIFY(texts.contains(u"[%1]"_s.arg(format_id(FormattedIdentifierDelegate::PERSON, p.karel))));
     }
 
@@ -213,6 +199,76 @@ private Q_SLOTS:
             }
         }
         QCOMPARE(married, 1);
+    }
+
+    void testEveryRelationshipEventAsASentence() {
+        const auto p = addPeeters();
+        // Jan and Anna divorced and remarried: still one family.
+        for (const auto& [type, year]: {std::pair {u"Marriage"_s, 1892}, std::pair {u"Divorce"_s, 1890}}) {
+            const auto event = addEvent(type, year);
+            link(event, p.anna, u"Primary"_s);
+            link(event, p.jan, u"Partner"_s);
+        }
+
+        const PersonFamilyPane pane(p.jan, nullptr);
+
+        QStringList sentences;
+        for (const auto& text: labelTexts(pane)) {
+            if (text.startsWith(u"Married "_s) || text.startsWith(u"Divorced "_s)) {
+                sentences.append(text.section(u' ', 0, 0));
+            }
+        }
+        QCOMPARE(sentences, (QStringList {u"Married"_s, u"Divorced"_s, u"Married"_s}));
+        int families = 0;
+        for (const auto& text: labelTexts(pane)) {
+            if (text == u"Family with Anna Claeys"_s) {
+                ++families;
+            }
+        }
+        QCOMPARE(families, 1);
+    }
+
+    void testMarriageWithoutAKnownPartner() {
+        const auto person = addPerson(u"Lone"_s, u"Wolf"_s, u"Unknown"_s);
+        link(addEvent(u"Marriage"_s, 1880), person, u"Primary"_s);
+
+        const PersonFamilyPane pane(person, nullptr);
+        const auto texts = labelTexts(pane);
+
+        QVERIFY(texts.contains(u"Family"_s));
+        QVERIFY(texts.contains(u"partner unknown"_s));
+        QVERIFY(labelContaining(pane, u"Married "_s) != nullptr);
+    }
+
+    void testSaysHowAChildIsLinked() {
+        const auto p = addPeeters();
+        // Anna had a son before, whom Jan adopted; and together they adopted a girl.
+        const auto frans = addPerson(u"Frans"_s, u"Claeys"_s, u"Male"_s);
+        const auto fransBirth = addEvent(u"Birth"_s, 1876);
+        link(fransBirth, frans, u"Primary"_s);
+        link(fransBirth, p.anna, u"Mother"_s);
+        const auto fransAdoption = addEvent(u"Adoption"_s, 1882);
+        link(fransAdoption, frans, u"Primary"_s);
+        link(fransAdoption, p.jan, u"AdoptiveParent"_s);
+        const auto lena = addPerson(u"Lena"_s, u"Peeters"_s, u"Female"_s);
+        const auto lenaAdoption = addEvent(u"Adoption"_s, 1885);
+        link(lenaAdoption, lena, u"Primary"_s);
+        link(lenaAdoption, p.jan, u"AdoptiveParent"_s);
+        link(lenaAdoption, p.anna, u"AdoptiveParent"_s);
+
+        const PersonFamilyPane pane(p.jan, nullptr);
+        const auto texts = labelTexts(pane);
+
+        QVERIFY(texts.contains(u"adopted by Jan Peeters"_s));
+        QVERIFY(texts.contains(u"adopted"_s));
+        // Frans is in the family of Jan and Anna, not in a family of his own with Jan.
+        int found = 0;
+        for (const auto* label: pane.findChildren<QLabel*>()) {
+            if (label->text().contains(u">Frans Claeys<"_s)) {
+                ++found;
+            }
+        }
+        QCOMPARE(found, 1);
     }
 
     void testHalfSiblingsInTheCardOfTheParents() {
@@ -281,7 +337,7 @@ private Q_SLOTS:
 
         // Anna's father becomes known.
         const auto father = addPerson(u"Petrus"_s, u"Claeys"_s, u"Male"_s);
-        const auto birth = addEvent(u"Birth"_s, addFamily(), 1858);
+        const auto birth = addEvent(u"Birth"_s, 1858);
         link(birth, p.anna, u"Primary"_s);
         link(birth, father, u"Father"_s);
         DataEventBroker::instance().notifyChanged<Schema::EventRelations>(std::nullopt);

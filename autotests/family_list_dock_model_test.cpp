@@ -10,6 +10,7 @@
 
 #include "database/database.h"
 #include "test_utils.h"
+#include "widgets/formatted_identifier_delegate.h"
 
 #include <QAbstractItemModelTester>
 #include <QSqlDatabase>
@@ -21,28 +22,33 @@ class TestFamilyListDockModel : public QObject {
     Q_OBJECT
 
     /**
-     * The ID of the family shown in the given top-level row.
+     * The key of the family shown in the given top-level row, as FamilyKey::toString() gives it.
      */
-    static IntegerPrimaryKey familyIdAt(const FamilyListDockModel& model, int row) {
+    static QString familyKeyAt(const FamilyListDockModel& model, int row) {
         const auto* group = model.groupAt(model.index(row, 0));
         VERIFY_OR_THROW(group != nullptr);
-        return group->key.toLongLong();
+        return group->key.toString();
+    }
+
+    static IntegerPrimaryKey insertPerson(const QString& surname) {
+        const auto personId = insertQuery(u"INSERT INTO people (root, sex) VALUES (false, 'Unknown')"_s);
+        insertQuery(u"INSERT INTO names (person_id, sort, surname) VALUES (%1, 1, '%2')"_s.arg(personId).arg(surname));
+        return personId;
     }
 
     /**
-     * Insert a family with one child, whose father has the given surname. The family is named after the father.
+     * Insert a child of a father with the given surname, and no known mother. Returns the father, whose
+     * single-parent family this is.
      */
     static IntegerPrimaryKey insertFamilyWithFather(const QString& surname) {
-        const auto familyId = insertQuery(u"INSERT INTO families DEFAULT VALUES"_s);
-        const auto fatherId = insertQuery(u"INSERT INTO people (root, sex) VALUES (false, 'Unknown')"_s);
-        insertQuery(u"INSERT INTO names (person_id, sort, surname) VALUES (%1, 1, '%2')"_s.arg(fatherId).arg(surname));
-        const auto childId = insertQuery(u"INSERT INTO people (root, sex) VALUES (false, 'Unknown')"_s);
-        const auto birthId = insertQuery(u"INSERT INTO events (type, family_id) VALUES ('Birth', %1)"_s.arg(familyId));
+        const auto fatherId = insertPerson(surname);
+        const auto childId = insertPerson(surname);
+        const auto birthId = insertQuery(u"INSERT INTO events (type) VALUES ('Birth')"_s);
         insertQuery(u"INSERT INTO event_relations (event_id, person_id, role) VALUES (%1, %2, 'Primary')"_s.arg(birthId)
                         .arg(childId));
         insertQuery(u"INSERT INTO event_relations (event_id, person_id, role) VALUES (%1, %2, 'Father')"_s.arg(birthId)
                         .arg(fatherId));
-        return familyId;
+        return fatherId;
     }
 
 private Q_SLOTS:
@@ -62,7 +68,7 @@ private Q_SLOTS:
 
     void testTopLevelRowCountEqualsFamilyCount() {
         FamilyListDockModel model;
-        // Seed data has 4 families.
+        // Seed data has 4 families: three couples and a father with children without a known mother.
         QCOMPARE(model.rowCount(), 4);
     }
 
@@ -81,27 +87,70 @@ private Q_SLOTS:
         }
     }
 
-    void testFamilyRowsHaveFamilyId() {
+    void testFamilyRowsHaveFamilyKey() {
         FamilyListDockModel model;
-        // All four seed families should appear as top-level rows.
-        QSet<IntegerPrimaryKey> ids;
+        // All four seed families should appear as top-level rows, keyed by their parents.
+        QSet<QString> keys;
         for (int i = 0; i < model.rowCount(); ++i) {
-            ids.insert(familyIdAt(model, i));
+            keys.insert(familyKeyAt(model, i));
         }
-        QCOMPARE(ids.size(), 4);
-        QVERIFY(ids.contains(1));
-        QVERIFY(ids.contains(2));
-        QVERIFY(ids.contains(3));
-        QVERIFY(ids.contains(4));
+        QCOMPARE(keys, QSet({u"3+4"_s, u"5+6"_s, u"7+8"_s, u"9"_s}));
     }
 
-    void testFamilyDisplayNameIsShownAtTopLevel() {
+    void testFamilyIsNamedAfterItsParents() {
         FamilyListDockModel model;
-        // Every top-level row must have a non-empty display name.
         for (int i = 0; i < model.rowCount(); ++i) {
-            auto name = model.index(i, FamilyListDockModel::DISPLAY_NAME).data().toString();
-            QVERIFY(!name.isEmpty());
+            const auto name = model.index(i, FamilyListDockModel::DISPLAY_NAME).data().toString();
+            const auto key = familyKeyAt(model, i);
+            if (key == u"3+4"_s) {
+                // The father before the mother, each with their ID.
+                QCOMPARE(
+                    name,
+                    u"Michael Doe [%1] & Emily Smith [%2]"_s.arg(
+                        format_id(FormattedIdentifierDelegate::PERSON, 3),
+                        format_id(FormattedIdentifierDelegate::PERSON, 4)
+                    )
+                );
+            } else if (key == u"9"_s) {
+                QCOMPARE(name, u"Ebenezer No name [%1]"_s.arg(format_id(FormattedIdentifierDelegate::PERSON, 9)));
+            } else {
+                QVERIFY(name.contains(u" & "_s));
+            }
         }
+    }
+
+    void testRoleColumn() {
+        FamilyListDockModel model;
+        for (int i = 0; i < model.rowCount(); ++i) {
+            const auto parent = model.index(i, 0);
+            for (int j = 0; j < model.rowCount(parent); ++j) {
+                const auto type = model.index(j, FamilyListDockModel::TYPE, parent).data().toString();
+                const auto role = model.index(j, FamilyListDockModel::ROLE, parent).data().toString();
+                QCOMPARE(role, type == u"Marriage"_s ? u"Partner"_s : u"Child"_s);
+            }
+        }
+    }
+
+    void testRoleColumnSaysHowAChildIsLinked() {
+        QSqlDatabase::database().close();
+        openDatabase(u":memory:"_s, false);
+        const auto parentId = insertPerson(u"Peeters"_s);
+        const auto childId = insertPerson(u"Claeys"_s);
+        const auto adoptionId = insertQuery(u"INSERT INTO events (type) VALUES ('Adoption')"_s);
+        insertQuery(u"INSERT INTO event_relations (event_id, person_id, role) VALUES (%1, %2, 'Primary')"_s
+                        .arg(adoptionId)
+                        .arg(childId));
+        insertQuery(u"INSERT INTO event_relations (event_id, person_id, role) VALUES (%1, %2, 'AdoptiveParent')"_s
+                        .arg(adoptionId)
+                        .arg(parentId));
+
+        FamilyListDockModel model;
+        QCOMPARE(model.rowCount(), 1);
+        const auto family = model.index(0, 0);
+        QCOMPARE(model.rowCount(family), 1);
+        QCOMPARE(model.index(0, FamilyListDockModel::ROLE, family).data().toString(), u"Child, adopted"_s);
+        // An adoption is no birth, so there is no event to show for the child.
+        QVERIFY(!model.index(0, FamilyListDockModel::EVENT_ID, family).data().isValid());
     }
 
     void testChildRowsExistUnderFamilies() {
@@ -116,20 +165,20 @@ private Q_SLOTS:
     void testChildRowCountsMatchSeedData() {
         FamilyListDockModel model;
 
-        // Build family_id -> top-level row index map.
-        QHash<IntegerPrimaryKey, int> familyRow;
+        // Build family key -> top-level row index map.
+        QHash<QString, int> familyRow;
         for (int i = 0; i < model.rowCount(); ++i) {
-            familyRow[familyIdAt(model, i)] = i;
+            familyRow[familyKeyAt(model, i)] = i;
         }
 
-        // Family 1: marriage (Michael, Emily) + births (John, Jane) = 4 child rows
-        QCOMPARE(model.rowCount(model.index(familyRow[1], 0)), 4);
-        // Family 2: marriage (William, Elizabeth) + birth (Michael) = 3 child rows
-        QCOMPARE(model.rowCount(model.index(familyRow[2], 0)), 3);
-        // Family 3: marriage (George, Mary) + birth (Emily) = 3 child rows
-        QCOMPARE(model.rowCount(model.index(familyRow[3], 0)), 3);
-        // Family 4: births (Elizabeth, George) only = 2 child rows
-        QCOMPARE(model.rowCount(model.index(familyRow[4], 0)), 2);
+        // Michael and Emily: marriage (Michael, Emily) + births (John, Jane) = 4 child rows
+        QCOMPARE(model.rowCount(model.index(familyRow[u"3+4"_s], 0)), 4);
+        // William and Elizabeth: marriage (William, Elizabeth) + birth (Michael) = 3 child rows
+        QCOMPARE(model.rowCount(model.index(familyRow[u"5+6"_s], 0)), 3);
+        // George and Mary: marriage (George, Mary) + birth (Emily) = 3 child rows
+        QCOMPARE(model.rowCount(model.index(familyRow[u"7+8"_s], 0)), 3);
+        // Ebenezer alone: births (Elizabeth, George) only = 2 child rows
+        QCOMPARE(model.rowCount(model.index(familyRow[u"9"_s], 0)), 2);
     }
 
     void testChildRowHasDisplayName() {
@@ -187,7 +236,7 @@ private Q_SLOTS:
         }
     }
 
-    void testFamiliesWithSameNameStaySeparate() {
+    void testFamiliesOfParentsWithTheSameNameStaySeparate() {
         QSqlDatabase::database().close();
         openDatabase(u":memory:"_s, false);
         const auto first = insertFamilyWithFather(u"Peeters"_s);
@@ -195,10 +244,11 @@ private Q_SLOTS:
 
         FamilyListDockModel model;
         QCOMPARE(model.rowCount(), 2);
-        QCOMPARE(model.index(0, FamilyListDockModel::DISPLAY_NAME).data().toString(), u"Peeters"_s);
-        QCOMPARE(model.index(1, FamilyListDockModel::DISPLAY_NAME).data().toString(), u"Peeters"_s);
-        QCOMPARE(familyIdAt(model, 0), first);
-        QCOMPARE(familyIdAt(model, 1), second);
+        // The IDs in the names tell the two fathers apart.
+        QVERIFY(model.index(0, FamilyListDockModel::DISPLAY_NAME).data().toString().startsWith(u"Peeters ["_s));
+        QVERIFY(model.index(1, FamilyListDockModel::DISPLAY_NAME).data().toString().startsWith(u"Peeters ["_s));
+        QCOMPARE(familyKeyAt(model, 0), QString::number(first));
+        QCOMPARE(familyKeyAt(model, 1), QString::number(second));
         QCOMPARE(model.rowCount(model.index(0, 0)), 1);
         QCOMPARE(model.rowCount(model.index(1, 0)), 1);
     }
@@ -242,14 +292,14 @@ private Q_SLOTS:
         QVERIFY(flags.testFlag(Qt::ItemIsEnabled));
     }
 
-    void testFamilyIdentifierIsFamilyId() {
+    void testFamilyIdentifierIsFamilyKey() {
         FamilyListDockModel model;
         for (int i = 0; i < model.rowCount(); ++i) {
-            QCOMPARE(model.index(i, 0).data(IdentifierRole).toString(), u"g:%1"_s.arg(familyIdAt(model, i)));
+            QCOMPARE(model.index(i, 0).data(IdentifierRole).toString(), u"g:%1"_s.arg(familyKeyAt(model, i)));
         }
     }
 
-    void testChildIdentifierIsEventAndPerson() {
+    void testChildIdentifierIsFamilyEventAndPerson() {
         FamilyListDockModel model;
         for (int i = 0; i < model.rowCount(); ++i) {
             const auto parent = model.index(i, 0);
@@ -258,7 +308,7 @@ private Q_SLOTS:
                 const auto personId = model.index(j, FamilyListDockModel::PERSON_ID, parent).data().toLongLong();
                 QCOMPARE(
                     model.index(j, 0, parent).data(IdentifierRole).toString(),
-                    u"i:%1:%2"_s.arg(eventId).arg(personId)
+                    u"i:%1:%2:%3"_s.arg(familyKeyAt(model, i)).arg(eventId).arg(personId)
                 );
             }
         }

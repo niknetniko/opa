@@ -11,8 +11,8 @@
 /**
  * Two-level tree model for all families.
  *
- * Top-level rows represent families (named after parent surnames).
- * Child rows represent individual event × participant combinations within that family.
+ * Top-level rows are the families, named after their parents; their key is FamilyKey::toString().
+ * The rows below are the partners, once per relationship event of the family, and the children with their birth.
  */
 class FamilyListDockModel : public ObjectTreeModel<FamilyOverviewRow> {
     Q_OBJECT

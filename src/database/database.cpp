@@ -177,6 +177,13 @@ void openDatabase(const QString& file, bool seed, bool initialise) {
     if (existing) {
         qDebug() << "Running migrations on existing database...";
         runMigrations(database);
+
+        // Statistics for the query planner: without them, it picks slow plans for the family views. 0x10002 is the
+        // value SQLite recommends on open; it only analyzes tables that need it.
+        QSqlQuery optimize(database);
+        if (!optimize.exec(u"PRAGMA optimize = 0x10002"_s)) {
+            qWarning() << "Could not optimize the database:" << optimize.lastError().text();
+        }
         return;
     }
 

@@ -15,7 +15,7 @@ using namespace Qt::StringLiterals;
 
 std::optional<EventEntity> EventRepository::findEventById(IntegerPrimaryKey id) const {
     // language=sqlite
-    const auto sql = u"SELECT id, type, date, name, note, location_id, family_id FROM events WHERE id = :id"_s;
+    const auto sql = u"SELECT id, type, date, name, note, location_id FROM events WHERE id = :id"_s;
     return fetchOne<EventEntity>(sql, {{u":id"_s, id}});
 }
 
@@ -28,7 +28,7 @@ QList<EventDisplayEntity> EventRepository::findAllEvents() const {
 std::optional<IntegerPrimaryKey> EventRepository::insertEvent(const EventEntity& event) const {
     // language=sqlite
     const auto sql =
-        u"INSERT INTO events (type, date, name, note, location_id, family_id) VALUES (:type, :date, :name, :note, :location_id, :family_id)"_s;
+        u"INSERT INTO events (type, date, name, note, location_id) VALUES (:type, :date, :name, :note, :location_id)"_s;
     auto newId = QueryHelper::insert(
         sql,
         {
@@ -37,7 +37,6 @@ std::optional<IntegerPrimaryKey> EventRepository::insertEvent(const EventEntity&
             {u":name"_s, event.name},
             {u":note"_s, event.note},
             {u":location_id"_s, event.locationId ? QVariant(*event.locationId) : QVariant {}},
-            {u":family_id"_s, event.familyId ? QVariant(*event.familyId) : QVariant {}},
         }
     );
     if (newId) {
@@ -49,14 +48,13 @@ std::optional<IntegerPrimaryKey> EventRepository::insertEvent(const EventEntity&
 bool EventRepository::updateEvent(const EventEntity& event) const {
     // language=sqlite
     const auto sql =
-        u"UPDATE events SET type = :type, date = :date, name = :name, note = :note, location_id = :location_id, family_id = :family_id WHERE id = :id"_s;
+        u"UPDATE events SET type = :type, date = :date, name = :name, note = :note, location_id = :location_id WHERE id = :id"_s;
     const QVariantMap bindings = {
         {u":type"_s, event.type},
         {u":date"_s, event.date},
         {u":name"_s, event.name},
         {u":note"_s, event.note},
         {u":location_id"_s, event.locationId ? QVariant(*event.locationId) : QVariant {}},
-        {u":family_id"_s, event.familyId ? QVariant(*event.familyId) : QVariant {}},
         {u":id"_s, event.id},
     };
     const bool ok = QueryHelper::execute(sql, bindings);

@@ -16,5 +16,5 @@
   programs.clang-format.package = pkgs.llvmPackages_23.clang-tools;
   # SQL
   programs.sql-formatter.enable = true;
-  settings.formatter.sql-formatter.dialect = "sqlite";
+  programs.sql-formatter.dialect = "sqlite";
 }

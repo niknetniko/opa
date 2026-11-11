@@ -76,7 +76,9 @@ void FamilyListWidget::handleSelectedNewRow(const QItemSelection& selected) {
     if (const auto* row = sourceModel->itemAt(source)) {
         Q_EMIT personSelected(row->personId);
     } else if (const auto* group = sourceModel->groupAt(source)) {
-        Q_EMIT familySelected(group->key.toLongLong());
+        if (const auto family = FamilyKey::fromString(group->key.toString())) {
+            Q_EMIT familySelected(*family);
+        }
     }
 }
 

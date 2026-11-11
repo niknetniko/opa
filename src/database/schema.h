@@ -23,11 +23,6 @@ struct Names : TableTag {
 };
 inline constexpr auto NamesTable = Names::table;
 
-struct Families : TableTag {
-    static constexpr auto table = QLatin1String("families");
-};
-inline constexpr auto FamiliesTable = Families::table;
-
 struct Events : TableTag {
     static constexpr auto table = QLatin1String("events");
 };
