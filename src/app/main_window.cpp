@@ -20,6 +20,7 @@
 #include "ui/source/source_list_dock.h"
 #include "ui_settings.h"
 #include "welcome_view.h"
+#include "widgets/action_list_client.h"
 #include "widgets/placeholder_widget.h"
 #include <kddockwidgets/Config.h>
 #include <kddockwidgets/MainWindow.h>
@@ -40,14 +41,14 @@ PersonDock::PersonDock(IntegerPrimaryKey personId) :
     setWidget(detailView);
     setTitle(detailView->getDisplayName());
     connect(detailView, &PersonDetailView::nameChanged, this, [this] { setTitle(detailView->getDisplayName()); });
-    connect(detailView, &PersonDetailView::activeGuiClientChanged, this, &PersonDock::activeGuiClientChanged);
+    connect(detailView, &PersonDetailView::activeGuiClientsChanged, this, &PersonDock::activeGuiClientsChanged);
     connect(detailView, &PersonDetailView::personActivated, this, [](const IntegerPrimaryKey id) {
         openOrSelectPerson(id);
     });
 }
 
-KXMLGUIClient* PersonDock::activeGuiClient() const {
-    return detailView->activeGuiClient();
+QList<KXMLGUIClient*> PersonDock::activeGuiClients() const {
+    return detailView->activeGuiClients();
 }
 
 void openOrSelectPerson(IntegerPrimaryKey personId, bool activate) {
@@ -220,9 +221,9 @@ void MainWindow::openOrSelectPerson(IntegerPrimaryKey personId) {
     };
     connect(dock, &PersonDock::isFocusedChanged, this, activateWhen);
     connect(dock, &PersonDock::isCurrentTabChanged, this, activateWhen);
-    connect(dock, &PersonDock::activeGuiClientChanged, this, [this, dock](KXMLGUIClient* client) {
+    connect(dock, &PersonDock::activeGuiClientsChanged, this, [this, dock] {
         if (dock == activePersonDock) {
-            setActiveTabClient(client);
+            setActiveTabClients(dock->activeGuiClients());
         }
     });
 
@@ -249,22 +250,33 @@ void MainWindow::openOrSelectPerson(IntegerPrimaryKey personId) {
 
 void MainWindow::setActivePersonDock(PersonDock* dock) {
     activePersonDock = dock;
-    setActiveTabClient(dock == nullptr ? nullptr : dock->activeGuiClient());
+    setActiveTabClients(dock == nullptr ? QList<KXMLGUIClient*>() : dock->activeGuiClients());
 }
 
-void MainWindow::setActiveTabClient(KXMLGUIClient* client) {
+void MainWindow::setActiveTabClients(const QList<KXMLGUIClient*>& clients) {
     auto* factory = guiFactory();
-    // Not a stored pointer to the previous client: a tab removes itself from the factory when it is deleted, so the
+    // Not stored pointers to the previous clients: a tab removes itself from the factory when it is deleted, so the
     // factory never holds a deleted tab. The clients without a parent, other than the window, are tabs; the
     // toolbar menu of the window is a child client.
-    const auto clients = factory->clients();
-    for (auto* other: clients) {
-        if (other != this && other != client && other->parentClient() == nullptr) {
-            factory->removeClient(other);
+    QList<KXMLGUIClient*> current;
+    for (auto* other: factory->clients()) {
+        if (other != this && other->parentClient() == nullptr) {
+            current.append(other);
         }
     }
-    if (client != nullptr && !clients.contains(client)) {
+    if (current == clients) {
+        return;
+    }
+    // All of them again, so their actions keep the order of the list.
+    for (auto* other: std::as_const(current)) {
+        factory->removeClient(other);
+    }
+    for (auto* client: clients) {
         factory->addClient(client);
+        // KXMLGUI drops the action lists of a client when it is removed.
+        if (auto* lists = dynamic_cast<ActionListClient*>(client)) {
+            lists->plugActionLists();
+        }
     }
 }
 

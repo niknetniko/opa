@@ -28,6 +28,7 @@
 
 #include <KContextualHelpButton>
 #include <KLocalizedString>
+#include <KMessageWidget>
 #include <QComboBox>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -78,7 +79,31 @@ void EventEditorDialog::showDialogForNewEvent(const IntegerPrimaryKey personId, 
     dialog->show();
 }
 
-void EventEditorDialog::showDialogForExistingEvent(
+void EventEditorDialog::showDialogForNewEvent(
+    const IntegerPrimaryKey personId,
+    const QString& role,
+    const QString& type,
+    const QList<OtherParticipant>& others,
+    QWidget* parent
+) {
+    auto* dialog = new EventEditorDialog(personId, parent);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    // The list only has the types of existing events, and a new tree may have no event of this type yet.
+    dialog->typesModel->addFixedValue(type);
+    dialog->form->eventTypeComboBox->setCurrentText(type);
+    dialog->form->eventRoleComboBox->setCurrentText(role);
+    dialog->participantsWidget->setOwnRole(role);
+    for (const auto& [otherId, otherRole]: others) {
+        dialog->addParticipant(otherId, otherRole);
+    }
+    dialog->show();
+}
+
+void EventEditorDialog::addParticipant(const IntegerPrimaryKey otherPersonId, const QString& otherRole) const {
+    participantsWidget->addPendingParticipant(otherPersonId, otherRole);
+}
+
+EventEditorDialog* EventEditorDialog::showDialogForExistingEvent(
     const IntegerPrimaryKey eventId,
     const QString& role,
     const IntegerPrimaryKey relationId,
@@ -89,11 +114,16 @@ void EventEditorDialog::showDialogForExistingEvent(
 
     if (!event) {
         qWarning() << "Event" << eventId << "not found in database";
-        return;
+        return nullptr;
     }
     auto* dialog = new EventEditorDialog(*event, role, relationId, personId, parent);
     dialog->setAttribute(Qt::WA_DeleteOnClose);
     dialog->show();
+    return dialog;
+}
+
+void EventEditorDialog::showSourcesTab() const {
+    form->tabWidget->setCurrentWidget(sourcesTab);
 }
 
 void EventEditorDialog::accept() {
@@ -147,6 +177,13 @@ void EventEditorDialog::editNoteWithEditor() {
 void EventEditorDialog::setupUi() {
     form->setupUi(this);
 
+    parentsWarning = new KMessageWidget(this);
+    parentsWarning->setMessageType(KMessageWidget::Warning);
+    parentsWarning->setWordWrap(true);
+    parentsWarning->setCloseButtonVisible(false);
+    parentsWarning->hide();
+    form->verticalLayout->insertWidget(0, parentsWarning);
+
     if (const auto person = PersonRepository().findDisplayById(personId); person) {
         personName = construct_display_name(person->titles, person->givenNames, person->prefix, person->surname);
     }
@@ -157,10 +194,61 @@ void EventEditorDialog::setupUi() {
 
     updateOthersLink();
     updateTabTitles();
+
+    connect(participantsWidget, &EventParticipantsWidget::participantsChanged, this, [this] {
+        updateParentsWarning();
+    });
+    connect(form->eventTypeComboBox, &QComboBox::currentTextChanged, this, [this] { updateParentsWarning(); });
+    updateParentsWarning();
+}
+
+void EventEditorDialog::updateParentsWarning() const {
+    QStringList problems;
+    const auto type = form->eventTypeComboBox->currentText();
+    if (isValidEnum<EventTypes::Values>(type) &&
+        EventTypes::childEventsInOrder().contains(enumFromString<EventTypes::Values>(type))) {
+        const auto participants = participantsWidget->currentParticipants();
+        for (const auto parentRole: {EventRoles::Values::Father, EventRoles::Values::Mother}) {
+            const auto role = enumToString(parentRole);
+            QStringList people;
+            for (const auto& participant: participants) {
+                if (participant.role == role) {
+                    people.append(personLabel(
+                        participant.personId,
+                        construct_display_name(
+                            participant.titles,
+                            participant.givenNames,
+                            participant.prefix,
+                            participant.surname
+                        )
+                    ));
+                }
+            }
+            if (people.size() > 1) {
+                problems.append(i18nc(
+                    "@info %1 is a role such as Father, %2 a list of people",
+                    "%1: %2.",
+                    EventRoles::toDisplayString(role),
+                    people.join(i18nc("@item separator between people", ", "))
+                ));
+            }
+        }
+    }
+    if (problems.isEmpty()) {
+        parentsWarning->hide();
+        return;
+    }
+    parentsWarning->setText(i18nc(
+        "@info %1 lists the roles with the people who have them",
+        "More than one person has the same parent role: %1 Remove the wrong one on the Participants tab.",
+        problems.join(u' ')
+    ));
+    parentsWarning->show();
 }
 
 void EventEditorDialog::setupGeneralTab() {
-    form->eventTypeComboBox->setModel(new EventEditorDialogTypesModel(this));
+    typesModel = new EventEditorDialogTypesModel(this);
+    form->eventTypeComboBox->setModel(typesModel);
     connect(form->eventTypeComboBox, &QComboBox::currentTextChanged, this, &EventEditorDialog::updateWindowTitle);
 
     form->eventDateEdit->setContextProvider([this] {

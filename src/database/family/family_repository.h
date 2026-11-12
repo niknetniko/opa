@@ -33,6 +33,12 @@ public:
     [[nodiscard]] QList<FamilyEventEntity> findRelationshipEventsOfPerson(IntegerPrimaryKey personId) const;
 
     /**
+     * The parent roles that link a child to the parents of a family, on any child event (birth, baptism, adoption,
+     * recognition), ordered by the date of the event.
+     */
+    [[nodiscard]] QList<ChildLinkEntity> findChildLinks(IntegerPrimaryKey childId, const FamilyKey& family) const;
+
+    /**
      * The half-siblings of a person: the children of the other families of their parents.
      *
      * Ordered by the family of the parents, the shared parent, and birth.

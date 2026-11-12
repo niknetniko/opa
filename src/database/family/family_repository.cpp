@@ -102,7 +102,14 @@ ORDER BY m.person_position = 'Partner',
 
 static const auto RELATIONSHIP_EVENTS_OF_PERSON_SQL = familyQuery(uR"-(
 WITH {person_families}
-SELECT fe.a AS family_a, fe.b AS family_b, e.id AS event_id, e.type, e.date, l.name AS place
+SELECT fe.a AS family_a,
+       fe.b AS family_b,
+       e.id AS event_id,
+       e.type,
+       e.date,
+       l.name AS place,
+       (SELECT COUNT(*) FROM citations AS c WHERE c.event_id = e.id) AS source_count,
+       COALESCE(e.note, '') <> '' AS has_note
 FROM person_families AS f
 CROSS JOIN family_relationship_events AS fe ON fe.a = f.a AND fe.b IS f.b
 JOIN events AS e ON e.id = fe.event_id
@@ -168,6 +175,18 @@ SELECT h.parents_a,
 FROM half_siblings AS h
 JOIN person_summaries AS s ON s.person_id = h.child_id
 ORDER BY h.parents_a, h.parents_b, h.parent_id, {date:s.born_date}, h.child_id;
+)-"_s);
+
+/**
+ * The links between a child and the parents of one family, by event. `:b` is NULL for a single-parent family.
+ */
+static const auto CHILD_LINKS_SQL = familyQuery(uR"-(
+SELECT l.event_id, e.type, l.parent_id, l.role, l.relation_id, l.child_relation_id
+FROM parent_links AS l
+JOIN events AS e ON e.id = l.event_id
+WHERE l.child_id = :child
+  AND (l.parent_id = :a OR l.parent_id = :b)
+ORDER BY {date:e.date}, l.event_id, l.sort, l.relation_id;
 )-"_s);
 
 /**
@@ -257,6 +276,18 @@ QList<PersonFamilyMemberEntity> FamilyRepository::findFamiliesOfPerson(const Int
 
 QList<FamilyEventEntity> FamilyRepository::findRelationshipEventsOfPerson(const IntegerPrimaryKey personId) const {
     return fetchAll<FamilyEventEntity>(RELATIONSHIP_EVENTS_OF_PERSON_SQL, {{u":person"_s, personId}});
+}
+
+QList<ChildLinkEntity>
+FamilyRepository::findChildLinks(const IntegerPrimaryKey childId, const FamilyKey& family) const {
+    return fetchAll<ChildLinkEntity>(
+        CHILD_LINKS_SQL,
+        {
+            {u":child"_s, childId},
+            {u":a"_s, family.first},
+            {u":b"_s, family.second ? QVariant(*family.second) : QVariant(QMetaType::fromType<IntegerPrimaryKey>())},
+        }
+    );
 }
 
 QList<HalfSiblingEntity> FamilyRepository::findHalfSiblingsOfPerson(const IntegerPrimaryKey personId) const {

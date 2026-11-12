@@ -58,6 +58,17 @@ public:
     void setOwnRole(const QString& role);
 
     /**
+     * Adds a participant, as with the Add button; for an editor that opens with more people than its own person.
+     * Nothing happens if the person already has the role.
+     */
+    void addPendingParticipant(IntegerPrimaryKey personId, const QString& role);
+
+    /**
+     * The participants as they are now, with the changes that are not saved yet.
+     */
+    [[nodiscard]] QList<EventParticipantEntity> currentParticipants() const;
+
+    /**
      * Saves the changes for the given event. Call inside the transaction of the editor.
      */
     [[nodiscard]] bool save(IntegerPrimaryKey eventId);
@@ -72,6 +83,11 @@ Q_SIGNALS:
      * The role of the person the editor was opened for was changed on this tab.
      */
     void ownRoleChanged(const QString& role);
+
+    /**
+     * A participant was added or removed, or their role changed.
+     */
+    void participantsChanged();
 
 private:
     using Key = PendingList<EventParticipant>::Key;

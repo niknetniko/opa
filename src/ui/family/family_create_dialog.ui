@@ -47,28 +47,39 @@
       </widget>
      </item>
      <item row="0" column="1">
-      <layout class="QHBoxLayout" name="fatherLayout">
+      <layout class="QVBoxLayout" name="fatherRows">
        <item>
-        <widget class="QLineEdit" name="fatherEdit">
-         <property name="readOnly">
+        <layout class="QHBoxLayout" name="fatherLayout">
+         <item>
+          <widget class="QLineEdit" name="fatherEdit">
+           <property name="readOnly">
+            <bool>true</bool>
+           </property>
+           <property name="placeholderText">
+            <string>Not known</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QPushButton" name="fatherSelectButton">
+           <property name="text">
+            <string>Select…</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QPushButton" name="fatherNewButton">
+           <property name="text">
+            <string>New…</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item>
+        <widget class="HintLabel" name="fatherHint">
+         <property name="wordWrap">
           <bool>true</bool>
-         </property>
-         <property name="placeholderText">
-          <string>Not known</string>
-         </property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QPushButton" name="fatherSelectButton">
-         <property name="text">
-          <string>Select…</string>
-         </property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QPushButton" name="fatherNewButton">
-         <property name="text">
-          <string>New…</string>
          </property>
         </widget>
        </item>
@@ -85,28 +96,39 @@
       </widget>
      </item>
      <item row="1" column="1">
-      <layout class="QHBoxLayout" name="motherLayout">
+      <layout class="QVBoxLayout" name="motherRows">
        <item>
-        <widget class="QLineEdit" name="motherEdit">
-         <property name="readOnly">
+        <layout class="QHBoxLayout" name="motherLayout">
+         <item>
+          <widget class="QLineEdit" name="motherEdit">
+           <property name="readOnly">
+            <bool>true</bool>
+           </property>
+           <property name="placeholderText">
+            <string>Not known</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QPushButton" name="motherSelectButton">
+           <property name="text">
+            <string>Select…</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QPushButton" name="motherNewButton">
+           <property name="text">
+            <string>New…</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item>
+        <widget class="HintLabel" name="motherHint">
+         <property name="wordWrap">
           <bool>true</bool>
-         </property>
-         <property name="placeholderText">
-          <string>Not known</string>
-         </property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QPushButton" name="motherSelectButton">
-         <property name="text">
-          <string>Select…</string>
-         </property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QPushButton" name="motherNewButton">
-         <property name="text">
-          <string>New…</string>
          </property>
         </widget>
        </item>

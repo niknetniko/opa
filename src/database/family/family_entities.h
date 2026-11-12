@@ -158,6 +158,11 @@ struct FamilyEventEntity {
     QString type;
     GenealogicalDate date;
     QString place;
+    /**
+     * The number of sources cited for the event itself.
+     */
+    qsizetype sourceCount = 0;
+    bool hasNote = false;
 
     static FamilyEventEntity fromSql(const QSqlQuery& query) {
         return {
@@ -166,6 +171,38 @@ struct FamilyEventEntity {
             .type = query.value(u"type"_s).toString(),
             .date = GenealogicalDate::fromDatabase(query.value(u"date"_s).toString()),
             .place = query.value(u"place"_s).toString(),
+            .sourceCount = query.value(u"source_count"_s).toLongLong(),
+            .hasNote = query.value(u"has_note"_s).toBool(),
+        };
+    }
+};
+
+/**
+ * A parent role on a child event: the link between a child and one parent that puts the child in a family. A child
+ * can be linked to a parent by several events, such as a birth and a baptism.
+ */
+struct ChildLinkEntity {
+    IntegerPrimaryKey eventId = -1;
+    QString eventType;
+    IntegerPrimaryKey parentId = -1;
+    QString role;
+    /**
+     * The relation of the parent to the event.
+     */
+    IntegerPrimaryKey relationId = -1;
+    /**
+     * The relation of the child to the event, as its Primary.
+     */
+    IntegerPrimaryKey childRelationId = -1;
+
+    static ChildLinkEntity fromSql(const QSqlQuery& query) {
+        return {
+            .eventId = query.value(u"event_id"_s).toLongLong(),
+            .eventType = query.value(u"type"_s).toString(),
+            .parentId = query.value(u"parent_id"_s).toLongLong(),
+            .role = query.value(u"role"_s).toString(),
+            .relationId = query.value(u"relation_id"_s).toLongLong(),
+            .childRelationId = query.value(u"child_relation_id"_s).toLongLong(),
         };
     }
 };

@@ -37,6 +37,8 @@ add_library(
   database/family/family_entities.h
   database/family/family_repository.h
   database/family/family_repository.cpp
+  database/family/family_editing.h
+  database/family/family_editing.cpp
   ui/family/family_tree_window_ancestor_model.h
   ui/family/family_tree_window_ancestor_model.cpp
   ui/family/family_list_dock_model.h
@@ -140,6 +142,13 @@ add_library(
   ui/family/family_label.h
   ui/family/family_create_dialog.cpp
   ui/family/family_create_dialog.h
+  ui/family/partner_add_dialog.cpp
+  ui/family/partner_add_dialog.h
+  ui/person/person_field.cpp
+  ui/person/person_field.h
+  ui/location/location_field.cpp
+  ui/location/location_field.h
+  widgets/action_list_client.h
   ui/source/source_editor_dialog.h
   ui/source/source_editor_dialog.cpp
   ui/person/person_chooser.cpp
@@ -297,6 +306,7 @@ qt_add_resources(
   PREFIX /kxmlgui5/opa
   BASE "ui/person/detail"
   FILES ui/person/detail/person_event_tab.rc
+        ui/person/detail/person_family_pane.rc
         ui/person/detail/person_name_tab.rc)
 
 qt_add_resources(

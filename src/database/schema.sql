@@ -218,7 +218,7 @@ WHERE
   e.type IN family_child_event_types;
 
 /*
-One row per child event and parent. The + keeps SQLite from building an index on role over all of event_relations
+One row per child event and parent, with the relations of both to the event. The + keeps SQLite from building an index on role over all of event_relations
 when it has no statistics yet, which makes the family queries take seconds.
 */
 CREATE VIEW parent_links AS
@@ -227,7 +227,9 @@ SELECT
   p.person_id AS parent_id,
   p.role,
   p.sort,
-  p.relation_id
+  p.relation_id,
+  p.event_id,
+  c.id AS child_relation_id
 FROM
   event_relations AS c
   JOIN parent_roles_on_child_events AS p ON p.event_id = c.event_id

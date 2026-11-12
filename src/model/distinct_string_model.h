@@ -15,6 +15,11 @@ class DistinctStringModel : public QStringListModel {
 public:
     explicit DistinctStringModel(QObject* parent = nullptr);
 
+    /**
+     * Keeps a value in the list even when no row has it yet, such as the type a new event is opened with.
+     */
+    void addFixedValue(const QString& value);
+
 public Q_SLOTS:
     void reload();
 
@@ -24,6 +29,7 @@ protected:
 private:
     QString table;
     QString field;
+    QStringList fixedValues;
 
     static QString extract(const QSqlQuery& query);
 };

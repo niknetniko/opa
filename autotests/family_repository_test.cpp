@@ -844,6 +844,71 @@ private Q_SLOTS:
         QCOMPARE(events[2].family, FamilyKey::of(person, wife));
     }
 
+    void testFindRelationshipEventsOfPersonCountsSourcesAndNote() {
+        const auto person = addPerson(u"Jan"_s, u"Peeters"_s, u"Male"_s);
+        const auto wife = addPerson(u"Anna"_s, u"Claeys"_s, u"Female"_s);
+        const auto marriage = addEventOf(u"Marriage"_s, person, {{wife, u"Partner"_s}});
+        const auto divorce = addEventOf(u"Divorce"_s, person, {{wife, u"Partner"_s}});
+        insertQuery(u"UPDATE events SET note = 'Witnesses were brothers' WHERE id = %1"_s.arg(marriage));
+        for (const auto& title: {u"Marriage record"_s, u"Population register"_s}) {
+            const auto source =
+                insertQuery(u"INSERT INTO sources (title, type) VALUES ('%1', 'Document')"_s.arg(title));
+            insertQuery(u"INSERT INTO citations (source_id, event_id) VALUES (%1, %2)"_s.arg(source).arg(marriage));
+        }
+
+        const auto events = FamilyRepository().findRelationshipEventsOfPerson(person);
+
+        QCOMPARE(events.size(), 2);
+        const auto& married = events[0].eventId == marriage ? events[0] : events[1];
+        const auto& divorced = events[0].eventId == divorce ? events[0] : events[1];
+        QCOMPARE(married.sourceCount, 2);
+        QVERIFY(married.hasNote);
+        QCOMPARE(divorced.sourceCount, 0);
+        QVERIFY(!divorced.hasNote);
+    }
+
+    void testFindChildLinks() {
+        const auto father = addPerson(u"Pieter"_s, u"Peeters"_s, u"Male"_s);
+        const auto mother = addPerson(u"Maria"_s, u"De Smet"_s, u"Female"_s);
+        const auto other = addPerson(u"Els"_s, u"Maes"_s, u"Female"_s);
+        const auto child = addPerson(u"Jan"_s, u"Peeters"_s, u"Male"_s);
+        const auto birth = addEvent(u"Birth"_s, 1854);
+        link(birth, child, u"Primary"_s);
+        link(birth, father, u"Father"_s);
+        link(birth, mother, u"Mother"_s);
+        const auto baptism = addEvent(u"Baptism"_s, 1855);
+        link(baptism, child, u"Primary"_s);
+        link(baptism, father, u"Father"_s);
+        // Not a parent of this family, and not a child event.
+        const auto adoption = addEventOf(u"Adoption"_s, child, {{other, u"AdoptiveParent"_s}});
+        const auto residence = addEventOf(u"Residence"_s, child, {{father, u"Father"_s}});
+        Q_UNUSED(adoption);
+        Q_UNUSED(residence);
+
+        const auto links = FamilyRepository().findChildLinks(child, FamilyKey::of(father, mother));
+
+        QCOMPARE(links.size(), 3);
+        QCOMPARE(links[0].eventId, birth);
+        QCOMPARE(links[0].eventType, u"Birth"_s);
+        QCOMPARE(links[2].eventId, baptism);
+        QCOMPARE(links[2].parentId, father);
+        QCOMPARE(links[2].role, u"Father"_s);
+        QSqlQuery query;
+        VERIFY_OR_THROW2(
+            query.exec(
+                u"SELECT id FROM event_relations WHERE event_id = %1 AND person_id = %2"_s.arg(baptism).arg(child)
+            ),
+            query
+        );
+        QVERIFY(query.next());
+        QCOMPARE(links[2].childRelationId, query.value(0).toLongLong());
+
+        const auto single = FamilyRepository().findChildLinks(child, FamilyKey::of(other));
+        QCOMPARE(single.size(), 1);
+        QCOMPARE(single[0].eventType, u"Adoption"_s);
+        QCOMPARE(single[0].role, u"AdoptiveParent"_s);
+    }
+
     void testFindHalfSiblingsOfPerson() {
         const auto father = addPerson(u"Pieter"_s, u"Peeters"_s, u"Male"_s);
         const auto mother = addPerson(u"Maria"_s, u"De Smet"_s, u"Female"_s);

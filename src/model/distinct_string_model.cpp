@@ -18,7 +18,19 @@ void DistinctStringModel::reload() {
     for (const auto& entity: QueryHelper::fetchAll<QString>(sql, {}, &DistinctStringModel::extract)) {
         result.append(entity);
     }
+    for (const auto& value: std::as_const(fixedValues)) {
+        if (!result.contains(value)) {
+            result.append(value);
+        }
+    }
     this->setStringList(result);
+}
+
+void DistinctStringModel::addFixedValue(const QString& value) {
+    if (!fixedValues.contains(value)) {
+        fixedValues.append(value);
+        reload();
+    }
 }
 
 void DistinctStringModel::setTable(const QString& table, const QString& field) {

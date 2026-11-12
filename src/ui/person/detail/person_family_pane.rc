@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ~ SPDX-FileCopyrightText: Niko Strijbol <niko@strijbol.be>
+  ~
+  ~ SPDX-License-Identifier: GPL-3.0-or-later
+  -->
+<!-- Merged into the menus of the main window, after the actions of the current tab, while the person is active. The
+     pane plugs the action list (ActionListClient). -->
+<gui name="opa_person_family_pane" version="4" xmlns="https://www.kde.org/standards/kxmlgui/1.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="https://www.kde.org/standards/kxmlgui/1.0 https://www.kde.org/standards/kxmlgui/1.0/kxmlgui.xsd">
+    <MenuBar>
+        <Menu name="edit">
+            <Separator group="tab_actions" />
+            <Action name="family_pane_add_parents" group="tab_actions" />
+            <Action name="family_pane_add_partner" group="tab_actions" />
+            <!-- The actions of the family of the selected row, then those of the row. -->
+            <ActionList name="family_pane_selection" group="tab_actions" />
+        </Menu>
+    </MenuBar>
+</gui>

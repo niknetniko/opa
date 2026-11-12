@@ -20,9 +20,12 @@ class NewFamilyEditorForm;
 }
 
 /**
- * Adds parents to a person: they get a parent role on the birth of the person. Nothing else is needed to put the
- * person in the family of the couple, since families follow from the events (see ai/family_model.md). Optionally a
- * relationship event between the parents is added.
+ * Sets the parents of a person: they get the role of Father or Mother on the birth of the person. Nothing else is
+ * needed to put the person in the family of the couple, since families follow from the events (see
+ * ai/family_model.md). Optionally a relationship event between the parents is added.
+ *
+ * The father and mother recorded on the birth are filled in. Choosing someone else replaces them on the birth, and
+ * clearing them removes them from it.
  *
  * Nothing is written until the dialog is accepted. People created with "New…" are saved by their own dialog.
  */
@@ -48,6 +51,11 @@ private:
 
     std::optional<IntegerPrimaryKey> fatherId;
     std::optional<IntegerPrimaryKey> motherId;
+    /**
+     * The father and mother on the birth when the dialog opened.
+     */
+    std::optional<IntegerPrimaryKey> recordedFatherId;
+    std::optional<IntegerPrimaryKey> recordedMotherId;
 
     /**
      * The choices in the relationship combo box, in the same order: the type of a new relationship event between the
@@ -69,9 +77,19 @@ private:
     void setupParentRow(QLineEdit* edit, std::optional<IntegerPrimaryKey>& parent);
     void setParent(std::optional<IntegerPrimaryKey>& parent, QLineEdit* edit, IntegerPrimaryKey personId);
     /**
-     * Warns when the birth already has parents: the chosen people are added next to them.
+     * Fills in the father and mother recorded on the birth.
      */
-    void showExistingParents();
+    void loadRecordedParents();
+    /**
+     * Warns when the birth has other parents than a father and a mother, such as an adoptive parent: the chosen
+     * people are added next to them.
+     */
+    void showOtherParents();
+    /**
+     * Says under a parent field when a recorded parent is replaced or removed.
+     */
+    void updateParentHints() const;
+    [[nodiscard]] bool parentsChanged() const;
     void updateBirthDetails();
 
     /**

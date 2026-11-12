@@ -46,16 +46,14 @@ PersonDetailView::PersonDetailView(const IntegerPrimaryKey id, QWidget* parent) 
         return i18nc("@title:tab", "Names (%1)", nameTab->model()->rowCount());
     });
 
-    auto* familyPane = new PersonFamilyPane(id, ui->splitter);
+    familyPane = new PersonFamilyPane(id, ui->splitter);
     ui->splitter->insertWidget(0, familyPane);
     // The pane keeps its width when the view is resized; the tabs get the rest.
     ui->splitter->setStretchFactor(0, 0);
     ui->splitter->setStretchFactor(1, 1);
     connect(familyPane, &PersonFamilyPane::personActivated, this, &PersonDetailView::personActivated);
 
-    connect(ui->tabWidget, &QTabWidget::currentChanged, this, [this] {
-        Q_EMIT activeGuiClientChanged(activeGuiClient());
-    });
+    connect(ui->tabWidget, &QTabWidget::currentChanged, this, &PersonDetailView::activeGuiClientsChanged);
 
     connectToTable<Schema::People>(this, [this](const std::optional<IntegerPrimaryKey> changedId) {
         if (!changedId || changedId == this->id) {
@@ -86,8 +84,14 @@ IntegerPrimaryKey PersonDetailView::getId() const {
     return id;
 }
 
-KXMLGUIClient* PersonDetailView::activeGuiClient() const {
-    return dynamic_cast<KXMLGUIClient*>(ui->tabWidget->currentWidget());
+QList<KXMLGUIClient*> PersonDetailView::activeGuiClients() const {
+    // The tab first: its actions are about what fills most of the view.
+    QList<KXMLGUIClient*> clients;
+    if (auto* tab = dynamic_cast<KXMLGUIClient*>(ui->tabWidget->currentWidget())) {
+        clients.append(tab);
+    }
+    clients.append(familyPane);
+    return clients;
 }
 
 PersonDetailView::~PersonDetailView() {

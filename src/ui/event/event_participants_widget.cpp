@@ -188,6 +188,20 @@ void EventParticipantsWidget::setOwnRole(const QString& role) {
     refresh(selectedKey());
 }
 
+void EventParticipantsWidget::addPendingParticipant(const IntegerPrimaryKey personId, const QString& role) {
+    const bool known = participants
+                           .findKey([&](const EventParticipant& p) {
+                               return p.relation.personId == personId && p.relation.role == role;
+                           })
+                           .has_value();
+    if (known) {
+        return;
+    }
+    participants.add({.relation = participantForPerson(personId, role), .citations = {}});
+    refresh(std::nullopt);
+    Q_EMIT countChanged();
+}
+
 bool EventParticipantsWidget::save(IntegerPrimaryKey eventId) {
     const EventRepository repo;
     // A copy: commit() changes the list it saves, but the update step only gets a const participant.
@@ -217,8 +231,17 @@ bool EventParticipantsWidget::save(IntegerPrimaryKey eventId) {
     );
 }
 
+QList<EventParticipantEntity> EventParticipantsWidget::currentParticipants() const {
+    QList<EventParticipantEntity> result;
+    for (const auto& participant: participants.items()) {
+        result.append(participant.relation);
+    }
+    return result;
+}
+
 void EventParticipantsWidget::refresh(std::optional<Key> select) {
     model->setItems(participants.items());
+    Q_EMIT participantsChanged();
     if (select) {
         if (const auto row = participants.keys().indexOf(*select); row >= 0) {
             view->selectRow(static_cast<int>(row));

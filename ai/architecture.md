@@ -159,8 +159,16 @@ A tab with actions for the main window's menus is a `KXMLGUIClient` (see `Person
   label as icon text (`setIconText`, "Delete"). The same actions as the context menu of the list
   (`Qt::ActionsContextMenu`). A tab with several lists names each action after its list ("Add Parent…").
 - The destructor calls `factory()->removeClient(this)`; `MainWindow` keeps no pointer to the client.
-- Tabs in tabs: the container exposes `activeGuiClient()` and `activeGuiClientChanged` (`PersonDetailView`,
-  `PersonDock`). `MainWindow::setActivePersonDock` plugs in the client of the last focused or chosen person dock.
+- Actions that change with the selection (their number or text) go in an `<ActionList>` with `group="tab_actions"`.
+  KXMLGUI drops plugged lists when a client is removed and ignores lists plugged before it is added, so such a client
+  also implements `ActionListClient` (`widgets/action_list_client.h`); the main window calls `plugActionLists()`
+  after adding it. Use one list per place in the menu: two lists in the same group do not keep their order. Example:
+  `PersonFamilyPane`.
+- Tabs in tabs: the container exposes `activeGuiClients()` and `activeGuiClientsChanged` (`PersonDetailView`,
+  `PersonDock`): the current tab and the parts next to the tabs, such as the family pane, all at once and not
+  following the focus, so the Edit menu has the actions of everything that is shown. Their actions are named after
+  what they act on ("Add Event…", "Add Partner…"), so they don't clash. `MainWindow::setActivePersonDock` plugs in the
+  clients of the last focused or chosen person dock, in order.
 
 ## Change notifications
 

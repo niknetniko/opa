@@ -2,7 +2,7 @@
 
 Where I left off. Update at the end of every session, even with one line.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-12
 
 ## Focus
 
@@ -55,11 +55,35 @@ Families are derived from events; nothing about a family is stored. The model, i
 - Family list dock: families named after their parents with IDs (`familyLabel`), group key `FamilyKey::toString()`;
   the Role column says Partner, Child or "Child, adopted".
 
-Not tried in the running app yet, only through the tests.
+The pane and the parents dialog were tried in the running app (2026-11-11).
 
-Left for the pane: Add Partner…, Add Child per family (as a button in the family heading), context menus, keyboard
-navigation between relatives, remembering the splitter width, long names (no word wrap). Later: the family group
-view as its own tab kind.
+Editing from the pane, built on 2026-11-12 from the "Family pane: everything left" mockups (canvas in ui_plan.md);
+only through the tests so far, not tried in the running app:
+
+- Rows can be selected (click); a right click opens their menu. Child: Go to, Edit <event>… per child event that
+  links the child to the parents, Remove from This Family… (offers to delete an adoption left with only the child).
+  Other partner: Go to, Add Marriage…/Add Divorce…, Unlink…. Relationship event: Edit…, Sources (n)… (opens the
+  editor on the Sources tab), Add Marriage…/Add Divorce…, Delete…. Half-sibling and parents: Go to.
+- Card headings: Change… for the parents, Add Child for an own family: New Person…, Existing Person… (the event
+  editor on the child's birth, or a new Birth, with the parents added) and Adopted Child… (the event editor on a new
+  Adoption with the parents as adoptive parents). Nothing is saved until OK in the editor. Links: "Add…"
+  after "other parent unknown" (Add Partner… with those children checked) and after "No marriage recorded".
+- Relationship lines show "· n sources · note". Long names wrap; the years are right-aligned.
+- Edit menu: the pane is a `KXMLGUIClient` (`person_family_pane.rc`); its actions come after those of the current
+  tab, both always while the person is active. The actions of the family and of the selected row are an action list
+  (`ActionListClient`, see architecture.md).
+- Event editor: warns (`KMessageWidget`) when two people are the Father, or the Mother, on a child event; a new event
+  opened with a type keeps that type in the list even if no event has it yet (`DistinctStringModel::addFixedValue`).
+- Dialogs: Add Partner… (`PartnerAddDialog`). The parents dialog (still `FamilyCreateDialog`) fills
+  in the recorded father and mother and replaces or removes them.
+- The writes are in `database/family/family_editing.h`; new query `FamilyRepository::findChildLinks`;
+  `parent_links` has `event_id` and `child_relation_id`. No migration: recreate the database.
+
+Left for the pane, on purpose not built: keyboard navigation between relatives, Edit Person… (no dialog to edit a
+person yet), the warning and side-by-side cards for conflicting records (mockup 3), remembering the splitter width.
+Foster and step links: the roles exist but there is no event type for them; left out of Add Child. New relationship
+types (Engagement, the broad Relationship type) are not added: the pane offers Marriage and Divorce only. Later: the
+family group view as its own tab kind.
 
 ## Migrations
 

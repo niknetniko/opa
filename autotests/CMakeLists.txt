@@ -14,7 +14,9 @@ ecm_add_tests(
   person_repository_test.cpp
   name_repository_test.cpp
   event_repository_test.cpp
+  event_editor_dialog_test.cpp
   family_repository_test.cpp
+  family_editing_test.cpp
   family_overview_test.cpp
   family_list_dock_model_test.cpp
   source_repository_test.cpp

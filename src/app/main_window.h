@@ -39,12 +39,12 @@ public:
     explicit PersonDock(IntegerPrimaryKey personId);
 
     /**
-     * The client with the actions of the current tab of the person, to merge into the menus of the main window.
+     * The clients with the actions of the person view, to merge into the menus of the main window.
      */
-    [[nodiscard]] KXMLGUIClient* activeGuiClient() const;
+    [[nodiscard]] QList<KXMLGUIClient*> activeGuiClients() const;
 
 Q_SIGNALS:
-    void activeGuiClientChanged(KXMLGUIClient* client);
+    void activeGuiClientsChanged();
 
 private:
     PersonDetailView* detailView;
@@ -147,10 +147,10 @@ private:
     void setActivePersonDock(PersonDock* dock);
 
     /**
-     * Merge the actions of the client into the menus, instead of the actions of the previous tab.
-     * Nullptr only removes the actions of the previous tab.
+     * Merge the actions of the clients into the menus, in this order, instead of the actions of the previous ones.
+     * An empty list only removes the previous ones.
      */
-    void setActiveTabClient(KXMLGUIClient* client);
+    void setActiveTabClients(const QList<KXMLGUIClient*>& clients);
 
     QPointer<PersonDock> activePersonDock;
 

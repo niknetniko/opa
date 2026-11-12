@@ -203,8 +203,10 @@ Left:
 1. Import: map families to roles and relationship events as described. The Gramps import writes no people or events
    yet, so this comes with that.
 2. The broad relationship type (see Open questions), and with it a way to add a note to a family without a marriage.
-3. Show the notes and sources of a family (those of its relationship events) somewhere.
-4. Rename `FamilyCreateDialog` to a "Parents…" dialog; a Recognition dialog that pre-fills the mother.
+3. Show the notes and sources of a family (those of its relationship events) somewhere. The pane shows their counts
+   and opens the sources in the event editor; the content itself is not shown yet.
+4. Rename the class `FamilyCreateDialog` (its title already says "Parents of …"); a Recognition dialog that pre-fills
+   the mother.
 5. The "no longer a family" state, once a family has a tab or a history entry (`FamilyListDock::familySelected` has
    no receiver yet).
 

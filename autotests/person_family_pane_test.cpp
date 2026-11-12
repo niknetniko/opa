@@ -10,11 +10,17 @@
 
 #include "database/data_event_broker.h"
 #include "database/database.h"
+#include "database/family/family_repository.h"
 #include "dates/genealogical_date.h"
+#include "gui_client_test_utils.h"
 #include "test_utils.h"
+#include "ui/person/detail/person_name_tab.h"
 #include "widgets/formatted_identifier_delegate.h"
 
+#include <QAction>
+#include <QApplication>
 #include <QLabel>
+#include <QMenu>
 #include <QSignalSpy>
 #include <QSqlDatabase>
 #include <QTest>
@@ -116,6 +122,39 @@ class TestPersonFamilyPane : public QObject {
             texts.append(label->text());
         }
         return texts;
+    }
+
+    /**
+     * The row of a relative or of a relationship event in the pane, by person or event ID.
+     */
+    static std::optional<PersonFamilyPaneItem> rowOf(
+        const PersonFamilyPaneItem::Kind kind,
+        const IntegerPrimaryKey id,
+        const FamilyKey& family,
+        const FamilyPosition personPosition = FamilyPosition::Partner
+    ) {
+        PersonFamilyPaneItem item;
+        item.kind = kind;
+        item.family.key = family;
+        item.family.personPosition = personPosition;
+        if (kind == PersonFamilyPaneItem::Kind::RelationshipEvent) {
+            FamilyEventEntity event;
+            event.eventId = id;
+            item.event = event;
+        } else {
+            PersonFamilyMemberEntity member;
+            member.personId = id;
+            item.member = member;
+        }
+        return item;
+    }
+
+    static QStringList texts(const QList<QAction*>& actions) {
+        QStringList result;
+        for (const auto* action: actions) {
+            result.append(action->isSeparator() ? u"-"_s : action->text());
+        }
+        return result;
     }
 
     static QLabel* labelContaining(const QWidget& widget, const QString& text) {
@@ -320,6 +359,168 @@ private Q_SLOTS:
 
         QCOMPARE(spy.count(), 1);
         QCOMPARE(spy.first().first().toLongLong(), p.anna);
+    }
+
+    void testNothingSelectedAtFirst() {
+        const auto p = addPeeters();
+        const PersonFamilyPane pane(p.jan, nullptr);
+
+        QVERIFY(!pane.selectedItem().has_value());
+        QVERIFY(pane.selectionActions().isEmpty());
+        QVERIFY(pane.familyActions().isEmpty());
+    }
+
+    void testActionsOfAChild() {
+        const auto p = addPeeters();
+        PersonFamilyPane pane(p.jan, nullptr);
+        const auto family = FamilyKey::of(p.jan, p.anna);
+
+        pane.selectItem(rowOf(PersonFamilyPaneItem::Kind::Child, p.karel, family));
+
+        QVERIFY(pane.selectedItem().has_value());
+        QCOMPARE(pane.selectedItem()->member->personId, p.karel);
+        const auto actions = texts(pane.selectionActions());
+        QCOMPARE(actions.size(), 5);
+        QCOMPARE(actions[0], u"Go to Karel Peeters"_s);
+        QCOMPARE(actions[1], u"-"_s);
+        QVERIFY(actions[2].startsWith(u"Edit Birth [E"_s));
+        QCOMPARE(actions[3], u"-"_s);
+        QCOMPARE(actions[4], u"Remove from This Family…"_s);
+        QCOMPARE(texts(pane.familyActions()), QStringList {u"Add Child to Family with Anna Claeys"_s});
+        QVERIFY(pane.familyActions().first()->menu() != nullptr);
+    }
+
+    void testActionsOfTheOtherPartner() {
+        const auto p = addPeeters();
+        PersonFamilyPane pane(p.jan, nullptr);
+
+        pane.selectItem(rowOf(PersonFamilyPaneItem::Kind::Partner, p.anna, FamilyKey::of(p.jan, p.anna)));
+
+        const auto actions = texts(pane.selectionActions());
+        QCOMPARE(actions.first(), u"Go to Anna Claeys"_s);
+        QVERIFY(actions.contains(u"Add Marriage…"_s));
+        QVERIFY(actions.contains(u"Add Divorce…"_s));
+        QCOMPARE(actions.last(), u"Unlink Anna Claeys…"_s);
+    }
+
+    void testActionsOfARelationshipEvent() {
+        const auto p = addPeeters();
+        PersonFamilyPane pane(p.jan, nullptr);
+        const auto family = FamilyKey::of(p.jan, p.anna);
+        const auto marriage = FamilyRepository().findRelationshipEventsOfPerson(p.jan).first().eventId;
+
+        pane.selectItem(rowOf(PersonFamilyPaneItem::Kind::RelationshipEvent, marriage, family));
+
+        const auto actions = texts(pane.selectionActions());
+        QVERIFY(actions.first().startsWith(u"Edit Marriage [E"_s));
+        QCOMPARE(actions[1], u"Sources (0)…"_s);
+        QVERIFY(actions.last().startsWith(u"Delete Marriage [E"_s));
+    }
+
+    void testActionsInTheFamilyOfTheParents() {
+        const auto p = addPeeters();
+        PersonFamilyPane pane(p.jan, nullptr);
+
+        pane.selectItem(rowOf(
+            PersonFamilyPaneItem::Kind::Partner,
+            p.pieter,
+            FamilyKey::of(p.pieter, p.maria),
+            FamilyPosition::Child
+        ));
+
+        QCOMPARE(texts(pane.selectionActions()), QStringList {u"Go to Pieter Peeters"_s});
+        QCOMPARE(texts(pane.familyActions()), QStringList {u"Change Parents…"_s});
+    }
+
+    void testSelectionSurvivesARebuild() {
+        const auto p = addPeeters();
+        PersonFamilyPane pane(p.jan, nullptr);
+        pane.selectItem(rowOf(PersonFamilyPaneItem::Kind::Child, p.karel, FamilyKey::of(p.jan, p.anna)));
+
+        pane.reload();
+
+        QVERIFY(pane.selectedItem().has_value());
+        QCOMPARE(pane.selectedItem()->member->personId, p.karel);
+    }
+
+    void testCoupleWithoutMarriageOffersToAddOne() {
+        const auto p = addPeeters();
+        const auto els = addPerson(u"Els"_s, u"Maes"_s, u"Female"_s);
+        const auto frans = addPerson(u"Frans"_s, u"Peeters"_s, u"Male"_s);
+        const auto birth = addEvent(u"Birth"_s, 1896);
+        link(birth, frans, u"Primary"_s);
+        link(birth, p.jan, u"Father"_s);
+        link(birth, els, u"Mother"_s);
+
+        const PersonFamilyPane pane(p.jan, nullptr);
+
+        QVERIFY(labelContaining(pane, u"No marriage recorded"_s) != nullptr);
+    }
+
+    void testEditMenuHasThePaneActions() {
+        const auto p = addPeeters();
+        const auto window = createAppWindow();
+        PersonFamilyPane pane(p.jan, nullptr);
+        window->guiFactory()->addClient(&pane);
+        pane.plugActionLists();
+
+        pane.selectItem(rowOf(PersonFamilyPaneItem::Kind::Child, p.karel, FamilyKey::of(p.jan, p.anna)));
+
+        QStringList menuTexts;
+        for (const auto* action: windowMenu(*window, u"edit"_s)->actions()) {
+            menuTexts.append(action->isSeparator() ? u"-"_s : action->text());
+        }
+        // The separator before the actions of the pane; a menu does not show a separator at its top.
+        QCOMPARE(menuTexts.takeFirst(), u"-"_s);
+        QCOMPARE(
+            menuTexts.mid(0, 4),
+            (QStringList {u"Add Parents…"_s, u"Add Partner…"_s, u"Add Child to Family with Anna Claeys"_s, u"-"_s})
+        );
+        QCOMPARE(menuTexts[4], u"Go to Karel Peeters"_s);
+        QVERIFY(menuTexts.contains(u"Remove from This Family…"_s));
+        window->guiFactory()->removeClient(&pane);
+    }
+
+    void testEditMenuHasTheTabActionsFirst() {
+        const auto p = addPeeters();
+        const auto window = createAppWindow();
+        PersonNameTab tab(p.jan, nullptr);
+        PersonFamilyPane pane(p.jan, nullptr);
+        window->guiFactory()->addClient(&tab);
+        window->guiFactory()->addClient(&pane);
+        pane.plugActionLists();
+
+        const auto names = actionNamesIn(windowMenu(*window, u"edit"_s));
+        const auto tabAction = names.indexOf(u"person_names_add"_s);
+        const auto paneAction = names.indexOf(u"family_pane_add_parents"_s);
+        QVERIFY(tabAction >= 0);
+        QVERIFY(paneAction > tabAction);
+        QCOMPARE(names[paneAction - 1], u"-"_s);
+        QVERIFY(names.indexOf(u"person_add_new"_s) > paneAction);
+        window->guiFactory()->removeClient(&pane);
+        window->guiFactory()->removeClient(&tab);
+    }
+
+    void testClickingARowGivesThePaneTheFocus() {
+        const auto p = addPeeters();
+        PersonFamilyPane pane(p.jan, nullptr);
+        pane.resize(400, 800);
+        pane.show();
+        QVERIFY(QTest::qWaitForWindowActive(&pane));
+
+        auto* karel = labelContaining(pane, u">Karel Peeters<"_s);
+        QVERIFY(karel != nullptr);
+        // On the row, but not on the link.
+        const auto geometry = karel->geometry();
+        QTest::mouseClick(
+            karel->parentWidget(),
+            Qt::LeftButton,
+            {},
+            QPoint(geometry.right() - 2, geometry.center().y())
+        );
+
+        QVERIFY(pane.isAncestorOf(QApplication::focusWidget()));
+        QVERIFY(pane.selectedItem().has_value());
     }
 
     void testWithoutFamilies() {

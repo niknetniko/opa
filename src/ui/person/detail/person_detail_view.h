@@ -14,6 +14,7 @@
 #include <optional>
 
 class KXMLGUIClient;
+class PersonFamilyPane;
 class QAbstractItemModel;
 
 namespace Ui {
@@ -33,10 +34,10 @@ public:
     [[nodiscard]] IntegerPrimaryKey getId() const;
 
     /**
-     * The client with the actions of the current tab, to merge into the menus of the main window.
-     * Nullptr if the current tab has no actions for the main window.
+     * The clients with the actions to merge into the menus of the main window: the current tab, if it has actions for
+     * the main window, and the family pane.
      */
-    [[nodiscard]] KXMLGUIClient* activeGuiClient() const;
+    [[nodiscard]] QList<KXMLGUIClient*> activeGuiClients() const;
 
     ~PersonDetailView() override;
 
@@ -54,9 +55,9 @@ Q_SIGNALS:
     void nameChanged(IntegerPrimaryKey id);
 
     /**
-     * Emitted when another tab becomes current, so activeGuiClient() may have changed.
+     * Emitted when another tab becomes current, so activeGuiClients() changed.
      */
-    void activeGuiClientChanged(KXMLGUIClient* client);
+    void activeGuiClientsChanged();
 
     /**
      * A relative of the person was activated in the family pane, to be opened.
@@ -78,4 +79,5 @@ private:
     std::unique_ptr<Ui::PersonDetailView> ui;
     std::optional<PersonDisplayEntity> personData;
     IntegerPrimaryKey id;
+    PersonFamilyPane* familyPane = nullptr;
 };
